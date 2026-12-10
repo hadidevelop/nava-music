@@ -279,10 +279,10 @@ fun EmptyState(
                 .graphicsLayer { translationY = y * density }
                 .size(112.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Brand.Violet.copy(alpha = 0.35f), Brand.Pink.copy(alpha = 0.25f)))),
+                .background(LocalExtra.current.grouped),
             contentAlignment = Alignment.Center,
         ) {
-            NIcon(icon, null, tint = Color.White, size = 48.dp)
+            NIcon(icon, null, tint = muted, size = 44.dp)
         }
         Spacer(Modifier.size(20.dp))
         FitText(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 3)

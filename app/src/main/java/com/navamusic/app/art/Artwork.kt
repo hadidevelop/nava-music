@@ -168,6 +168,17 @@ object Artwork {
         networkChangedAt = System.currentTimeMillis()
         pausedUntil = 0
         tick.value++
+        // The Nava songs list follows the network too.
+        runCatching {
+            val c = com.navamusic.app.Nava.catalog
+            val v = c.flow.value
+            if (v.catalog == null || v.offline) com.navamusic.app.Nava.scope.launch { c.refresh(force = true) }
+        }
+    }
+
+    fun trimMemory() {
+        memory.evictAll()
+        colors.evictAll()
     }
 
     private fun scheduleRetry(afterMs: Long) {

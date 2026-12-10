@@ -84,6 +84,7 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
     val ui by vm.player.flow.collectAsState()
     val lib by vm.library.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val result by produceState(LibraryGrouping.SearchResult(emptyList(), emptyList(), emptyList()), query, lib) {
         delay(120)
         value = withContext(Dispatchers.Default) { LibraryGrouping.search(query, lib.songs, lib.albums, lib.artists) }
@@ -128,7 +129,7 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
         if (catHits.isNotEmpty()) {
             item(key = "catH") { SectionHeader(stringResource(R.string.nava_songs)) }
             itemsIndexed(catHits, key = { _, c -> "c${c.id}" }) { i, c ->
-                CatalogRow(c, c.id == MediaItems.catalogId(ui.current), ui.isPlaying, { vm.player.playCatalog(catHits, i) }, { vm.player.queueCatalog(listOf(c), next = true) })
+                CatalogRow(c, c.id == MediaItems.catalogId(ui.current), ui.isPlaying, { vm.player.playCatalog(catHits, i) }, { vm.player.queueCatalog(listOf(c), next = true); vm.toast(res.getString(R.string.queue_next)) })
             }
         }
         if (result.songs.isNotEmpty()) {

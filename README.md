@@ -8,14 +8,37 @@
 
 ## فارسی
 
-**نوا** یک پخش‌کنندهٔ موسیقی رایگان و متن‌باز برای اندروید است: آهنگ‌های روی گوشی و رادیوی اینترنتی رایگان. فارسی (راست‌به‌چپ) اول، انگلیسی دوم. بدون حساب کاربری، بدون تبلیغ، بدون ردیابی.
+**نوا** یک پخش‌کنندهٔ موسیقی رایگان و متن‌باز برای اندروید است، با دو بخش: **آهنگ‌های گوشی** و **آهنگ‌های نوا** (آهنگ‌هایی که سازندهٔ برنامه منتشر می‌کند). فارسی و راست‌به‌چپ. بدون حساب کاربری، تبلیغ و ردیابی.
 
-- **ظاهر شیشه‌ای**: نوار زبانه‌های شناور شیشه‌ای (خانه، تازه‌ها، رادیو، کتابخانه) با دکمهٔ گرد جستجو، پخش‌کنندهٔ کوچک شیشه‌ای که با کشیدن یا لمس به پخش‌کنندهٔ کامل باز می‌شود، عنوان‌های درشت که هنگام پیمایش در نوار بالا کوچک می‌شوند. حالت تیرهٔ مشکی خالص و حالت روشن.
-- **پخش‌کنندهٔ کامل**: پس‌زمینهٔ متحرک از رنگ‌های جلد، جلدی که هنگام پخش بزرگ و هنگام توقف کوچک می‌شود، نوار پیشرفت باریک شیشه‌ای، متن ترانهٔ همگام با لمس برای پرش، صف پخش با تصادفی و تکرار.
-- **کتابخانه**: آهنگ‌ها، آلبوم‌ها، هنرمندان، پوشه‌ها، فهرست‌های پخش، پسندیده‌ها، تازه افزوده‌شده‌ها، میکس‌های روزانه.
-- **رادیو**: فهرست Radio Browser با اولویت ایستگاه‌های ایرانی و فارسی‌زبان، و حافظهٔ موقت برای اینترنت ناپایدار.
-- **پخش**: پخش در پس‌زمینه، کنترل از اعلان و صفحهٔ قفل، زمان‌سنج خواب، سرعت پخش، اکولایزر، محو شدن بین آهنگ‌ها.
-- قلم: استعداد (Estedad)، با ارقام فارسی در رابط فارسی.
+- **شیشهٔ مایع**: نوار زبانه‌ها (خانه، تازه‌ها، کتابخانه)، دکمهٔ جستجو، پخش‌کنندهٔ کوچک و نوارهای بالا شیشه‌ای‌اند. روی اندروید ۱۳ به بالا لبه‌های شیشه مثل عدسی پشت‌شان را خم می‌کنند (شیدر AGSL)، با برق لبه و کمی پخش رنگ. زبانهٔ انتخاب‌شده مثل یک قطره بین زبانه‌ها می‌لغزد و کش می‌آید. روی گوشی‌های قدیمی‌تر همان نور و براقی با گرادیان کشیده می‌شود.
+- **آهنگ‌های نوا**: فهرستی که از همین مخزن خوانده می‌شود (اول jsDelivr، بعد raw.githubusercontent و github)، آخرین نسخه برای بی‌اینترنتی نگه داشته می‌شود، پخش آنلاین با حافظهٔ موقت و «دانلود برای بی‌اینترنتی» برای هر آهنگ.
+- **کاور**: اول کاوری که خودت انتخاب کرده‌ای (نگه داشتن انگشت روی آهنگ، «تغییر کاور»)، بعد کاور داخل فایل، بعد جستجوی هم‌زمان در فهرست نوا، فهرست کاورهای این مخزن، سایت‌های موسیقی ایرانی، MusicBrainz، iTunes و Deezer. فقط کاوری قبول می‌شود که هم خواننده و هم اسم آهنگ دقیقاً بخواند (فارسی و فینگلیش)، ریمیکس و اجرای زنده جای اصل نمی‌نشیند. اگر پیدا نشد، با وصل شدن اینترنت یا روشن شدن VPN دوباره امتحان می‌شود.
+- **پخش‌کنندهٔ کامل**: پس‌زمینه از رنگ‌های کاور، نوار پیشرفت شیشه‌ای که زیر انگشت بزرگ می‌شود، متن ترانهٔ همگام، صف پخش، زمان‌سنج خواب، سرعت، اکولایزر.
+- **کتابخانه**: آهنگ‌ها، آلبوم‌ها، هنرمندان، پوشه‌ها، پلی‌لیست‌ها، پسندیده‌ها و میکس‌ها.
+
+### افزودن آهنگ به «آهنگ‌های نوا» (برای صاحب مخزن)
+
+> فقط آهنگ‌هایی را منتشر کنید که حق پخش‌شان را دارید (اثر خودتان، یا با اجازهٔ کتبی صاحب اثر، یا با مجوز آزاد). انتشار آهنگ دیگران بدون اجازه مجاز نیست.
+
+۱. یک بار: `pip install mutagen` و یک توکن گیت‌هاب با دسترسی `contents: write` روی همین مخزن بسازید و در `GITHUB_TOKEN` بگذارید.
+۲. آهنگ را اضافه کنید (نام، خواننده، آلبوم، مدت و کاور از برچسب‌های فایل خوانده می‌شود؛ با گزینه‌ها می‌شود عوض‌شان کرد):
+
+```
+export GITHUB_TOKEN=...
+python3 scripts/catalog/add_song.py song.mp3 --section new
+python3 scripts/catalog/add_song.py song.mp3 --cover cover.jpg --title "اسم آهنگ" --artist "خواننده" --genre "پاپ"
+```
+
+فایل‌ها به‌طور پیش‌فرض در ریلیزِ `catalog` همین مخزن آپلود می‌شوند. با `--host repo` در پوشهٔ `catalog/media/` می‌روند و از jsDelivr خوانده می‌شوند (در ایران معمولاً بهتر باز می‌شود؛ هر فایل زیر ۲۰ مگابایت).
+۳. `catalog/catalog.json` را کامیت و push کنید. برنامه چند دقیقه بعد (یا با باز کردن دوباره) فهرست تازه را می‌بیند. بخش‌ها (`sections`) و پلی‌لیست‌ها (`playlists`) را هم می‌شود دستی در همین فایل نوشت.
+
+**فهرست کاورها**: برای آهنگ‌هایی که روی گوشی مردم است و کاورش پیدا نمی‌شود:
+
+```
+python3 scripts/catalog/add_cover.py "محسن یگانه" "رگ خواب" cover.jpg
+```
+
+بعد `catalog/` را کامیت و push کنید. فقط کاور خود همان آهنگ را بگذارید.
 
 **نصب**: فایل APK را از بخش [Releases](../../releases) بردارید. برای بیشتر گوشی‌های امروزی `arm64-v8a`، برای گوشی‌های قدیمی‌تر ۳۲ بیتی `armeabi-v7a` و اگر مطمئن نیستید `universal`. درستی فایل را با `SHA256SUMS` بسنجید.
 
@@ -23,7 +46,7 @@
 
 ## English
 
-A free, open-source music player for Android: the songs on the phone plus free internet radio. Persian (RTL) first, English second. No account, no ads, no tracking.
+A free, open-source music player for Android with two parts: the songs on your phone and **Nava songs**, a catalog the repo owner publishes from this repo. Persian (RTL) first, English second. No account, no ads, no tracking.
 
 - Package: `com.navamusic.app`, minSdk 24, targetSdk 37
 - App name: `app_name` in `app/src/main/res/values/strings.xml` (Persian) and `values-en/strings.xml` (English).
@@ -36,20 +59,37 @@ liked songs, recently played, most played, search that folds Persian/Arabic
 letter variants and digits. Untagged files get title/artist from the file
 name (`b6a310_26Bala-Ba-Tohi-Sami-Beigi.m4a` -> "Bala Ba Tohi" / "Sami Beigi").
 
-**Covers**: the picture inside the file first; if none, iTunes Search and then
-Deezer by artist + title (only those two words are sent; switch off in
-Settings), checked so a wrong song's cover is not taken, saved to disk, one
-request at a time, paused while offline. Otherwise a generated cover: colors
-and a pattern from the title's hash, with the title in Estedad.
+**Covers**: a cover the user picked (long-press a song, "Change cover") first,
+then the picture inside the file, then an online lookup that asks every source
+at once with short timeouts: the Nava catalog, the community index
+(`catalog/covers-index.json` via jsDelivr), Iranian music sites
+(mytehranmusic.com, upmusics.com, melovaz.ir, through their WordPress search),
+MusicBrainz + Cover Art Archive (images through the wsrv.nl proxy), iTunes and
+Deezer. Only artist and title are sent; it can be switched off in Settings.
+A cover is used only when artist AND title match exactly (Persian letter
+variants, ZWNJ, digits and Finglish are folded; "Tohi" = "تهی"), the length
+agrees within 3 s when both sides know it, and remix/live/instrumental
+versions are never taken for the original. A miss is retried with a backoff
+and at once when the network changes (a VPN coming on). Until then a quiet
+placeholder; the real cover fades in when it arrives.
+Not tested from inside Iran: jsDelivr and the Iranian sites are expected to
+work without a VPN; iTunes, Deezer and archive.org usually do not.
+
+**Nava songs**: `catalog/catalog.json` (schema: `version`, `updated`,
+`items[{id,title,artist,album,coverUrl,audioUrl,durationSec,lyricsUrl?,genre?}]`,
+`playlists[{id,title,titleEn,description,coverUrl,items}]`,
+`sections[{id,title,titleEn,kind: featured|row|list|playlists,items,playlists}]`;
+relative urls resolve against the mirror that answered). Fetched through
+jsDelivr, then raw.githubusercontent.com, then github.com; the last good copy
+is kept for offline use. Songs stream through ExoPlayer with a 256 MB disk
+cache (the same mirror fallback applies to audio) and can be downloaded for
+offline play. Owner tools: `scripts/catalog/add_song.py` and
+`scripts/catalog/add_cover.py` (see the Persian section). The repo ships an
+empty catalog; only publish songs you have the right to distribute.
 
 **Mixes** made on the phone from the library and listening history: Daily
 Mix, On Repeat, per-artist, per-genre, Fresh Arrivals, Rediscover. Same mixes
 all day, new ones the next day.
-
-**Radio**: Radio Browser directory (de1 / fi1 / de2 / all mirrors, https then
-http), Iran + Persian-language first, genres, countries, search, favorites.
-Every good answer is cached, so a filtered or dropped connection shows the
-last list with an "offline" note instead of an error. No click reporting.
 
 **Links**: paste a direct audio link (or share / "open with" one) to play it,
 queue it, or save it to `Music/Nava` with the system downloader.
@@ -68,16 +108,16 @@ or lyrics inside the file (ID3 USLT/SYLT/TXXX, FLAC Vorbis LYRICS, M4A ©lyr).
 Synced lyrics scroll and fill karaoke-style (word by word with enhanced LRC);
 plain text otherwise. Nothing is fetched online.
 
-**UI** (Compose, 1.1.0 redesign): an Apple Music-style layout with a
-"liquid glass" feel, built from scratch (no Apple assets, fonts or logos).
-Floating glass tab bar (Home, New, Radio, Library) with a separate round
+**UI** (Compose; liquid glass since 1.2.0): an Apple Music-style layout with a
+liquid-glass material (AGSL edge refraction on Android 13+, gradient light below), built from scratch (no Apple assets, fonts or logos).
+Floating glass tab bar (Home, New, Library) with a droplet-like selected tab, with a separate round
 search button; a floating glass mini player above it that expands into the
 full player with the cover as one shared element, drag-down to dismiss while
 the screens behind sink back like a card. Large bold titles that shrink into
 a glass top bar. Accent red-pink `#FA2D48`, true-black dark mode and a clean
 light mode. Full player: slowly moving mesh of the cover's colors over the
 blurred cover, cover that grows while playing and shrinks when paused, thin
-glass seek bar that thickens under the finger, big transport glyphs, lyrics /
+glass seek bar that swells under the finger with a cover-tinted glowing fill and haptic ticks, big transport glyphs, lyrics /
 audio output / queue row; big bold synced lyrics (tap a line to seek), queue
 with shuffle and repeat pills. Glass = Haze backdrop blur (RenderEffect,
 Android 12+) + tint + grain + light edge + top highlight; tinted fallback on
@@ -119,5 +159,4 @@ without the keystore fails instead of publishing unsigned APKs.
 
 Code: MIT (`LICENSE`). Estedad font: SIL OFL 1.1 (`licenses/Estedad-OFL.txt`,
 also in the APK under `assets/licenses/`). Material Symbols (Apache 2.0),
-Haze, AndroidX / Compose / Media3 / Room (Apache 2.0). Radio directory by
-radio-browser.info. See `licenses/README.md`.
+Haze, AndroidX / Compose / Media3 / Room (Apache 2.0). See `licenses/README.md`.

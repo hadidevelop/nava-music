@@ -47,7 +47,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        handle(intent)
+        // After a process restart the same intent comes back; it was handled then.
+        if (savedInstanceState == null) handle(intent)
         setContent {
             val settings by Settings.flow.collectAsState()
             NavaTheme(settings) {

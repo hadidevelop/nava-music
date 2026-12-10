@@ -244,7 +244,7 @@ fun CatalogPlaylistScreen(vm: MainViewModel, id: String, onItemMore: (CatalogIte
     val cur = MediaItems.catalogId(ui.current)
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val title = localized(p.title, p.titleEn)
-    TabPage(title, list) { collapse ->
+    TabPage(title, list, onBack = { vm.nav.back() }) { _ ->
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") {
                 Column(Modifier.fillMaxWidth().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -14,6 +14,12 @@ class NavaApp : Application() {
         super.onCreate()
         Nava.init(this)
     }
+
+    // Low memory: drop decoded covers (they come back from disk).
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) com.navamusic.app.art.Artwork.trimMemory()
+    }
 }
 
 // The app's few long-lived parts, made on first use.

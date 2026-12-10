@@ -259,11 +259,11 @@ private val Int.sp get() = androidx.compose.ui.unit.TextUnit(this.toFloat(), and
 // A tab's page: its list draws under a glass bar that its large title
 // shrinks into.
 @Composable
-fun TabPage(title: String, list: LazyListState, content: @Composable (collapse: () -> Float) -> Unit) {
+fun TabPage(title: String, list: LazyListState, onBack: (() -> Unit)? = null, content: @Composable (collapse: () -> Float) -> Unit) {
     val hz = remember { HazeState() }
     val collapse = rememberCollapse(list, 64.dp)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) { content(collapse) }
-        GlassTopBar(title, collapse, hz)
+        GlassTopBar(title, collapse, hz, onBack = onBack)
     }
 }

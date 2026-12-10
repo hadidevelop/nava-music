@@ -103,6 +103,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Nava Music ${{ env.VERSION }}
+          body_path: docs/release-notes/${{ github.ref_name }}.md
           generate_release_notes: true
           files: |
             out/NavaMusic-*-armeabi-v7a-release.apk

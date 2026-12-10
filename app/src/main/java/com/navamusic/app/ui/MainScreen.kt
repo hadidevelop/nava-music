@@ -105,6 +105,9 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
         }
     }
     LaunchedEffect(ui.hasMedia) { if (!ui.hasMedia) sheet.progress.snapTo(0f) }
+    val downloadFailures by com.navamusic.app.Nava.downloads.failed.collectAsState()
+    val res = androidx.compose.ui.platform.LocalResources.current
+    LaunchedEffect(downloadFailures) { if (downloadFailures > 0) vm.toast(res.getString(R.string.nava_download_failed)) }
 
     // Light status bar icons over the dark player, theme icons elsewhere.
     val view = LocalView.current
