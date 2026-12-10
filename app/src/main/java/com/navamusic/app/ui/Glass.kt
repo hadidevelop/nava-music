@@ -100,6 +100,11 @@ fun Modifier.glass(
     tint: Color? = null,
     edge: Boolean = true,
     blurRadius: Dp = 24.dp,
+    // Bend the backdrop at the edges (Android 13+). cornerFraction is the
+    // corner radius over the shorter side, for the shader's shape.
+    lens: Boolean = true,
+    cornerFraction: Float = 0.5f,
+    strong: Boolean = false,
 ): Modifier = composed {
     val extra = LocalExtra.current
     val haze = state ?: LocalHaze.current
@@ -113,30 +118,23 @@ fun Modifier.glass(
             this.blurRadius = blurRadius
             tints = listOf(HazeTint(t))
             fallbackTint = HazeTint(fallback)
-            noiseFactor = 0.08f
+            noiseFactor = 0.05f
             inputScale = HazeInputScale.Fixed(0.35f)
         }
     } else Modifier.background(fallback)
-    val hi = if (extra.dark) 0.10f else 0.45f
     this
+        .then(if (edge) Modifier.glassLight(shape, extra.dark, strong) else Modifier)
         .clip(shape)
+        .then(if (lens && blur) Modifier.liquidLens(cornerFraction) else Modifier)
         .then(surface)
-        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = hi), 0.55f to Color.Transparent))
-        .then(
-            if (edge) Modifier.border(
-                1.dp,
-                Brush.verticalGradient(listOf(extra.glassEdge, extra.glassEdge.copy(alpha = extra.glassEdge.alpha * 0.25f))),
-                shape,
-            ) else Modifier,
-        )
 }
 
 // A glass surface over a picture that is already soft (the player): a
 // translucent white veil with the light edge, no backdrop pass.
 fun Modifier.veil(shape: Shape, alpha: Float = 0.16f): Modifier =
-    clip(shape)
-        .background(Color.White.copy(alpha = alpha))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.06f))), shape)
+    glassLight(shape, dark = true, strong = true)
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = alpha * 1.25f), Color.White.copy(alpha = alpha * 0.7f))))
 
 // A round glass button (44dp to the eye, 48dp to the finger).
 @Composable
@@ -162,7 +160,7 @@ fun GlassCircle(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size).pressScale(interaction, 0.86f)
+            Modifier.size(size).glassPress(interaction)
                 .then(if (overArt) Modifier.veil(CircleShape) else Modifier.glass(CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
@@ -227,7 +225,7 @@ fun GlassTopBar(
     Box(modifier.fillMaxWidth()) {
         Box(
             Modifier.matchParentSize().graphicsLayer { alpha = collapse() }
-                .glass(androidx.compose.ui.graphics.RectangleShape, state, edge = false),
+                .glass(androidx.compose.ui.graphics.RectangleShape, state, edge = false, cornerFraction = 0f),
         )
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp)

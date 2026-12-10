@@ -75,7 +75,7 @@ class SmokeTest {
             click("آلبوم‌ها"); click("آلبوم 1"); back(); back()
             click("هنرمندان"); click("محسن یگانه"); back(); back()
             click("پوشه‌ها"); click("Music"); back(); back()
-            click("فهرست‌ها"); click("پسندیده‌ها"); back(); back()
+            click("پلی‌لیست‌ها"); click("پسندیده‌ها"); back(); back()
             click("آهنگ‌ها"); back()
 
             rule.onAllNodesWithContentDescription("جستجو")[0].performClick(); rule.waitForIdle()
@@ -86,7 +86,6 @@ class SmokeTest {
             rule.onRoot().captureRoboImage("$out/5-search.png")
 
             clickTab("تازه‌ها")
-            clickTab("رادیو")
             rule.waitForIdle()
             clickTab("خانه")
             rule.onAllNodesWithContentDescription("تنظیمات")[0].performClick(); rule.waitForIdle()

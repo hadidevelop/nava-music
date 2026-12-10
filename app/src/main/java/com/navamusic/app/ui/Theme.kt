@@ -189,12 +189,12 @@ fun NavaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val extra = if (dark) {
         Extra(
             true, Color(0xFF98989F), Color(0xFF1C1C1E), Color(0xFF2C2C2E), Color(0x26FFFFFF), Color(0xF21C1C1E),
-            glassTint = Color(0x8C1E1E20), glassFallback = Color(0xF0262628), glassEdge = Color(0x33FFFFFF), grouped = Color(0xFF1C1C1E),
+            glassTint = Color(0x8C1E1E20), glassFallback = Color(0xE6262628), glassEdge = Color(0x33FFFFFF), grouped = Color(0xFF1C1C1E),
         )
     } else {
         Extra(
             false, Color(0xFF8A8A8E), Color(0xFFF2F2F7), Color(0xFFE5E5EA), Color(0x1F000000), Color(0xF7FFFFFF),
-            glassTint = Color(0xA6FAFAFC), glassFallback = Color(0xF5F9F9FB), glassEdge = Color(0x99FFFFFF), grouped = Color(0xFFF2F2F7),
+            glassTint = Color(0xA6FAFAFC), glassFallback = Color(0xE0F6F6F8), glassEdge = Color(0x99FFFFFF), grouped = Color(0xFFF2F2F7),
         )
     }
     CompositionLocalProvider(

@@ -124,10 +124,12 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
 
     val hazeState = remember { HazeState() }
     val blur = rememberGlassBlur()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val liquid = remember { liquidShaderSupported(ctx) }
     val bg = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
 
-    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur) {
+    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur, LocalLiquid provides liquid) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // The screens. While the player sheet is dragged they sink back like
         // a card under it.
@@ -220,6 +222,7 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
     val extra = LocalExtra.current
     val haptic = rememberHaptic()
     val idx = tabs.indexOf(nav.tab)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,14 +233,31 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
                 .glass(RoundedCornerShape(31.dp)),
         ) {
             val w = maxWidth / tabs.size
-            val x by animateDpAsState(w * idx.coerceAtLeast(0), motion.spring(0.78f, 420f), label = "cap")
+            val wPx = with(LocalDensity.current) { w.toPx() }
+            // The selected tab is a glass droplet: it glides with a spring
+            // and stretches along its path while moving fast, squashing a
+            // little in height, then settles round again.
+            val x = remember { androidx.compose.animation.core.Animatable(wPx * idx.coerceAtLeast(0)) }
+            LaunchedEffect(idx, wPx) {
+                val target = wPx * idx.coerceAtLeast(0)
+                if (motion.reduced) x.snapTo(target) else x.animateTo(target, androidx.compose.animation.core.spring(0.68f, 260f))
+            }
             val capAlpha by animateFloatAsState(if (idx >= 0) 1f else 0f, motion.tween(180), label = "capA")
             Box(
-                Modifier.offset(x = x).padding(4.dp).width(w - 8.dp).height(TabBarHeight - 8.dp)
-                    .graphicsLayer { alpha = capAlpha }
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(if (extra.dark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.06f))
-                    .border(0.5.dp, if (extra.dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.7f), RoundedCornerShape(27.dp)),
+                Modifier.padding(4.dp).width(w - 8.dp).height(TabBarHeight - 8.dp)
+                    .graphicsLayer {
+                        translationX = if (rtl) -x.value else x.value
+                        alpha = capAlpha
+                        val v = kotlin.math.abs(x.velocity) / (wPx * 10f)
+                        val stretch = v.coerceAtMost(0.32f)
+                        scaleX = 1f + stretch
+                        scaleY = 1f - stretch * 0.4f
+                    }
+                    .glass(
+                        RoundedCornerShape(27.dp),
+                        tint = if (extra.dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f),
+                        strong = true,
+                    ),
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)
@@ -251,12 +271,12 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
         Box(
             Modifier.size(TabBarHeight)
                 .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                .glassPress(interaction, 1.1f)
                 .glass(CircleShape)
                 .clickable(interaction, null, role = Role.Tab, onClickLabel = stringResource(R.string.nav_search)) {
                     haptic(HapticFeedbackType.TextHandleMove)
                     nav.switchTab(Screen.Search)
-                }
-                .pressScale(interaction, 0.9f),
+                },
             contentAlignment = Alignment.Center,
         ) {
             NIcon(Ic.search, stringResource(R.string.nav_search), tint = if (searchOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, size = 26.dp)
@@ -276,7 +296,7 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(nav: Navigator, tab:
                 haptic(HapticFeedbackType.TextHandleMove)
                 nav.switchTab(tab)
             }
-            .pressScale(interaction, 0.88f),
+            .glassPress(interaction, 1.12f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

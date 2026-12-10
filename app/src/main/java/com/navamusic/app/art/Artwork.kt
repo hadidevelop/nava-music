@@ -85,6 +85,12 @@ object Artwork {
         memory.put("s:$songId:200", Bitmap.createScaledBitmap(bitmap, 200, 200, true))
     }
 
+    @androidx.annotation.VisibleForTesting
+    fun putUrlForTest(url: String, bitmap: Bitmap) {
+        memory.put("u:$url:720", bitmap)
+        memory.put("u:$url:200", Bitmap.createScaledBitmap(bitmap, 200, 200, true))
+    }
+
     fun peekSong(id: Long, sizePx: Int): Bitmap? = memory.get("s:$id:${if (sizePx > 256) 720 else 200}")
     fun peekUrl(url: String, sizePx: Int): Bitmap? = memory.get("u:$url:${if (sizePx > 256) 720 else 200}")
 

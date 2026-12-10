@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.navamusic.app.MainActivity
@@ -157,12 +159,32 @@ class ShowcaseTest {
         Nava.player.showForTest(com.navamusic.app.playback.PlayerUi(), emptyList())
         File(dir, "s1.lrc").writeText(lrc)
         for (s in songs) Artwork.putForTest(s.id, art(albums.first { it.id == s.albumId }))
+        // A made-up Nava catalog with generated art (no real songs or covers).
+        val catTitles = listOf("نور صبح" to "آوا", "Ocean Light" to "Lumen", "کوچه" to "کیان", "Night Bloom" to "Neon Coast", "ماهِ نو" to "سارا", "Satin" to "Velvet", "باد" to "نوید", "Drift" to "Neon Coast")
+        val items = catTitles.mapIndexed { i, (t, a) ->
+            val url = "https://cdn.jsdelivr.net/gh/example/demo@main/c$i.jpg"
+            Artwork.putUrlForTest(url, art(albums[(i + 2) % albums.size]))
+            com.navamusic.app.catalog.CatalogItem("c$i", t, a, coverUrl = url, audioUrl = "https://example.com/c$i.mp3", durationSec = 180 + i * 7, genre = if (i % 2 == 0) "Pop" else "Chill")
+        }
+        val playlists = listOf(
+            com.navamusic.app.catalog.CatalogPlaylist("p1", "شبانه", "Late night", coverUrl = items[3].coverUrl, itemIds = listOf("c3", "c5", "c7")),
+            com.navamusic.app.catalog.CatalogPlaylist("p2", "صبح جمعه", "Friday morning", coverUrl = items[0].coverUrl, itemIds = listOf("c0", "c2", "c4")),
+            com.navamusic.app.catalog.CatalogPlaylist("p3", "تمرکز", "Focus", coverUrl = items[5].coverUrl, itemIds = listOf("c1", "c5")),
+        )
+        val fake = com.navamusic.app.catalog.Catalog(1, "2026-12-10", items, listOf(
+            com.navamusic.app.catalog.CatalogSection("feat", "ویژه", "Featured", "featured", listOf("c0", "c1", "c2")),
+            com.navamusic.app.catalog.CatalogSection("pl", "پلی‌لیست‌ها", "Playlists", "playlists", playlistIds = listOf("p1", "p2", "p3")),
+            com.navamusic.app.catalog.CatalogSection("new", "تازه‌ها", "New", "list", listOf("c4", "c5", "c6", "c7")),
+        ), playlists)
+        Nava.catalog.showForTest(fake)
 
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitForIdle()
             Thread.sleep(800)
             Nava.library.publish(songs)
             shot("01-home")
+            rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.25f) }
+            shot("01b-home-scrolled")
             tab("تازه‌ها"); shot("02-new")
             tab("کتابخانه"); shot("03-library")
             click("شهر نور"); shot("04-album")
@@ -185,6 +207,14 @@ class ShowcaseTest {
             tab("خانه"); shot("09-home-light")
             tab("کتابخانه"); shot("10-library-light")
             click("Afterglow"); shot("11-album-light")
+            tab("خانه")
+            Nava.catalog.showForTest(com.navamusic.app.catalog.Catalog.Empty)
+            shot("12-home-empty-catalog-light")
+            Settings.update { it.copy(theme = ThemeMode.DARK) }
+            Nava.catalog.showForTest(fake)
+            Nava.player.showForTest(com.navamusic.app.playback.PlayerUi(), emptyList())
+            rule.waitForIdle()
+            click("شبانه"); shot("13-nava-playlist")
         }
     }
 }
