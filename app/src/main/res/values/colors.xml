@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_bg">#FF0B0A12</color>
+    <color name="icon_bg_start">#FF2A1B5E</color>
+    <color name="icon_bg_end">#FFFF5E7E</color>
+</resources>
