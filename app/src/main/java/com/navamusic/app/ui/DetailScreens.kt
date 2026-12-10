@@ -1,0 +1,266 @@
+package com.navamusic.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.navamusic.app.R
+import com.navamusic.app.data.LibraryGrouping
+import com.navamusic.app.data.Song
+import com.navamusic.app.playback.MediaItems
+
+// A screen of songs under a big header (cover, title, play and shuffle).
+// The header drifts and fades as the list scrolls; the bar shows the title
+// once the header has gone.
+@Composable
+fun CollectionScreen(
+    vm: MainViewModel,
+    title: String,
+    subtitle: String,
+    meta: String,
+    songs: List<Song>,
+    onMore: (Song, Int) -> Unit,
+    art: @Composable (Modifier) -> Unit,
+    artShape: Shape = RoundedCornerShape(24.dp),
+    showCovers: Boolean = true,
+    trackNumbers: Boolean = false,
+    onSubtitle: (() -> Unit)? = null,
+    empty: String? = null,
+    barActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    extra: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
+) {
+    val ui by vm.player.flow.collectAsState()
+    val list = rememberLazyListState()
+    val tracker = rememberEnterTracker()
+    val currentId = MediaItems.songId(ui.current)
+    val collapsed by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
+            item(key = "header") {
+                Column(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp)
+                        .graphicsLayer {
+                            val off = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 0f
+                            translationY = off * 0.45f
+                            alpha = (1f - off / 900f).coerceIn(0f, 1f)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    art(Modifier.size(220.dp).then(Modifier))
+                    Spacer(Modifier.height(18.dp))
+                    FitText(title, Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 3)
+                    if (subtitle.isNotBlank()) FitText(
+                        subtitle,
+                        Modifier.padding(horizontal = 24.dp).then(if (onSubtitle != null) Modifier.clickable(onClick = onSubtitle) else Modifier),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center, maxLines = 2,
+                    )
+                    if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    if (songs.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GradientButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playSongs(songs) }
+                        SoftButton(stringResource(R.string.action_shuffle), Modifier.weight(1f), icon = Ic.shuffle) { vm.player.playSongs(songs, shuffle = true) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            extra?.invoke(this)
+            if (songs.isEmpty() && empty != null) item(key = "empty") {
+                Text(empty, Modifier.fillMaxWidth().padding(32.dp), color = muted, textAlign = TextAlign.Center)
+            }
+            itemsIndexed(songs, key = { i, s -> "$i:${s.id}" }) { i, s ->
+                SongRow(
+                    s, s.id == currentId, ui.isPlaying,
+                    onClick = { vm.player.playSongs(songs, i) },
+                    onMore = { onMore(s, i) },
+                    modifier = Modifier.enterAnim(tracker, "$i:${s.id}", i),
+                    showCover = showCovers,
+                    leading = if (trackNumbers) ({
+                        Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+                            if (s.id == currentId) PlayingBars(ui.isPlaying)
+                            else Text(if (s.trackInDisc > 0) num(s.trackInDisc) else num(i + 1), style = MaterialTheme.typography.labelLarge, color = muted)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }) else null,
+                )
+            }
+        }
+        // The bar: transparent over the header, solid once scrolled.
+        val bg = MaterialTheme.colorScheme.background
+        Box(Modifier.fillMaxWidth().background(if (collapsed) bg.copy(alpha = 0.96f) else Color.Transparent).statusBarsPadding()) {
+            TopBar(if (collapsed) title else "", { vm.nav.back() }, actions = barActions)
+        }
+    }
+}
+
+@Composable
+fun AlbumScreen(vm: MainViewModel, id: Long, onMore: (Song) -> Unit) {
+    val lib by vm.library.collectAsState()
+    val album = lib.albums.firstOrNull { it.id == id } ?: return Missing(vm)
+    CollectionScreen(
+        vm, albumName(album.title), artistName(album.artist),
+        listOfNotNull(album.year.takeIf { it > 0 }?.let { num(it) }, pluralStringResource(R.plurals.count_songs, album.songs.size, num(album.songs.size)), totalTime(album.durationMs)).joinToString(" · "),
+        album.songs, { s, _ -> onMore(s) },
+        art = { m -> album.songs.firstOrNull()?.let { Cover(ArtModel.OfSong(it), m, RoundedCornerShape(24.dp), 220.dp) } },
+        showCovers = false, trackNumbers = true,
+        onSubtitle = if (LibraryGrouping.isUnknown(album.artist)) null else ({ vm.nav.push(Screen.ArtistDetail(LibraryGrouping.primaryArtist(album.artist))) }),
+    )
+}
+
+@Composable
+fun ArtistScreen(vm: MainViewModel, name: String, onMore: (Song) -> Unit) {
+    val lib by vm.library.collectAsState()
+    val artist = lib.artists.firstOrNull { it.name == name } ?: return Missing(vm)
+    val albums = remember(artist, lib.albums) { lib.albums.filter { a -> a.songs.any { s -> s in artist.songs } } }
+    CollectionScreen(
+        vm, artistName(artist.name), "",
+        pluralStringResource(R.plurals.count_songs, artist.songs.size, num(artist.songs.size)) + " · " + pluralStringResource(R.plurals.count_albums, artist.albumCount, num(artist.albumCount)),
+        artist.songs, { s, _ -> onMore(s) },
+        art = { m -> Cover(artist.songs.firstOrNull()?.let { ArtModel.OfSong(it) } ?: ArtModel.OfName(name, name), m, CircleShape, 220.dp) },
+        extra = if (albums.size > 1) ({
+            item(key = "albums") {
+                Column {
+                    SectionHeader(stringResource(R.string.lib_albums))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(albums, key = { _, a -> a.id }) { _, a ->
+                            SquareCard(a.songs.first().let { ArtModel.OfSong(it) }, albumName(a.title), a.year.takeIf { it > 0 }?.let { num(it) }, { vm.nav.push(Screen.AlbumDetail(a.id)) })
+                        }
+                    }
+                    SectionHeader(stringResource(R.string.lib_songs))
+                }
+            }
+        }) else null,
+    )
+}
+
+@Composable
+fun FolderScreen(vm: MainViewModel, path: String, onMore: (Song) -> Unit) {
+    val lib by vm.library.collectAsState()
+    val folder = lib.folders.firstOrNull { it.path == path } ?: return Missing(vm)
+    CollectionScreen(
+        vm, folder.name, "", pluralStringResource(R.plurals.count_songs, folder.songs.size, num(folder.songs.size)),
+        folder.songs, { s, _ -> onMore(s) },
+        art = { m ->
+            Box(m.background(Brush.linearGradient(listOf(Brand.Violet, Brand.Pink)), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                NIcon(Ic.folder, null, tint = Color.White, size = 88.dp)
+            }
+        },
+        empty = stringResource(R.string.empty_folder),
+    )
+}
+
+@Composable
+fun PlaylistScreen(vm: MainViewModel, id: Long, onMore: (Song, Long, Int) -> Unit) {
+    val playlists by vm.playlists.collectAsState()
+    val p = playlists.firstOrNull { it.id == id } ?: return Missing(vm)
+    val songs by remember(id) { vm.playlistSongs(id) }.collectAsState(emptyList())
+    var menu by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf(false) }
+    var delete by remember { mutableStateOf(false) }
+    CollectionScreen(
+        vm, p.name, "", listOf(pluralStringResource(R.plurals.count_songs, songs.size, num(songs.size)), totalTime(songs.sumOf { it.durationMs })).joinToString(" · "),
+        songs, { s, i -> onMore(s, id, i) },
+        art = { m -> Box(m.background(LocalExtra.current.cardStrong, RoundedCornerShape(24.dp))) { Collage(songs, 220.dp, Modifier.graphicsLayer { clip = true; shape = RoundedCornerShape(24.dp) }) } },
+        empty = stringResource(R.string.playlist_empty),
+        barActions = {
+            Box {
+                IconBtn(Ic.more, stringResource(R.string.action_more)) { menu = true }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(R.string.action_rename)) }, { menu = false; rename = true }, leadingIcon = { NIcon(Ic.edit, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.action_delete)) }, { menu = false; delete = true }, leadingIcon = { NIcon(Ic.delete, null) })
+                }
+            }
+        },
+    )
+    if (rename) NameDialog(stringResource(R.string.action_rename), p.name, { rename = false }) { vm.renamePlaylist(id, it); rename = false }
+    if (delete) ConfirmDialog(stringResource(R.string.playlist_delete_confirm, p.name), stringResource(R.string.action_delete), { delete = false }) {
+        vm.deletePlaylist(id)
+        vm.nav.back()
+    }
+}
+
+@Composable
+fun MixScreen(vm: MainViewModel, id: String, onMore: (Song) -> Unit) {
+    val mixes by vm.mixes.collectAsState()
+    val mix = mixes.firstOrNull { it.id == id } ?: return Missing(vm)
+    CollectionScreen(
+        vm, mixTitle(mix), "", mixSubtitle(mix) + " · " + pluralStringResource(R.plurals.count_songs, mix.songs.size, num(mix.songs.size)),
+        mix.songs, { s, _ -> onMore(s) },
+        art = { m -> Box(m.graphicsLayer { clip = true; shape = RoundedCornerShape(24.dp) }) { Collage(mix.songs, 220.dp) } },
+    )
+}
+
+@Composable
+fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit) {
+    val songs by when (kind) {
+        SmartKind.FAVORITES -> vm.favorites
+        SmartKind.RECENT -> vm.recent
+        SmartKind.MOST_PLAYED -> vm.mostPlayed
+    }.collectAsState()
+    val (title, icon, colors, empty) = when (kind) {
+        SmartKind.FAVORITES -> Quad(R.string.lib_favorites, Ic.heartFilled, listOf(Brand.Pink, Brand.Violet), R.string.empty_favorites)
+        SmartKind.RECENT -> Quad(R.string.lib_recent, Ic.history, listOf(Color(0xFF3A86FF), Color(0xFF06D6A0)), R.string.empty_recent)
+        SmartKind.MOST_PLAYED -> Quad(R.string.lib_most_played, Ic.trending, listOf(Color(0xFFFF8A3D), Color(0xFFE0336A)), R.string.empty_recent)
+    }
+    CollectionScreen(
+        vm, stringResource(title), "", pluralStringResource(R.plurals.count_songs, songs.size, num(songs.size)),
+        songs, { s, _ -> onMore(s) },
+        art = { m ->
+            Box(m.background(Brush.linearGradient(colors), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                NIcon(icon, null, tint = Color.White, size = 96.dp)
+            }
+        },
+        empty = stringResource(empty),
+    )
+}
+
+private data class Quad(val a: Int, val b: Int, val c: List<Color>, val d: Int)
+
+@Composable
+private fun Missing(vm: MainViewModel) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        TopBar("", { vm.nav.back() })
+        EmptyState(Ic.note, stringResource(R.string.empty_folder), null)
+    }
+}
+
+@Suppress("unused")
+private fun keep(l: LazyListState) = l

@@ -1,0 +1,260 @@
+package com.navamusic.app.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.navamusic.app.R
+import com.navamusic.app.data.LibraryGrouping
+import com.navamusic.app.data.Song
+import com.navamusic.app.playback.MediaItems
+
+enum class LibTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
+
+@Composable
+fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit) {
+    val lib by vm.library.collectAsState()
+    var tab by rememberSaveable { mutableStateOf(LibTab.SONGS) }
+    var sort by rememberSaveable { mutableStateOf(LibraryGrouping.SongSort.TITLE) }
+    var sortMenu by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(R.string.nav_library), null, Modifier.statusBarsPadding()) {
+            if (tab == LibTab.SONGS) Box {
+                IconBtn(Ic.sort, stringResource(R.string.sort_label)) { sortMenu = true }
+                DropdownMenu(sortMenu, { sortMenu = false }) {
+                    listOf(
+                        LibraryGrouping.SongSort.TITLE to R.string.sort_title,
+                        LibraryGrouping.SongSort.ARTIST to R.string.sort_artist,
+                        LibraryGrouping.SongSort.ALBUM to R.string.sort_album,
+                        LibraryGrouping.SongSort.DATE_ADDED to R.string.sort_date,
+                        LibraryGrouping.SongSort.DURATION to R.string.sort_duration,
+                    ).forEach { (s, label) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = { sort = s; sortMenu = false },
+                            leadingIcon = { if (s == sort) NIcon(Ic.check, null, size = 20.dp) else Spacer(Modifier.size(20.dp)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(LibTab.entries) { t ->
+                Chip(
+                    stringResource(
+                        when (t) {
+                            LibTab.SONGS -> R.string.lib_songs
+                            LibTab.ALBUMS -> R.string.lib_albums
+                            LibTab.ARTISTS -> R.string.lib_artists
+                            LibTab.FOLDERS -> R.string.lib_folders
+                            LibTab.PLAYLISTS -> R.string.lib_playlists
+                        },
+                    ),
+                    selected = tab == t,
+                ) { tab = t }
+            }
+        }
+        if (!lib.hasPermission && !lib.loading && tab != LibTab.PLAYLISTS) {
+            EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body), action = stringResource(R.string.action_grant), onAction = onGrant)
+            return@Column
+        }
+        AnimatedContent(tab, Modifier.weight(1f), transitionSpec = { fadeIn(androidx.compose.animation.core.tween(220)) togetherWith fadeOut(androidx.compose.animation.core.tween(120)) }, label = "libtab") { t ->
+            when (t) {
+                LibTab.SONGS -> SongsTab(vm, lib.songs, sort, onMore)
+                LibTab.ALBUMS -> AlbumsTab(vm, lib.albums)
+                LibTab.ARTISTS -> ArtistsTab(vm, lib.artists)
+                LibTab.FOLDERS -> FoldersTab(vm, lib.folders)
+                LibTab.PLAYLISTS -> PlaylistsTab(vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongsTab(vm: MainViewModel, songs: List<Song>, sort: LibraryGrouping.SongSort, onMore: (Song) -> Unit) {
+    val ui by vm.player.flow.collectAsState()
+    val sorted = remember(songs, sort) { LibraryGrouping.sortSongs(songs, sort) }
+    val currentId = MediaItems.songId(ui.current)
+    val tracker = rememberEnterTracker()
+    if (songs.isEmpty()) {
+        EmptyState(Ic.note, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body))
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+        item(key = "play") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                GradientButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playSongs(sorted) }
+                SoftButton(stringResource(R.string.action_shuffle), Modifier.weight(1f), icon = Ic.shuffle) { vm.player.playSongs(sorted, shuffle = true) }
+            }
+            Text(pluralStringResource(R.plurals.count_songs, sorted.size, num(sorted.size)), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = muted)
+        }
+        itemsIndexed(sorted, key = { _, s -> s.id }) { i, s ->
+            SongRow(s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(sorted, i) }, { onMore(s) }, Modifier.enterAnim(tracker, s.id, i))
+        }
+    }
+}
+
+@Composable
+private fun AlbumsTab(vm: MainViewModel, albums: List<com.navamusic.app.data.Album>) {
+    val tracker = rememberEnterTracker()
+    if (albums.isEmpty()) {
+        EmptyState(Ic.album, stringResource(R.string.empty_library_title), null)
+        return
+    }
+    LazyVerticalGrid(
+        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), rememberLazyGridState(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
+            AlbumCard(a, { vm.nav.push(Screen.AlbumDetail(a.id)) }, Modifier.enterAnim(tracker, a.id, i))
+        }
+    }
+}
+
+@Composable
+private fun ArtistsTab(vm: MainViewModel, artists: List<com.navamusic.app.data.Artist>) {
+    val tracker = rememberEnterTracker()
+    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+        itemsIndexed(artists, key = { _, a -> a.name }) { i, a ->
+            Box(Modifier.enterAnim(tracker, a.name, i)) {
+                ArtistRow(
+                    a.name, a.songs.firstOrNull(),
+                    pluralStringResource(R.plurals.count_songs, a.songs.size, num(a.songs.size)) + " · " + pluralStringResource(R.plurals.count_albums, a.albumCount, num(a.albumCount)),
+                ) { vm.nav.push(Screen.ArtistDetail(a.name)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoldersTab(vm: MainViewModel, folders: List<com.navamusic.app.data.Folder>) {
+    val tracker = rememberEnterTracker()
+    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+        itemsIndexed(folders, key = { _, f -> f.path }) { i, f ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 68.dp).enterAnim(tracker, f.path, i).clickable { vm.nav.push(Screen.FolderDetail(f.path)) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardStrong), contentAlignment = Alignment.Center) {
+                    NIcon(Ic.folder, null, tint = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    FitText(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                    FitText(f.path, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, minSize = 9.sp())
+                }
+                Text(num(f.songs.size), style = MaterialTheme.typography.labelLarge, color = muted)
+                Spacer(Modifier.width(12.dp))
+            }
+        }
+    }
+}
+
+private fun Int.sp() = androidx.compose.ui.unit.TextUnit(this.toFloat(), androidx.compose.ui.unit.TextUnitType.Sp)
+
+@Composable
+private fun PlaylistsTab(vm: MainViewModel) {
+    val playlists by vm.playlists.collectAsState()
+    val favs by vm.favorites.collectAsState()
+    val recent by vm.recent.collectAsState()
+    val most by vm.mostPlayed.collectAsState()
+    var naming by remember { mutableStateOf(false) }
+    val tracker = rememberEnterTracker()
+    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+        item(key = "smart") {
+            Column(Modifier.enterAnim(tracker, "smart", 0)) {
+                SmartRow(Ic.heartFilled, listOf(Brand.Pink, Brand.Violet), stringResource(R.string.lib_favorites), pluralStringResource(R.plurals.count_songs, favs.size, num(favs.size))) { vm.nav.push(Screen.Smart(SmartKind.FAVORITES)) }
+                SmartRow(Ic.history, listOf(Color(0xFF3A86FF), Color(0xFF06D6A0)), stringResource(R.string.lib_recent), pluralStringResource(R.plurals.count_songs, recent.size, num(recent.size))) { vm.nav.push(Screen.Smart(SmartKind.RECENT)) }
+                SmartRow(Ic.trending, listOf(Color(0xFFFF8A3D), Color(0xFFE0336A)), stringResource(R.string.lib_most_played), pluralStringResource(R.plurals.count_songs, most.size, num(most.size))) { vm.nav.push(Screen.Smart(SmartKind.MOST_PLAYED)) }
+                SmartRow(Ic.add, listOf(Color(0xFF2B2840), Color(0xFF2B2840)), stringResource(R.string.playlist_new), null) { naming = true }
+            }
+        }
+        if (playlists.isEmpty()) item(key = "none") {
+            Text(stringResource(R.string.empty_playlists), Modifier.padding(24.dp), color = muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        itemsIndexed(playlists, key = { _, p -> p.id }) { i, p ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 68.dp).enterAnim(tracker, p.id, i + 1).clickable { vm.nav.push(Screen.PlaylistDetail(p.id)) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val first = vm.songById(p.firstSongId)
+                Cover(first?.let { ArtModel.OfSong(it) } ?: ArtModel.OfName("", p.name), Modifier.size(52.dp), RoundedCornerShape(12.dp), 52.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    FitText(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                    Text(pluralStringResource(R.plurals.count_songs, p.count, num(p.count)), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+                NIcon(Ic.chevron, null, tint = muted)
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+    }
+    if (naming) NameDialog(stringResource(R.string.playlist_new), "", { naming = false }) { name ->
+        naming = false
+        vm.createPlaylist(name) { id -> vm.nav.push(Screen.PlaylistDetail(id)) }
+    }
+}
+
+@Composable
+private fun SmartRow(icon: Int, colors: List<Color>, title: String, subtitle: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(colors)), contentAlignment = Alignment.Center) {
+            NIcon(icon, null, tint = Color.White)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            FitText(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+    }
+}

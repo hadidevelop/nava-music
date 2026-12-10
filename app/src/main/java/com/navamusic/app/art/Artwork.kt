@@ -72,6 +72,10 @@ object Artwork {
 
     // ---- songs ----
 
+    // What is already in memory, without waiting (no flash of a placeholder).
+    fun peekSong(id: Long, sizePx: Int): Bitmap? = memory.get("s:$id:${if (sizePx > 256) 720 else 200}")
+    fun peekUrl(url: String, sizePx: Int): Bitmap? = memory.get("u:$url:${if (sizePx > 256) 720 else 200}")
+
     suspend fun song(song: Song, sizePx: Int, online: Boolean = true): Bitmap? {
         val bucket = if (sizePx > 256) 720 else 200
         val key = "s:${song.id}:$bucket"

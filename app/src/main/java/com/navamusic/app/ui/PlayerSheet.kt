@@ -1,0 +1,453 @@
+package com.navamusic.app.ui
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import com.navamusic.app.R
+import com.navamusic.app.art.ArtColors
+import com.navamusic.app.art.Artwork
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+enum class PlayerMode { ART, LYRICS, QUEUE }
+
+@Stable
+class PlayerSheetState {
+    // 0 = mini player, 1 = full player.
+    val progress = Animatable(0f)
+    var mode by mutableStateOf(PlayerMode.ART)
+    val expanded get() = progress.targetValue > 0.5f
+
+    suspend fun expand(reduced: Boolean) {
+        if (reduced) progress.snapTo(1f) else progress.animateTo(1f, spring(0.86f, 420f))
+    }
+
+    suspend fun collapse(reduced: Boolean, velocity: Float = 0f) {
+        if (reduced) progress.snapTo(0f) else progress.animateTo(0f, spring(0.9f, 420f), velocity)
+    }
+}
+
+private val MiniHeight = 64.dp
+private val MiniArt = 48.dp
+
+// The player: a mini bar above the tabs that grows into the full player.
+// The cover is one element that moves and scales between the two (and to a
+// small corner spot for lyrics and queue), so the change reads as one motion.
+@Composable
+fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp, modifier: Modifier = Modifier) {
+    val ui by vm.player.flow.collectAsState()
+    val now = rememberNowItem(ui) { vm.songById(it) } ?: return
+    val motion = LocalMotion.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = rememberHaptic()
+    val settings = LocalSettings.current
+
+    BackHandler(enabled = state.expanded) {
+        if (state.mode != PlayerMode.ART) state.mode = PlayerMode.ART
+        else scope.launch { state.collapse(motion.reduced) }
+    }
+
+    // Cover colors for the player's background.
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var colors by remember { mutableStateOf<ArtColors?>(null) }
+    LaunchedEffect(now.key, settings.artColors) {
+        val b = bitmap
+        colors = if (b != null && settings.artColors) Artwork.colors(now.key, b) else null
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val fullH = constraints.maxHeight.toFloat()
+        val fullW = constraints.maxWidth.toFloat()
+        val miniHpx = with(density) { MiniHeight.toPx() }
+        val collapsedTop = fullH - with(density) { (bottomBarHeight + 8.dp).toPx() } - miniHpx
+        val travel = collapsedTop.coerceAtLeast(1f)
+        // Read in composition only as yes/no, so a drag does not recompose.
+        val showBg by remember { derivedStateOf { state.progress.value > 0.001f } }
+        val showMini by remember { derivedStateOf { state.progress.value < 0.5f } }
+        val showFull by remember { derivedStateOf { state.progress.value > 0.02f } }
+        val settled by remember { derivedStateOf { state.progress.value > 0.98f } }
+
+        val drag = rememberDraggableState { delta ->
+            scope.launch { state.progress.snapTo((state.progress.value - delta / travel).coerceIn(0f, 1f)) }
+        }
+        val settle: suspend (Float) -> Unit = { v ->
+            val target = when {
+                v < -900f -> 1f
+                v > 900f -> 0f
+                state.progress.value > 0.5f -> 1f
+                else -> 0f
+            }
+            if (target == 1f) state.expand(motion.reduced) else state.collapse(motion.reduced, -v / travel)
+        }
+
+        // Where the cover sits: measured from the full player's layout.
+        var sheetCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        var bigRect by remember { mutableStateOf<Rect?>(null) }
+        var smallRect by remember { mutableStateOf<Rect?>(null) }
+        val modeP = remember { Animatable(0f) }
+        LaunchedEffect(state.mode) {
+            val t = if (state.mode == PlayerMode.ART) 0f else 1f
+            if (motion.reduced) modeP.snapTo(t) else modeP.animateTo(t, spring(0.82f, 380f))
+        }
+        val playScale by animateFloatAsState(if (ui.playWhenReady) 1f else 0.86f, motion.spring(0.62f, 260f), label = "artScale")
+
+        val cornerPx = with(density) { 18.dp.toPx() }
+        val marginPx = with(density) { 8.dp.toPx() }
+        val sheetClip = remember(fullW, collapsedTop) {
+            object : Shape {
+                override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+                    val pp = state.progress.value.coerceIn(0f, 1f)
+                    val h = lerp(miniHpx, size.height, pp)
+                    val m = lerp(marginPx, 0f, pp)
+                    val r = lerp(cornerPx, 0f, pp)
+                    return Outline.Rounded(RoundRect(m, 0f, size.width - m, h, CornerRadius(r)))
+                }
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = lerp(collapsedTop, 0f, state.progress.value.coerceIn(0f, 1f))
+                    shape = sheetClip
+                    clip = true
+                }
+                .onPlaced { sheetCoords = it }
+                .draggable(drag, Orientation.Vertical, onDragStopped = { v -> settle(v) }),
+        ) {
+            // Backgrounds: the mini bar's card and the full player's cover colors.
+            val miniBg = MaterialTheme.colorScheme.surfaceContainerHighest
+            val tint = colors?.let { Color(it.dark) }
+            Box(
+                Modifier.fillMaxWidth().height(MiniHeight)
+                    .background(if (tint != null) lerp(miniBg, tint, 0.55f) else miniBg),
+            )
+            if (showBg) {
+                ArtBackground(colors, bitmap, Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress.value * 1.6f).coerceIn(0f, 1f) }, animate = settled)
+            }
+
+            // Mini bar contents.
+            if (showMini) {
+                MiniBar(vm, ui, now, Modifier.graphicsLayer { alpha = (1f - state.progress.value * 3f).coerceIn(0f, 1f) }, onOpen = {
+                    haptic(HapticFeedbackType.TextHandleMove)
+                    scope.launch { state.expand(motion.reduced) }
+                })
+            }
+
+            // Full player.
+            if (showFull) {
+                NowPlaying(
+                    vm, ui, now, state,
+                    Modifier.fillMaxSize().graphicsLayer { alpha = ((state.progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+                    onArtArea = { coords ->
+                        val sc = sheetCoords ?: return@NowPlaying
+                        if (!coords.isAttached || !sc.isAttached) return@NowPlaying
+                        val pos = sc.localPositionOf(coords, Offset.Zero)
+                        val w = coords.size.width.toFloat()
+                        val h = coords.size.height.toFloat()
+                        val side = minOf(w - with(density) { 48.dp.toPx() }, h - with(density) { 8.dp.toPx() }).coerceAtLeast(1f)
+                        bigRect = Rect(Offset(pos.x + (w - side) / 2, pos.y + (h - side) / 2), Size(side, side))
+                    },
+                    onSmallArt = { coords ->
+                        val sc = sheetCoords ?: return@NowPlaying
+                        if (!coords.isAttached || !sc.isAttached) return@NowPlaying
+                        val pos = sc.localPositionOf(coords, Offset.Zero)
+                        smallRect = Rect(pos, Size(coords.size.width.toFloat(), coords.size.height.toFloat()))
+                    },
+                    onCollapse = { scope.launch { state.collapse(motion.reduced) } },
+                )
+            }
+
+            // The one cover, moving between its places.
+            val miniSide = with(density) { MiniArt.toPx() }
+            val miniLeft = if (rtl) fullW - with(density) { 16.dp.toPx() } - miniSide else with(density) { 16.dp.toPx() }
+            val miniRect = Rect(Offset(miniLeft, (miniHpx - miniSide) / 2), Size(miniSide, miniSide))
+            val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
+            val big = bigRect ?: run {
+                val side = minOf(fullW - with(density) { 56.dp.toPx() }, fullH * 0.42f)
+                Rect(Offset((fullW - side) / 2, statusTop + with(density) { 88.dp.toPx() }), Size(side, side))
+            }
+            val small = smallRect ?: Rect(Offset(if (rtl) fullW - miniSide - marginPx * 2 else marginPx * 2, big.top), Size(miniSide, miniSide))
+            val artBox = big.size.width
+            val artDp = with(density) { artBox.toDp() }
+            Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+                Box(
+                    Modifier
+                        .size(artDp)
+                        .graphicsLayer {
+                            val pp = state.progress.value.coerceIn(0f, 1f)
+                            val mp = modeP.value
+                            val fullRect = lerpRect(big, small, mp)
+                            val r = lerpRect(miniRect, fullRect, pp)
+                            val breathe = lerp(1f, playScale, pp * (1f - mp))
+                            val s = r.width / artBox * breathe
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = s
+                            scaleY = s
+                            translationX = r.left + (r.width - r.width * breathe) / 2
+                            translationY = r.top + (r.width - r.width * breathe) / 2
+                            // Corners: 10dp small, 22dp big, whatever the scale.
+                            val wantDp = lerp(10f, 22f, pp * (1f - mp))
+                            shape = RoundedCornerShape((wantDp * this.density / s).coerceAtLeast(0f))
+                            clip = true
+                            shadowElevation = lerp(0f, 24f, pp * (1f - mp)) * this.density
+                        }
+                        .then(
+                            if (showMini) Modifier.clickable(remember { MutableInteractionSource() }, null) {
+                                scope.launch { state.expand(motion.reduced) }
+                            } else Modifier,
+                        ),
+                ) {
+                    CrossfadeCover(now.art, artDp, Modifier.fillMaxSize()) { bitmap = it }
+                }
+            }
+        }
+    }
+}
+
+private fun lerpRect(a: Rect, b: Rect, t: Float) = Rect(
+    lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t),
+)
+
+// The cover that fades from the last song's picture to the new one once it
+// has loaded, so a track change never flashes a placeholder.
+@Composable
+fun CrossfadeCover(model: ArtModel, size: Dp, modifier: Modifier = Modifier, onBitmap: (Bitmap?) -> Unit = {}) {
+    val motion = LocalMotion.current
+    val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(400)
+    var shown by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
+    var previous by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(model.key) {
+        val b = when (model) {
+            is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px) ?: Artwork.song(model.song, px)
+            is ArtModel.OfStation -> Artwork.peekUrl(model.station.favicon, px) ?: Artwork.url(model.station.favicon, px)
+            is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
+        }
+        onBitmap(b)
+        previous = shown
+        shown = model to b?.asImageBitmap()
+        if (previous == null || motion.reduced) fade.snapTo(1f) else {
+            fade.snapTo(0f)
+            fade.animateTo(1f, tween(420))
+        }
+    }
+    Box(modifier) {
+        previous?.let { (m, b) -> CoverLayer(m, b, Modifier.fillMaxSize()) }
+        shown?.let { (m, b) -> CoverLayer(m, b, Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) }
+            ?: GeneratedCover(model, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun CoverLayer(model: ArtModel, bitmap: ImageBitmap?, modifier: Modifier) {
+    if (bitmap != null) Image(bitmap, stringResource(R.string.cd_cover), modifier, contentScale = ContentScale.Crop)
+    else GeneratedCover(model, modifier)
+}
+
+// The full player's background: the cover blurred (a tiny copy stretched,
+// cheap on any phone) under two slowly drifting color glows and a scrim
+// that keeps white text readable.
+@Composable
+fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val motion = LocalMotion.current
+    val base = MaterialTheme.colorScheme.surfaceContainerLowest
+    val c1 by animateColorAsState(colors?.let { Color(it.vibrant) } ?: Brand.Violet, tween(900), label = "c1")
+    val c2 by animateColorAsState(colors?.let { Color(it.dominant) } ?: Brand.Pink, tween(900), label = "c2")
+    val c3 by animateColorAsState(colors?.let { Color(it.dark) } ?: Color(0xFF1A1033), tween(900), label = "c3")
+    val tiny = remember(bitmap) {
+        bitmap?.let { runCatching { Bitmap.createScaledBitmap(it, 12, 12, true).asImageBitmap() }.getOrNull() }
+    }
+    val t = rememberInfiniteTransition(label = "bg")
+    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "phase")
+    else remember { mutableStateOf(0.3f) }
+    Box(modifier.background(base)) {
+        if (tiny != null) {
+            Image(
+                tiny, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.85f },
+                contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low,
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawRect(Brush.verticalGradient(listOf(c3.copy(alpha = 0.55f), c3.copy(alpha = 0.85f))))
+            drawCircle(
+                Brush.radialGradient(listOf(c1.copy(alpha = 0.55f), Color.Transparent), center = Offset(w * (0.2f + 0.6f * phase), h * 0.22f), radius = w * 0.9f),
+                radius = w * 0.9f, center = Offset(w * (0.2f + 0.6f * phase), h * 0.22f),
+            )
+            drawCircle(
+                Brush.radialGradient(listOf(c2.copy(alpha = 0.45f), Color.Transparent), center = Offset(w * (0.85f - 0.5f * phase), h * 0.78f), radius = w),
+                radius = w, center = Offset(w * (0.85f - 0.5f * phase), h * 0.78f),
+            )
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.55f))))
+        }
+    }
+}
+
+@Composable
+private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, now: NowItem, modifier: Modifier, onOpen: () -> Unit) {
+    val density = LocalDensity.current
+    val haptic = rememberHaptic()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dx by remember { mutableStateOf(0f) }
+    val swipe = with(density) { 72.dp.toPx() }
+    val pos by rememberPosition(vm.player, ui)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(MiniHeight)
+            .padding(horizontal = 8.dp)
+            .clickable(onClick = onOpen)
+            .pointerInput(now.key) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (abs(dx) > swipe && !now.isRadio) {
+                            haptic(HapticFeedbackType.LongPress)
+                            if (dx < 0) vm.player.next() else vm.player.previous()
+                        }
+                        dx = 0f
+                    },
+                    onDragCancel = { dx = 0f },
+                ) { _, d -> dx += d }
+            },
+    ) {
+        Row(
+            Modifier.fillMaxSize().graphicsLayer { translationX = dx * 0.35f },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(8.dp + MiniArt + 12.dp))
+            Column(Modifier.weight(1f)) {
+                FitText(now.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, minSize = 10.sp)
+                FitText(now.subtitle, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, minSize = 9.sp)
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PlayButtonSmall(ui.playWhenReady, ui.buffering) { vm.player.togglePlay() }
+                    if (!now.isRadio) IconBtn(Ic.next, stringResource(R.string.cd_next)) { vm.player.next() }
+                }
+            }
+        }
+        // A hairline of progress along the bottom edge.
+        if (!now.isRadio && ui.durationMs > 0) {
+            val accent = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).height(2.dp)) {
+                val f = (pos.toFloat() / ui.durationMs).coerceIn(0f, 1f)
+                drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = CornerRadius(size.height))
+                val w = size.width * f
+                drawRoundRect(accent, topLeft = Offset(if (rtl) 0f else 0f, 0f), size = Size(w, size.height), cornerRadius = CornerRadius(size.height))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayButtonSmall(playing: Boolean, buffering: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(48.dp).pressScale(interaction, 0.84f).clip(RoundedCornerShape(24.dp))
+            .clickable(interaction, androidx.compose.material3.ripple(), onClickLabel = stringResource(if (playing) R.string.cd_pause else R.string.cd_play), onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (buffering && playing) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(36.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+        }
+        PlayPauseIcon(playing, size = 30.dp)
+    }
+}
+
+// The sound-bar seek line: bars whose heights come from the song's id (the
+// same song always looks the same), filled up to where it plays.
+fun waveformHeights(seed: Int, count: Int): FloatArray {
+    val r = java.util.Random(seed.toLong())
+    val raw = FloatArray(count) { 0.25f + r.nextFloat() * 0.75f }
+    // Smooth so it reads like a waveform, not noise.
+    return FloatArray(count) { i ->
+        val a = raw[(i - 1).coerceAtLeast(0)]
+        val b = raw[i]
+        val c = raw[(i + 1).coerceAtMost(count - 1)]
+        (a + 2 * b + c) / 4f
+    }
+}
