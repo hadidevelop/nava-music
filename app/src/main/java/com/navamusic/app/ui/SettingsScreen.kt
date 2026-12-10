@@ -109,6 +109,7 @@ fun SettingsScreen(vm: MainViewModel) {
     val s by Settings.flow.collectAsState()
     val lib by vm.library.collectAsState()
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     var clearAsk by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 180.dp)) {
         TopBar(stringResource(R.string.settings_title), { vm.nav.back() }, Modifier.statusBarsPadding())
@@ -178,7 +179,7 @@ fun SettingsScreen(vm: MainViewModel) {
     }
     if (clearAsk) ConfirmDialog(stringResource(R.string.settings_clear_history) + "?", stringResource(R.string.action_clear), { clearAsk = false }) {
         vm.clearHistory()
-        vm.toast(context.getString(R.string.settings_history_cleared))
+        vm.toast(res.getString(R.string.settings_history_cleared))
     }
 }
 

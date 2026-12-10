@@ -64,6 +64,7 @@ private val Dim = Color.White.copy(alpha = 0.38f)
 fun LyricsPane(vm: MainViewModel, ui: PlayerUi, now: NowItem, modifier: Modifier) {
     val song = now.song
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
     val loaded by produceState<Pair<Boolean, Lyrics?>>(false to null, song?.id, reload) {
@@ -73,7 +74,7 @@ fun LyricsPane(vm: MainViewModel, ui: PlayerUi, now: NowItem, modifier: Modifier
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && song != null) scope.launch {
             val ok = Nava.lyrics.import(song, uri)
-            vm.toast(context.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
+            vm.toast(res.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
             reload++
         }
     }

@@ -70,9 +70,9 @@ fun Onboarding(onFinish: () -> Unit) {
         }
         HorizontalPager(pager, Modifier.weight(1f)) { i ->
             val page = pages[i]
-            val offset = (pager.currentPage - i + pager.currentPageOffsetFraction).absoluteValue
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 32.dp).graphicsLayer {
+                    val offset = (pager.currentPage - i + pager.currentPageOffsetFraction).absoluteValue
                     alpha = 1f - offset.coerceIn(0f, 1f) * 0.6f
                     val s = 1f - offset.coerceIn(0f, 1f) * 0.12f
                     scaleX = s; scaleY = s

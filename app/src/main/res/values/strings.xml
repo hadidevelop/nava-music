@@ -58,18 +58,13 @@
     <string name="action_rename">تغییر نام</string>
     <string name="action_cancel">انصراف</string>
     <string name="action_save">ذخیره</string>
-    <string name="action_create">ساختن</string>
     <string name="action_retry">تلاش دوباره</string>
-    <string name="action_close">بستن</string>
     <string name="action_remove">برداشتن</string>
     <string name="action_clear">پاک کردن</string>
-    <string name="action_ok">باشه</string>
     <string name="action_grant">اجازه می‌دهم</string>
-    <string name="action_open_settings">باز کردن تنظیمات</string>
     <string name="action_back">بازگشت</string>
     <string name="action_more">گزینه‌های بیشتر</string>
     <string name="action_import_lyrics">افزودن فایل متن ترانه</string>
-    <string name="action_remove_lyrics">برداشتن متن افزوده</string>
     <string name="action_save_device">ذخیره در گوشی</string>
     <string name="action_remove_from_playlist">برداشتن از این فهرست</string>
     <string name="playlist_new">فهرست تازه</string>
@@ -78,7 +73,6 @@
     <string name="playlist_delete_confirm">فهرست «%1$s» حذف شود؟ آهنگ‌ها از گوشی پاک نمی‌شوند.</string>
     <string name="playlist_added">به «%1$s» اضافه شد</string>
     <string name="player_now_playing">در حال پخش</string>
-    <string name="player_playing_from">پخش از %1$s</string>
     <string name="player_queue">صف پخش</string>
     <string name="player_up_next">بعدی‌ها</string>
     <string name="player_lyrics">متن ترانه</string>
@@ -123,15 +117,12 @@
     <string name="eq_hz">%1$s هرتز</string>
     <string name="eq_khz">%1$s کیلوهرتز</string>
     <string name="radio_iran">ایران و فارسی‌زبان</string>
-    <string name="radio_genres">سبک‌ها</string>
-    <string name="radio_countries">کشورها</string>
     <string name="radio_search_hint">جستجوی ایستگاه</string>
     <string name="radio_favorites">ایستگاه‌های محبوب</string>
     <string name="radio_offline_title">به اینترنت دسترسی نداریم</string>
     <string name="radio_offline_body">فهرست ایستگاه‌ها باز نشد. اینترنت را بررسی کن؛ موسیقی گوشی‌ات همچنان در دسترس است.</string>
     <string name="radio_cached">آفلاین: آخرین فهرست ذخیره‌شده را می‌بینی</string>
     <string name="radio_empty">ایستگاهی پیدا نشد</string>
-    <string name="radio_loading">در حال یافتن ایستگاه‌ها</string>
     <string name="radio_directory_note">فهرست از Radio Browser، رایگان و بدون حساب</string>
     <string name="radio_add_fav">افزودن به محبوب‌ها</string>
     <string name="radio_remove_fav">برداشتن از محبوب‌ها</string>
@@ -215,8 +206,6 @@
     <string name="onboard_next">بعدی</string>
     <string name="onboard_start">شروع</string>
     <string name="onboard_skip">رد شدن</string>
-    <string name="perm_title">دسترسی به آهنگ‌ها</string>
-    <string name="perm_body">نوا فقط فایل‌های صوتی را می‌خواند تا کتابخانه‌ات را بسازد. چیزی از گوشی بیرون نمی‌رود.</string>
     <string name="perm_denied_title">بدون اجازه، آهنگی نمی‌بینیم</string>
     <string name="perm_denied_body">رادیو بدون این اجازه هم کار می‌کند. برای آهنگ‌های گوشی، دسترسی را بده.</string>
     <string name="empty_library_title">هنوز آهنگی پیدا نشد</string>
@@ -241,10 +230,8 @@
     <string name="lyrics_import_failed">این فایل متن ترانه نبود</string>
     <string name="queue_added">به صف اضافه شد</string>
     <string name="queue_next">بعد از این آهنگ پخش می‌شود</string>
-    <string name="songs_total_time">%1$s · %2$s</string>
     <string name="duration_h_m">%1$s ساعت و %2$s دقیقه</string>
     <string name="duration_m">%1$s دقیقه</string>
-    <string name="filter_hint">جستجو در این فهرست</string>
     <plurals name="count_songs">
         <item quantity="one">%1$s آهنگ</item>
         <item quantity="other">%1$s آهنگ</item>
@@ -252,10 +239,6 @@
     <plurals name="count_albums">
         <item quantity="one">%1$s آلبوم</item>
         <item quantity="other">%1$s آلبوم</item>
-    </plurals>
-    <plurals name="count_stations">
-        <item quantity="one">%1$s ایستگاه</item>
-        <item quantity="other">%1$s ایستگاه</item>
     </plurals>
     <plurals name="count_minutes">
         <item quantity="one">%1$s دقیقه</item>

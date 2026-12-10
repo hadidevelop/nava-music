@@ -60,6 +60,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     private val pending = ArrayList<(MediaController) -> Unit>()
     var onConnected: (() -> Unit)? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun connect() {
         if (future != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))

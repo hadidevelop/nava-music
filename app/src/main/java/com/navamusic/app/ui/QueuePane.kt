@@ -163,7 +163,7 @@ fun QueuePane(vm: MainViewModel, ui: PlayerUi, modifier: Modifier) {
 }
 
 @Composable
-private fun QueueRow(item: MediaItem, vm: MainViewModel, isCurrent: Boolean, dragging: Boolean, onClick: () -> Unit, handle: Modifier) {
+private fun QueueRow(item: MediaItem, vm: MainViewModel, isCurrent: Boolean, dragging: Boolean, onClick: () -> Unit, @Suppress("ModifierParameter") handle: Modifier) {
     val song: Song? = vm.songById(MediaItems.songId(item))
     val station: Station? = MediaItems.stationId(item)?.let { MediaItems.stations[it] }
     val title = song?.title ?: item.mediaMetadata.title?.toString().orEmpty()

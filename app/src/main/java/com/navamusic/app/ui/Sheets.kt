@@ -105,6 +105,7 @@ private fun SheetHeader(art: ArtModel?, title: String, subtitle: String?) {
 fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlistId: Long? = null, playlistIndex: Int = -1) {
     val favs by vm.favoriteSet.collectAsState()
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     var toPlaylist by remember { mutableStateOf(false) }
     if (toPlaylist) {
         AddToPlaylistSheet(vm, listOf(song), onDismiss)
@@ -113,10 +114,10 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
     NavaSheet(onDismiss) {
         SheetHeader(ArtModel.OfSong(song), song.title, artistName(song.artist))
         MenuRow(Ic.playNext, stringResource(R.string.action_play_next)) {
-            vm.player.playNext(listOf(song)); vm.toast(context.getString(R.string.queue_next)); onDismiss()
+            vm.player.playNext(listOf(song)); vm.toast(res.getString(R.string.queue_next)); onDismiss()
         }
         MenuRow(Ic.queue, stringResource(R.string.action_add_queue)) {
-            vm.player.addToQueue(listOf(song)); vm.toast(context.getString(R.string.queue_added)); onDismiss()
+            vm.player.addToQueue(listOf(song)); vm.toast(res.getString(R.string.queue_added)); onDismiss()
         }
         MenuRow(Ic.playlistAdd, stringResource(R.string.action_add_playlist)) { toPlaylist = true }
         val fav = song.id in favs
@@ -141,11 +142,12 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
 fun AddToPlaylistSheet(vm: MainViewModel, songs: List<Song>, onDismiss: () -> Unit) {
     val playlists by vm.playlists.collectAsState()
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     var naming by remember { mutableStateOf(false) }
     if (naming) {
         NameDialog(stringResource(R.string.playlist_new), "", onDismiss = onDismiss) { name ->
             vm.createPlaylist(name, songs)
-            vm.toast(context.getString(R.string.playlist_added, name))
+            vm.toast(res.getString(R.string.playlist_added, name))
             onDismiss()
         }
         return
@@ -157,7 +159,7 @@ fun AddToPlaylistSheet(vm: MainViewModel, songs: List<Song>, onDismiss: () -> Un
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable {
                     vm.addToPlaylist(p.id, songs)
-                    vm.toast(context.getString(R.string.playlist_added, p.name))
+                    vm.toast(res.getString(R.string.playlist_added, p.name))
                     onDismiss()
                 }.padding(horizontal = 24.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -244,12 +246,13 @@ fun SpeedSheet(current: Float, onSet: (Float) -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: () -> Unit, onSpeed: () -> Unit, onPlaylist: () -> Unit, onCollapse: () -> Unit) {
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val song = now.song
         if (uri != null && song != null) scope.launch {
             val ok = Nava.lyrics.import(song, uri)
-            vm.toast(context.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
+            vm.toast(res.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
         }
     }
     NavaSheet(onDismiss) {
@@ -269,7 +272,7 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
         now.linkUrl?.let { url ->
             MenuRow(Ic.download, stringResource(R.string.action_save_device)) {
                 val ok = Links.save(context, url, now.title)
-                vm.toast(context.getString(if (ok) R.string.link_saving else R.string.link_save_failed))
+                vm.toast(res.getString(if (ok) R.string.link_saving else R.string.link_save_failed))
                 onDismiss()
             }
         }
@@ -283,6 +286,7 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
 @Composable
 fun LinkDialog(vm: MainViewModel, initial: String = "", onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     var text by remember { mutableStateOf(initial) }
     var error by remember { mutableStateOf(false) }
     val recent = remember { Settings.recentLinks }
@@ -295,8 +299,8 @@ fun LinkDialog(vm: MainViewModel, initial: String = "", onDismiss: () -> Unit) {
         val g = Links.guess(url)
         Settings.recentLinks = listOf(url) + Settings.recentLinks.filter { it != url }
         vm.player.playLink(url, g.title, g.artist, queueOnly = queue)
-        if (save) vm.toast(context.getString(if (Links.save(context, url, g.title)) R.string.link_saving else R.string.link_save_failed))
-        else if (queue) vm.toast(context.getString(R.string.queue_added))
+        if (save) vm.toast(res.getString(if (Links.save(context, url, g.title)) R.string.link_saving else R.string.link_save_failed))
+        else if (queue) vm.toast(res.getString(R.string.queue_added))
         onDismiss()
     }
     AlertDialog(
