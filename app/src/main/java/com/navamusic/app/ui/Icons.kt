@@ -23,6 +23,12 @@ import com.navamusic.app.R
 // Material Symbols Rounded (Apache-2.0) as vector drawables; no emoji anywhere.
 object Ic {
     val play = R.drawable.ic_play_arrow_filled
+    val moreH = R.drawable.ic_more_horiz
+    val grid = R.drawable.ic_grid
+    val gridFilled = R.drawable.ic_grid_filled
+    val output = R.drawable.ic_output
+    val lyricsQuote = R.drawable.ic_quote
+    val autoplay = R.drawable.ic_infinity
     val pause = R.drawable.ic_pause_filled
     val next = R.drawable.ic_skip_next_filled
     val prev = R.drawable.ic_skip_previous_filled

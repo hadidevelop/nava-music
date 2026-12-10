@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,18 +114,20 @@ fun NowPlaying(
         now.station?.let { vm.toggleStation(it) }
     }
 
+    val context = LocalContext.current
     CompositionLocalProvider(LocalContentColor provides OnArt) {
         Column(modifier.statusBarsPadding().navigationBarsPadding()) {
-            // Header
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Ic.down, stringResource(R.string.cd_minimize), tint = OnArt, onClick = onCollapse)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    FitText(
-                        stringResource(if (now.isRadio) R.string.nav_radio else R.string.player_now_playing),
-                        style = MaterialTheme.typography.labelMedium, color = OnArtMuted, maxLines = 1, textAlign = TextAlign.Center,
-                    )
+            // The grabber: tap (or drag the sheet) to put the player away.
+            val minimize = stringResource(R.string.cd_minimize)
+            Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(width = 72.dp, height = 40.dp).clip(RoundedCornerShape(20.dp))
+                        .clickable(onClickLabel = minimize, onClick = onCollapse)
+                        .semantics { contentDescription = minimize },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(width = 40.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.42f)))
                 }
-                IconBtn(Ic.more, stringResource(R.string.action_more), tint = OnArt) { menu = true }
             }
 
             // Middle: the cover, or lyrics / queue with a small cover above.
@@ -138,14 +141,15 @@ fun NowPlaying(
                     ArtSwipeArea(now, vm, Modifier.fillMaxSize().onPlaced(onArtArea))
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(56.dp).onPlaced(onSmallArt))
+                        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(64.dp).onPlaced(onSmallArt))
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                FitText(now.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                                FitText(now.subtitle, style = MaterialTheme.typography.bodySmall, color = OnArtMuted, maxLines = 1)
+                                Text(now.title, Modifier.basicMarqueeIfLong(), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+                                Text(now.subtitle, Modifier.basicMarqueeIfLong(), style = MaterialTheme.typography.bodyMedium, color = OnArtMuted, maxLines = 1, softWrap = false)
                             }
                             HeartButton(isFav, toggleFav)
+                            GlassCircle(Ic.moreH, stringResource(R.string.action_more), tint = OnArt, size = 32.dp, iconSize = 20.dp, overArt = true) { menu = true }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             if (mode == PlayerMode.LYRICS) LyricsPane(vm, ui, now, Modifier.fillMaxSize())
@@ -155,32 +159,34 @@ fun NowPlaying(
                 }
             }
 
-            Column(Modifier.padding(horizontal = 24.dp)) {
+            Column(Modifier.padding(horizontal = 26.dp)) {
                 AnimatedVisibility(
                     state.mode == PlayerMode.ART,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             AnimatedContent(now.title to now.subtitle, transitionSpec = {
                                 (fadeIn(androidx.compose.animation.core.tween(300)) togetherWith fadeOut(androidx.compose.animation.core.tween(150)))
                             }, label = "title") { (t, s) ->
                                 Column {
-                                    FitText(t, style = MaterialTheme.typography.headlineSmall, maxLines = 2, minSize = 14.sp)
-                                    FitText(
-                                        s, style = MaterialTheme.typography.bodyLarge, color = OnArtMuted, maxLines = 2, minSize = 11.sp,
-                                        modifier = Modifier.clickable(enabled = now.song != null) {
+                                    Text(t, Modifier.basicMarqueeIfLong(), style = MaterialTheme.typography.headlineSmall, maxLines = 1, softWrap = false)
+                                    Text(
+                                        s, Modifier.basicMarqueeIfLong().clickable(enabled = now.song != null) {
                                             now.song?.let {
                                                 onCollapse()
                                                 vm.nav.push(Screen.ArtistDetail(com.navamusic.app.data.LibraryGrouping.primaryArtist(it.artist)))
                                             }
                                         },
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp), color = OnArtMuted, maxLines = 1, softWrap = false,
                                     )
                                 }
                             }
                         }
+                        Spacer(Modifier.width(8.dp))
                         HeartButton(isFav, toggleFav)
+                        GlassCircle(Ic.moreH, stringResource(R.string.action_more), tint = OnArt, size = 32.dp, iconSize = 20.dp, overArt = true) { menu = true }
                     }
                 }
 
@@ -190,31 +196,27 @@ fun NowPlaying(
                     LiveIndicator(ui)
                 } else {
                     val pos = rememberPosition(vm.player, ui)
-                    WaveSeekBar(
-                        seed = now.key.hashCode(),
-                        durationMs = ui.durationMs,
-                        position = pos,
-                        playing = ui.isPlaying,
-                        onSeek = { vm.player.seekTo(it) },
-                    )
+                    GlassSeekBar(durationMs = ui.durationMs, position = pos, onSeek = { vm.player.seekTo(it) })
                 }
 
                 Controls(vm, ui, now)
 
-                // Bottom actions
+                // Sleep timer and speed show here only while they are set;
+                // both live in the "more" menu.
+                ActiveExtras(ui.speed, onSleep = { sleepSheet = true }, onSpeed = { speedSheet = true })
+
+                // Bottom row: lyrics, audio output, queue.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        if (!now.isRadio) ToggleAction(Ic.lyrics, stringResource(R.string.player_lyrics), state.mode == PlayerMode.LYRICS) {
+                    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp, start = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        if (!now.isRadio) ToggleAction(Ic.lyricsQuote, stringResource(R.string.player_lyrics), state.mode == PlayerMode.LYRICS) {
                             state.mode = if (state.mode == PlayerMode.LYRICS) PlayerMode.ART else PlayerMode.LYRICS
                         } else Spacer(Modifier.size(48.dp))
-                        SleepAction { sleepSheet = true }
-                        if (!now.isRadio) SpeedAction(ui.speed) { speedSheet = true } else Spacer(Modifier.size(48.dp))
+                        ToggleAction(Ic.output, stringResource(R.string.player_output), false) { openOutputSwitcher(context) }
                         ToggleAction(Ic.queue, stringResource(R.string.player_queue), state.mode == PlayerMode.QUEUE) {
                             state.mode = if (state.mode == PlayerMode.QUEUE) PlayerMode.ART else PlayerMode.QUEUE
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -261,11 +263,11 @@ fun HeartButton(isFav: Boolean, onClick: () -> Unit) {
         }
     }
     Box(Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
-        IconBtn(
+        GlassCircle(
             if (isFav) Ic.heartFilled else Ic.heart,
             stringResource(if (isFav) R.string.action_favorite_remove else R.string.cd_favorite),
             tint = if (isFav) Brand.Pink else OnArt,
-            size = 28.dp,
+            size = 32.dp, iconSize = 19.dp, overArt = true,
             onClick = onClick,
         )
     }
@@ -393,51 +395,138 @@ private fun waveCache(seed: Int, count: Int): FloatArray {
     }
 }
 
+// Previous, play/pause, next: big glyphs with no disc behind them; a soft
+// round highlight shows under the finger. Shuffle and repeat live in the
+// queue.
 @Composable
 private fun Controls(vm: MainViewModel, ui: PlayerUi, now: NowItem) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!now.isRadio) {
-                IconBtn(Ic.shuffle, stringResource(R.string.cd_shuffle), tint = if (ui.shuffle) Brand.Pink else OnArtMuted) { vm.player.toggleShuffle() }
-                IconBtn(Ic.prev, stringResource(R.string.cd_prev), tint = OnArt, size = 38.dp) { vm.player.previous() }
-            } else Spacer(Modifier.size(48.dp))
-            BigPlayButton(ui) { vm.player.togglePlay() }
-            if (!now.isRadio) {
-                IconBtn(Ic.next, stringResource(R.string.cd_next), tint = OnArt, size = 38.dp) { vm.player.next() }
-                IconBtn(
-                    if (ui.repeat == Player.REPEAT_MODE_ONE) Ic.repeatOne else Ic.repeat,
-                    stringResource(if (ui.repeat == Player.REPEAT_MODE_ONE) R.string.cd_repeat_one else R.string.cd_repeat),
-                    tint = if (ui.repeat != Player.REPEAT_MODE_OFF) Brand.Pink else OnArtMuted,
-                ) { vm.player.cycleRepeat() }
-            } else Spacer(Modifier.size(48.dp))
+            if (!now.isRadio) TransportButton(Ic.prev, stringResource(R.string.cd_prev), 46.dp) { vm.player.previous() } else Spacer(Modifier.size(80.dp))
+            Box(contentAlignment = Alignment.Center) {
+                if (ui.buffering && ui.playWhenReady) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(76.dp), strokeWidth = 2.dp, color = Color.White.copy(alpha = 0.7f))
+                }
+                TransportButton(if (ui.playWhenReady) Ic.pause else Ic.play, stringResource(if (ui.playWhenReady) R.string.cd_pause else R.string.cd_play), 62.dp, playPause = ui.playWhenReady) {
+                    vm.player.togglePlay()
+                }
+            }
+            if (!now.isRadio) TransportButton(Ic.next, stringResource(R.string.cd_next), 46.dp) { vm.player.next() } else Spacer(Modifier.size(80.dp))
         }
     }
 }
 
 @Composable
-private fun BigPlayButton(ui: PlayerUi, onClick: () -> Unit) {
+private fun TransportButton(icon: Int, label: String, iconSize: androidx.compose.ui.unit.Dp, playPause: Boolean? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val motion = LocalMotion.current
     val haptic = rememberHaptic()
+    val glow by animateFloatAsState(if (pressed) 1f else 0f, motion.tween(140), label = "glow")
     Box(
-        Modifier
-            .size(76.dp)
-            .pressScale(interaction, 0.9f)
-            .clip(CircleShape)
-            .background(Color.White)
-            .clickable(interaction, androidx.compose.material3.ripple(color = Color.Black), onClickLabel = stringResource(if (ui.playWhenReady) R.string.cd_pause else R.string.cd_play)) {
-                haptic(HapticFeedbackType.LongPress)
+        Modifier.size(84.dp)
+            .clickable(interaction, null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label) {
+                haptic(HapticFeedbackType.TextHandleMove)
                 onClick()
-            },
+            }
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        if (ui.buffering && ui.playWhenReady) {
-            androidx.compose.material3.CircularProgressIndicator(Modifier.size(70.dp), strokeWidth = 2.5.dp, color = Brand.Violet)
+        Box(Modifier.size(76.dp).graphicsLayer { alpha = glow; scaleX = 0.8f + 0.2f * glow; scaleY = 0.8f + 0.2f * glow }.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
+        Box(Modifier.pressScale(interaction, 0.84f)) {
+            if (playPause != null) PlayPauseIcon(playPause, color = OnArt, size = iconSize)
+            else NIcon(icon, null, tint = OnArt, size = iconSize)
         }
-        PlayPauseIcon(ui.playWhenReady, color = Color(0xFF111018), size = 40.dp)
+    }
+}
+
+@Composable
+private fun ActiveExtras(speed: Float, onSleep: () -> Unit, onSpeed: () -> Unit) {
+    val sleep by SleepTimer.flow.collectAsState()
+    if (!sleep.active && speed == 1f) return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        if (sleep.active) SleepAction(onSleep)
+        if (speed != 1f) SpeedAction(speed, onSpeed)
+    }
+}
+
+// The seek line: a thin glass bar that thickens under the finger. Time runs
+// left to right in every language, as media timelines do.
+@Composable
+fun GlassSeekBar(durationMs: Long, position: State<Long>, onSeek: (Long) -> Unit) {
+    val haptic = rememberHaptic()
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val motion = LocalMotion.current
+    val grow by animateFloatAsState(if (dragFraction != null) 1f else 0f, motion.spring(0.7f, 500f), label = "grow")
+    val shown by remember(durationMs) {
+        derivedStateOf { dragFraction ?: if (durationMs > 0) (position.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
+    }
+    val seconds by remember(durationMs) { derivedStateOf { ((dragFraction?.let { it * durationMs }?.toLong() ?: position.value) / 1000) } }
+    val desc = stringResource(R.string.cd_seek)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(Modifier.padding(top = 18.dp).graphicsLayer { val s = 1f + 0.03f * grow; scaleX = s }) {
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .semantics { contentDescription = desc }
+                    .pointerInput(durationMs) {
+                        detectTapGestures { o ->
+                            if (durationMs > 0) {
+                                haptic(HapticFeedbackType.TextHandleMove)
+                                onSeek((o.x / size.width * durationMs).toLong())
+                            }
+                        }
+                    }
+                    .pointerInput(durationMs) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> dragFraction = (o.x / size.width).coerceIn(0f, 1f) },
+                            onDragEnd = {
+                                dragFraction?.let { if (durationMs > 0) onSeek((it * durationMs).toLong()) }
+                                dragFraction = null
+                            },
+                            onDragCancel = { dragFraction = null },
+                        ) { change, d ->
+                            change.consume()
+                            dragFraction = ((dragFraction ?: 0f) + d / size.width).coerceIn(0f, 1f)
+                        }
+                    },
+            ) {
+                val h = (7.dp.toPx() + 6.dp.toPx() * grow)
+                val top = (size.height - h) / 2
+                val r = CornerRadius(h / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.20f + 0.06f * grow), topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = r)
+                // The glass edge: a faint lighter top line.
+                drawRoundRect(Color.White.copy(alpha = 0.10f), topLeft = Offset(0f, top), size = Size(size.width, h / 2), cornerRadius = r)
+                val w = (shown * size.width).coerceAtLeast(h)
+                drawRoundRect(Color.White.copy(alpha = 0.82f + 0.18f * grow), topLeft = Offset(0f, top), size = Size(w, h), cornerRadius = r)
+            }
+            Row(Modifier.fillMaxWidth()) {
+                val c = Color.White.copy(alpha = 0.55f + 0.35f * grow)
+                Text(formatDuration(seconds * 1000), style = MaterialTheme.typography.labelMedium, color = c)
+                Spacer(Modifier.weight(1f))
+                Text("-" + formatDuration((durationMs - seconds * 1000).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = c)
+            }
+        }
+    }
+}
+
+// The phone's own audio output picker (speaker, headphones, Bluetooth),
+// where the system offers one; otherwise its volume panel or Bluetooth.
+fun openOutputSwitcher(context: android.content.Context) {
+    val pkg = context.packageName
+    val tries = buildList {
+        add(android.content.Intent("com.android.settings.panel.action.MEDIA_OUTPUT").putExtra("com.android.settings.panel.extra.PACKAGE_NAME", pkg))
+        if (android.os.Build.VERSION.SDK_INT >= 29) add(android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME))
+        add(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+    for (i in tries) {
+        val ok = runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (ok) return
     }
 }
 
@@ -445,10 +534,8 @@ private fun BigPlayButton(ui: PlayerUi, onClick: () -> Unit) {
 private fun ToggleAction(icon: Int, label: String, active: Boolean, onClick: () -> Unit) {
     val motion = LocalMotion.current
     val bg by animateFloatAsState(if (active) 1f else 0f, motion.spring(), label = "toggle")
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f * bg)),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        if (bg > 0.01f) Box(Modifier.matchParentSize().graphicsLayer { alpha = bg }.veil(CircleShape, 0.2f))
         IconBtn(icon, label, tint = if (active) OnArt else OnArtMuted, onClick = onClick)
     }
 }

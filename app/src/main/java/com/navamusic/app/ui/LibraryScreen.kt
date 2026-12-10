@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,16 +57,78 @@ import com.navamusic.app.playback.MediaItems
 enum class LibTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
 
 @Composable
+fun libTabLabel(t: LibTab): String = stringResource(
+    when (t) {
+        LibTab.SONGS -> R.string.lib_songs
+        LibTab.ALBUMS -> R.string.lib_albums
+        LibTab.ARTISTS -> R.string.lib_artists
+        LibTab.FOLDERS -> R.string.lib_folders
+        LibTab.PLAYLISTS -> R.string.lib_playlists
+    },
+)
+
+// The library: a short list of what it holds, then the newest albums.
+@Composable
 fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit) {
     val lib by vm.library.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(LibTab.SONGS) }
+    val list = rememberLazyListState()
+    val title = stringResource(R.string.nav_library)
+    val added = remember(lib.albums) { recentlyAdded(lib.albums).take(12).chunked(2) }
+    TabPage(title, list) { collapse ->
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
+            item(key = "head") { LargeTitle(title, collapse = collapse) }
+            item(key = "rows") {
+                Column(Modifier.padding(top = 4.dp)) {
+                    LibRow(Ic.playlistPlay, libTabLabel(LibTab.PLAYLISTS)) { vm.nav.push(Screen.LibSection(LibTab.PLAYLISTS)) }
+                    LibRow(Ic.person, libTabLabel(LibTab.ARTISTS)) { vm.nav.push(Screen.LibSection(LibTab.ARTISTS)) }
+                    LibRow(Ic.album, libTabLabel(LibTab.ALBUMS)) { vm.nav.push(Screen.LibSection(LibTab.ALBUMS)) }
+                    LibRow(Ic.note, libTabLabel(LibTab.SONGS)) { vm.nav.push(Screen.LibSection(LibTab.SONGS)) }
+                    LibRow(Ic.heart, stringResource(R.string.lib_favorites)) { vm.nav.push(Screen.Smart(SmartKind.FAVORITES)) }
+                    LibRow(Ic.folder, libTabLabel(LibTab.FOLDERS), last = true) { vm.nav.push(Screen.LibSection(LibTab.FOLDERS)) }
+                }
+            }
+            if (!lib.hasPermission && !lib.loading) {
+                item(key = "perm") {
+                    EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body), action = stringResource(R.string.action_grant), onAction = onGrant)
+                }
+            } else if (added.isNotEmpty()) {
+                item(key = "addedH") { SectionHeader(stringResource(R.string.lib_recently_added)) }
+                itemsIndexed(added, key = { _, r -> "r" + r.first().id }) { _, row ->
+                    AlbumGridRow(row) { vm.nav.push(Screen.AlbumDetail(it.id)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibRow(icon: Int, label: String, last: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(start = 20.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NIcon(icon, null, tint = MaterialTheme.colorScheme.primary, size = 26.dp)
+        Spacer(Modifier.width(16.dp))
+        Box(Modifier.weight(1f).heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp()))
+                NIcon(Ic.chevron, null, tint = muted, size = 22.dp)
+            }
+            if (!last) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(LocalExtra.current.hairline))
+        }
+    }
+}
+
+// One part of the library (songs, albums, ...) on its own page.
+@Composable
+fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit, onGrant: () -> Unit) {
+    val lib by vm.library.collectAsState()
     var sort by rememberSaveable { mutableStateOf(LibraryGrouping.SongSort.TITLE) }
     var sortMenu by remember { mutableStateOf(false) }
-
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.nav_library), null, Modifier.statusBarsPadding()) {
+        TopBar(libTabLabel(tab), { vm.nav.back() }, Modifier.statusBarsPadding()) {
             if (tab == LibTab.SONGS) Box {
-                IconBtn(Ic.sort, stringResource(R.string.sort_label)) { sortMenu = true }
+                GlassCircle(Ic.sort, stringResource(R.string.sort_label), tint = MaterialTheme.colorScheme.primary) { sortMenu = true }
                 DropdownMenu(sortMenu, { sortMenu = false }) {
                     listOf(
                         LibraryGrouping.SongSort.TITLE to R.string.sort_title,
@@ -84,28 +147,12 @@ fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit
                 }
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(LibTab.entries) { t ->
-                Chip(
-                    stringResource(
-                        when (t) {
-                            LibTab.SONGS -> R.string.lib_songs
-                            LibTab.ALBUMS -> R.string.lib_albums
-                            LibTab.ARTISTS -> R.string.lib_artists
-                            LibTab.FOLDERS -> R.string.lib_folders
-                            LibTab.PLAYLISTS -> R.string.lib_playlists
-                        },
-                    ),
-                    selected = tab == t,
-                ) { tab = t }
-            }
-        }
         if (!lib.hasPermission && !lib.loading && tab != LibTab.PLAYLISTS) {
             EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body), action = stringResource(R.string.action_grant), onAction = onGrant)
             return@Column
         }
-        AnimatedContent(tab, Modifier.weight(1f), transitionSpec = { fadeIn(androidx.compose.animation.core.tween(220)) togetherWith fadeOut(androidx.compose.animation.core.tween(120)) }, label = "libtab") { t ->
-            when (t) {
+        Box(Modifier.weight(1f)) {
+            when (tab) {
                 LibTab.SONGS -> SongsTab(vm, lib.songs, sort, onMore)
                 LibTab.ALBUMS -> AlbumsTab(vm, lib.albums)
                 LibTab.ARTISTS -> ArtistsTab(vm, lib.artists)
@@ -149,11 +196,11 @@ private fun AlbumsTab(vm: MainViewModel, albums: List<com.navamusic.app.data.Alb
     }
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), rememberLazyGridState(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 180.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
-            AlbumCard(a, { vm.nav.push(Screen.AlbumDetail(a.id)) }, Modifier.enterAnim(tracker, a.id, i))
+            AlbumTile(ArtModel.OfSong(a.songs.first()), albumName(a.title), artistName(a.artist), { vm.nav.push(Screen.AlbumDetail(a.id)) }, Modifier.enterAnim(tracker, a.id, i), 180.dp)
         }
     }
 }

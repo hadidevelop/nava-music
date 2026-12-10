@@ -62,6 +62,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.navamusic.app.R
 import com.navamusic.app.data.Song
 import kotlinx.coroutines.delay
@@ -80,7 +92,8 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     var linkDialog by remember { mutableStateOf<String?>(null) }
     val holder = rememberSaveableStateHolder()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val barHeight = 68.dp + navInset
+    // The floating tab bar: 8dp gap, the pill, and the gesture area.
+    val barHeight = TabBarHeight + 8.dp + navInset
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     LaunchedEffect(openPlayer) { if (openPlayer > 0 && ui.hasMedia) sheet.expand(motion.reduced) }
@@ -108,28 +121,54 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
 
     val onMore: (Song) -> Unit = { menu = MenuTarget(it) }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val hazeState = remember { HazeState() }
+    val blur = rememberGlassBlur()
+    val bg = MaterialTheme.colorScheme.background
+    val density = LocalDensity.current
+
+    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // The screens. While the player sheet is dragged they sink back like
+        // a card under it.
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    val p = sheet.progress.value.coerceIn(0f, 1f)
+                    if (!motion.reduced && p > 0f) {
+                        val s = 1f - 0.08f * p
+                        scaleX = s; scaleY = s
+                        shape = RoundedCornerShape(with(density) { (28.dp * p).toPx() })
+                        clip = true
+                        alpha = 1f - 0.35f * p
+                    }
+                }
+                .background(bg)
+                .hazeSource(hazeState),
+        ) {
         AnimatedContent(
             targetState = nav.entry,
             contentKey = { it.id },
             transitionSpec = {
                 val dir = nav.direction
                 if (motion.reduced) fadeIn(tween(120)) togetherWith fadeOut(tween(90))
-                else if (dir == 0) (fadeIn(tween(220, 60)) + scaleIn(tween(260, 60), initialScale = 0.97f)) togetherWith fadeOut(tween(120))
+                else if (dir == 0) (fadeIn(tween(220, 60)) + scaleIn(tween(260, 60), initialScale = 0.98f)) togetherWith fadeOut(tween(120))
                 else {
                     // Deeper screens come in from the end side (left in Persian).
                     val sign = (if (rtl) -1 else 1) * dir
-                    (slideInHorizontally(tween(300)) { w -> sign * w / 5 } + fadeIn(tween(240, 40))) togetherWith
-                        (slideOutHorizontally(tween(260)) { w -> -sign * w / 8 } + fadeOut(tween(160)))
+                    (slideInHorizontally(tween(320)) { w -> sign * w / 4 } + fadeIn(tween(240, 40))) togetherWith
+                        (slideOutHorizontally(tween(280)) { w -> -sign * w / 8 } + fadeOut(tween(160)))
                 }.let { ContentTransform(it.targetContentEnter, it.initialContentExit, targetContentZIndex = if (dir >= 0) 1f else 0f) }
             },
             label = "nav",
         ) { entry ->
             val screen = entry.screen
             holder.SaveableStateProvider(entry.id) {
+                Box(Modifier.fillMaxSize().background(bg)) {
                 when (screen) {
                     Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant)
+                    Screen.New -> NewScreen(vm, onMore)
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)
+                    is Screen.LibSection -> LibrarySectionScreen(vm, screen.tab, onMore, onGrant)
                     Screen.Radio -> RadioScreen(vm)
                     Screen.Search -> SearchScreen(vm, onMore)
                     is Screen.AlbumDetail -> AlbumScreen(vm, screen.id, onMore)
@@ -141,35 +180,81 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                     Screen.SettingsScreen -> SettingsScreen(vm)
                     Screen.Equalizer -> EqualizerScreen(vm)
                 }
+                }
             }
+        }
         }
 
         if (ui.hasMedia) PlayerSheet(vm, sheet, barHeight)
 
-        BottomBar(
-            nav, barHeight,
+        TabBar(
+            nav,
             Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                translationY = sheet.progress.value.coerceIn(0f, 1f) * size.height
+                translationY = sheet.progress.value.coerceIn(0f, 1f) * size.height * 1.4f
             },
         )
 
         Toasts(vm, Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight + if (ui.hasMedia) 80.dp else 12.dp))
+    }
     }
 
     menu?.let { m -> SongMenuSheet(vm, m.song, { menu = null }, m.playlistId, m.index) }
     linkDialog?.let { initial -> LinkDialog(vm, initial) { linkDialog = null } }
 }
 
+private val TabBarHeight = 62.dp
+private val tabs = listOf(Screen.Home, Screen.New, Screen.Radio, Screen.Library)
+
+// A floating glass pill with the four tabs, and a round glass search
+// button beside it. The chosen tab sits in a lighter glass capsule that
+// glides between tabs.
 @Composable
-private fun BottomBar(nav: Navigator, height: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun TabBar(nav: Navigator, modifier: Modifier) {
+    val motion = LocalMotion.current
     val extra = LocalExtra.current
-    Column(modifier.fillMaxWidth().height(height).background(extra.glass)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(extra.hairline))
-        Row(Modifier.fillMaxWidth().height(67.dp).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)
-            Tab(nav, Screen.Library, Ic.library, Ic.libraryFilled, R.string.nav_library)
-            Tab(nav, Screen.Radio, Ic.radio, Ic.radioFilled, R.string.nav_radio)
-            Tab(nav, Screen.Search, Ic.search, Ic.searchFilled, R.string.nav_search)
+    val haptic = rememberHaptic()
+    val idx = tabs.indexOf(nav.tab)
+    Row(
+        modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoxWithConstraints(
+            Modifier.weight(1f).height(TabBarHeight)
+                .shadow(18.dp, RoundedCornerShape(31.dp), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                .glass(RoundedCornerShape(31.dp)),
+        ) {
+            val w = maxWidth / tabs.size
+            val x by animateDpAsState(w * idx.coerceAtLeast(0), motion.spring(0.78f, 420f), label = "cap")
+            val capAlpha by animateFloatAsState(if (idx >= 0) 1f else 0f, motion.tween(180), label = "capA")
+            Box(
+                Modifier.offset(x = x).padding(4.dp).width(w - 8.dp).height(TabBarHeight - 8.dp)
+                    .graphicsLayer { alpha = capAlpha }
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(if (extra.dark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.06f))
+                    .border(0.5.dp, if (extra.dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.7f), RoundedCornerShape(27.dp)),
+            )
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)
+                Tab(nav, Screen.New, Ic.grid, Ic.gridFilled, R.string.nav_new)
+                Tab(nav, Screen.Radio, Ic.radio, Ic.radioFilled, R.string.nav_radio)
+                Tab(nav, Screen.Library, Ic.library, Ic.libraryFilled, R.string.nav_library)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        val searchOn = nav.tab == Screen.Search
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            Modifier.size(TabBarHeight)
+                .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                .glass(CircleShape)
+                .clickable(interaction, null, role = Role.Tab, onClickLabel = stringResource(R.string.nav_search)) {
+                    haptic(HapticFeedbackType.TextHandleMove)
+                    nav.switchTab(Screen.Search)
+                }
+                .pressScale(interaction, 0.9f),
+            contentAlignment = Alignment.Center,
+        ) {
+            NIcon(Ic.search, stringResource(R.string.nav_search), tint = if (searchOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, size = 26.dp)
         }
     }
 }
@@ -177,27 +262,24 @@ private fun BottomBar(nav: Navigator, height: androidx.compose.ui.unit.Dp, modif
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Tab(nav: Navigator, tab: Screen, icon: Int, iconOn: Int, label: Int) {
     val selected = nav.tab == tab
-    val motion = LocalMotion.current
     val haptic = rememberHaptic()
-    val pill by animateDpAsState(if (selected) 56.dp else 24.dp, motion.bouncy(), label = "pill")
-    val alpha by animateFloatAsState(if (selected) 1f else 0f, motion.tween(200), label = "pa")
     val interaction = remember { MutableInteractionSource() }
+    val accent = MaterialTheme.colorScheme.primary
     Column(
-        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+        Modifier.weight(1f).fillMaxHeight()
             .clickable(interaction, null, role = Role.Tab) {
                 haptic(HapticFeedbackType.TextHandleMove)
                 nav.switchTab(tab)
             }
-            .pressScale(interaction, 0.9f),
+            .pressScale(interaction, 0.88f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(Modifier.width(pill).height(30.dp).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
-            NIcon(if (selected) iconOn else icon, null, tint = if (selected) MaterialTheme.colorScheme.primary else muted)
-        }
-        Spacer(Modifier.size(2.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.onSurface else muted, maxLines = 1)
+        NIcon(if (selected) iconOn else icon, null, tint = if (selected) accent else MaterialTheme.colorScheme.onSurface, size = 24.dp)
+        Text(
+            stringResource(label), style = MaterialTheme.typography.labelSmall,
+            color = if (selected) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false,
+        )
     }
 }
 

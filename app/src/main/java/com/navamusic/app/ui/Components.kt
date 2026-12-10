@@ -175,19 +175,24 @@ fun PlayingBars(playing: Boolean, modifier: Modifier = Modifier, color: Color = 
     }
 }
 
+// A shelf title in heavy type; when it leads somewhere, a chevron follows it
+// and the whole title is the button.
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+    val clickable = action != null && onAction != null
     Row(
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 2)
-        if (action != null && onAction != null) {
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onAction).padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Row(
+            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+                .then(if (clickable) Modifier.clickable(onClickLabel = action, role = Role.Button, onClick = onAction!!) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FitText(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, minSize = 15.sp)
+            if (clickable) {
+                Spacer(Modifier.width(2.dp))
+                NIcon(Ic.chevron, null, tint = muted, size = 26.dp)
             }
         }
     }
@@ -210,7 +215,7 @@ fun SongRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 62.dp)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = androidx.compose.material3.ripple(),
@@ -220,15 +225,15 @@ fun SongRow(
                     onMore()
                 },
             )
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 20.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
         if (showCover) {
             Box(contentAlignment = Alignment.Center) {
-                Cover(songArt(song), Modifier.size(52.dp), RoundedCornerShape(10.dp), 52.dp)
+                Cover(songArt(song), Modifier.size(50.dp), RoundedCornerShape(8.dp), 50.dp)
                 if (isCurrent) {
-                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(50.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                         PlayingBars(isPlaying, color = Color.White)
                     }
                 }
@@ -238,7 +243,7 @@ fun SongRow(
         Column(Modifier.weight(1f)) {
             FitText(
                 song.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp),
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
             )
@@ -251,7 +256,7 @@ fun SongRow(
             )
         }
         trailing?.invoke(this)
-        IconBtn(Ic.more, stringResource(R.string.action_more), tint = muted, onClick = onMore)
+        IconBtn(Ic.moreH, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurface, size = 22.dp, onClick = onMore)
     }
 }
 
@@ -300,8 +305,8 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, @DrawableRes ico
         modifier
             .heightIn(min = 52.dp)
             .pressScale(interaction)
-            .clip(RoundedCornerShape(26.dp))
-            .background(Brand.gradient)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary)
             .clickable(interaction, androidx.compose.material3.ripple(color = Color.White), role = Role.Button) {
                 haptic(HapticFeedbackType.TextHandleMove)
                 onClick()
@@ -325,18 +330,18 @@ fun SoftButton(text: String, modifier: Modifier = Modifier, @DrawableRes icon: I
         modifier
             .heightIn(min = 52.dp)
             .pressScale(interaction)
-            .clip(RoundedCornerShape(26.dp))
-            .background(LocalExtra.current.cardStrong)
+            .clip(RoundedCornerShape(14.dp))
+            .background(LocalExtra.current.grouped)
             .clickable(interaction, androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            NIcon(icon, null, size = 22.dp)
+            NIcon(icon, null, tint = MaterialTheme.colorScheme.primary, size = 22.dp)
             Spacer(Modifier.width(8.dp))
         }
-        FitText(text, style = MaterialTheme.typography.titleSmall, maxLines = 2, textAlign = TextAlign.Center)
+        FitText(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 
@@ -374,9 +379,9 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, 
         modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconBtn(Ic.back, stringResource(R.string.action_back), onClick = onBack)
+        if (onBack != null) GlassCircle(Ic.back, stringResource(R.string.action_back), tint = MaterialTheme.colorScheme.primary, onClick = onBack)
         else Spacer(Modifier.width(16.dp))
-        FitText(title, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+        FitText(title, Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.headlineMedium, maxLines = 2)
         actions()
     }
 }

@@ -196,7 +196,7 @@
     <string name="about_privacy">Privacy</string>
     <string name="about_privacy_body">Nava is free, with no account, no ads and no tracking. Your history and playlists stay on your phone.</string>
     <string name="about_licenses">Licenses</string>
-    <string name="about_licenses_body">Vazirmatn font (SIL OFL 1.1), Material Symbols (Apache 2.0), AndroidX and Media3 (Apache 2.0), radio directory by radio-browser.info.</string>
+    <string name="about_licenses_body">Estedad font (SIL OFL 1.1), Haze (Apache 2.0), Material Symbols (Apache 2.0), AndroidX and Media3 (Apache 2.0), radio directory by radio-browser.info.</string>
     <string name="onboard_1_title">Your music, beautifully</string>
     <string name="onboard_1_body">The songs on your phone, with covers, lyrics and mixes made from your own taste.</string>
     <string name="onboard_2_title">Radio from everywhere</string>
@@ -244,4 +244,17 @@
         <item quantity="one">%1$s minute</item>
         <item quantity="other">%1$s minutes</item>
     </plurals>
+    <string name="nav_new">New</string>
+    <string name="new_title">New</string>
+    <string name="home_top_picks">Top Picks for You</string>
+    <string name="home_more">More</string>
+    <string name="home_recently_added">Recently Added</string>
+    <string name="home_top_pick_caption">Today\'s pick</string>
+    <string name="home_shuffle_sub">All your songs, in a fresh order</string>
+    <string name="new_latest">Latest in your library</string>
+    <string name="new_songs">New songs</string>
+    <string name="new_genres">By genre</string>
+    <string name="player_output">Audio output</string>
+    <string name="lib_recently_added">Recently Added</string>
+    <string name="lib_downloaded">Folders and downloads</string>
 </resources>

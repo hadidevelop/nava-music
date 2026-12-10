@@ -94,10 +94,13 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
     val playingStation = MediaItems.stationId(ui.current)
     val tracker = rememberEnterTracker()
 
-    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+    val list = rememberLazyListState()
+    val pageTitle = stringResource(R.string.nav_search)
+    TabPage(pageTitle, list) { collapse ->
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "field") {
-            androidx.compose.foundation.layout.Column(Modifier.statusBarsPadding()) {
-                TopBar(stringResource(R.string.nav_search), null)
+            androidx.compose.foundation.layout.Column {
+                LargeTitle(pageTitle, collapse = collapse)
                 SearchField(query, { query = it }, stringResource(R.string.search_hint), Modifier.padding(horizontal = 16.dp),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }))
             }
@@ -143,5 +146,6 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
                 StationRow(s, s.uuid == playingStation, ui.isPlaying, favs.any { it.uuid == s.uuid }, { vm.player.playStation(s) }, { vm.toggleStation(s) })
             }
         }
+    }
     }
 }

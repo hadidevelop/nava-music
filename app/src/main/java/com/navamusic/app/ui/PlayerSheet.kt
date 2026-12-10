@@ -106,8 +106,9 @@ class PlayerSheetState {
     }
 }
 
-private val MiniHeight = 64.dp
-private val MiniArt = 48.dp
+private val MiniHeight = 60.dp
+private val MiniArt = 44.dp
+private val MiniMargin = 14.dp
 
 // The player: a mini bar above the tabs that grows into the full player.
 // The cover is one element that moves and scales between the two (and to a
@@ -172,8 +173,8 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
         }
         val playScale by animateFloatAsState(if (ui.playWhenReady) 1f else 0.86f, motion.spring(0.62f, 260f), label = "artScale")
 
-        val cornerPx = with(density) { 18.dp.toPx() }
-        val marginPx = with(density) { 8.dp.toPx() }
+        val cornerPx = with(density) { 30.dp.toPx() }
+        val marginPx = with(density) { MiniMargin.toPx() }
         val sheetClip = remember(fullW, collapsedTop) {
             object : Shape {
                 override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -197,12 +198,12 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
                 .onPlaced { sheetCoords = it }
                 .draggable(drag, Orientation.Vertical, onDragStopped = { v -> settle(v) }),
         ) {
-            // Backgrounds: the mini bar's card and the full player's cover colors.
-            val miniBg = MaterialTheme.colorScheme.surfaceContainerHighest
-            val tint = colors?.let { Color(it.dark) }
+            // Backgrounds: the mini player's glass capsule, then the full
+            // player's moving cover colors over it.
             Box(
-                Modifier.fillMaxWidth().height(MiniHeight)
-                    .background(if (tint != null) lerp(miniBg, tint, 0.55f) else miniBg),
+                Modifier.fillMaxWidth().height(MiniHeight).padding(horizontal = MiniMargin)
+                    .graphicsLayer { alpha = (1f - state.progress.value * 2.5f).coerceIn(0f, 1f) }
+                    .glass(RoundedCornerShape(30.dp)),
             )
             if (showBg) {
                 ArtBackground(colors, bitmap, Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress.value * 1.6f).coerceIn(0f, 1f) }, animate = settled)
@@ -242,7 +243,8 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
 
             // The one cover, moving between its places.
             val miniSide = with(density) { MiniArt.toPx() }
-            val miniLeft = if (rtl) fullW - with(density) { 16.dp.toPx() } - miniSide else with(density) { 16.dp.toPx() }
+            val miniInset = with(density) { (MiniMargin + 8.dp).toPx() }
+            val miniLeft = if (rtl) fullW - miniInset - miniSide else miniInset
             val miniRect = Rect(Offset(miniLeft, (miniHpx - miniSide) / 2), Size(miniSide, miniSide))
             val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
             val big = bigRect ?: run {
@@ -268,8 +270,8 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
                             scaleY = s
                             translationX = r.left + (r.width - r.width * breathe) / 2
                             translationY = r.top + (r.width - r.width * breathe) / 2
-                            // Corners: 10dp small, 22dp big, whatever the scale.
-                            val wantDp = lerp(10f, 22f, pp * (1f - mp))
+                            // Corners: 9dp in the mini player, 14dp big, 8dp beside lyrics/queue.
+                            val wantDp = lerp(lerp(9f, 14f, pp), 8f, mp * pp)
                             shape = RoundedCornerShape((wantDp * this.density / s).coerceAtLeast(0f))
                             clip = true
                             shadowElevation = lerp(0f, 24f, pp * (1f - mp)) * this.density
@@ -341,7 +343,7 @@ fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modi
         bitmap?.let { runCatching { Bitmap.createScaledBitmap(it, 12, 12, true).asImageBitmap() }.getOrNull() }
     }
     val t = rememberInfiniteTransition(label = "bg")
-    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "phase")
+    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     else remember { mutableStateOf(0.3f) }
     Box(modifier.background(base)) {
         if (tiny != null) {
@@ -353,16 +355,15 @@ fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modi
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            drawRect(Brush.verticalGradient(listOf(c3.copy(alpha = 0.55f), c3.copy(alpha = 0.85f))))
-            drawCircle(
-                Brush.radialGradient(listOf(c1.copy(alpha = 0.55f), Color.Transparent), center = Offset(w * (0.2f + 0.6f * phase), h * 0.22f), radius = w * 0.9f),
-                radius = w * 0.9f, center = Offset(w * (0.2f + 0.6f * phase), h * 0.22f),
-            )
-            drawCircle(
-                Brush.radialGradient(listOf(c2.copy(alpha = 0.45f), Color.Transparent), center = Offset(w * (0.85f - 0.5f * phase), h * 0.78f), radius = w),
-                radius = w, center = Offset(w * (0.85f - 0.5f * phase), h * 0.78f),
-            )
-            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.55f))))
+            // A slow mesh: three soft color fields drifting on their own paths.
+            val a = phase * 2f * Math.PI.toFloat()
+            drawRect(Brush.verticalGradient(listOf(c3.copy(alpha = 0.50f), c3.copy(alpha = 0.80f))))
+            fun blob(c: Color, cx: Float, cy: Float, r: Float, alpha: Float) =
+                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), c.copy(alpha = alpha * 0.35f), Color.Transparent), center = Offset(cx, cy), radius = r), radius = r, center = Offset(cx, cy))
+            blob(c1, w * (0.25f + 0.35f * kotlin.math.sin(a)), h * (0.18f + 0.08f * kotlin.math.cos(a)), w * 1.0f, 0.62f)
+            blob(c2, w * (0.85f - 0.30f * kotlin.math.cos(a * 0.7f)), h * (0.62f + 0.10f * kotlin.math.sin(a)), w * 1.05f, 0.50f)
+            blob(c1, w * (0.10f + 0.25f * kotlin.math.cos(a * 1.3f)), h * (0.92f - 0.06f * kotlin.math.sin(a)), w * 0.8f, 0.35f)
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.50f))))
         }
     }
 }
@@ -379,7 +380,8 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
         modifier
             .fillMaxWidth()
             .height(MiniHeight)
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = MiniMargin)
+            .clip(RoundedCornerShape(30.dp))
             .clickable(onClick = onOpen)
             .pointerInput(now.key) {
                 detectHorizontalDragGestures(
@@ -400,8 +402,9 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
         ) {
             Spacer(Modifier.width(8.dp + MiniArt + 12.dp))
             Column(Modifier.weight(1f)) {
-                FitText(now.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, minSize = 10.sp)
-                FitText(now.subtitle, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, minSize = 9.sp)
+                // One line each; a long title glides instead of being cut.
+                androidx.compose.material3.Text(now.title, Modifier.basicMarqueeIfLong(), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
+                androidx.compose.material3.Text(now.subtitle, Modifier.basicMarqueeIfLong(), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -413,9 +416,9 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
         // A hairline of progress along the bottom edge.
         if (!now.isRadio && ui.durationMs > 0) {
             val accent = MaterialTheme.colorScheme.primary
-            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).height(2.dp)) {
+            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 1.dp).height(2.dp)) {
                 val f = (pos.toFloat() / ui.durationMs).coerceIn(0f, 1f)
-                drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = CornerRadius(size.height))
+                drawRoundRect(Color.Gray.copy(alpha = 0.18f), cornerRadius = CornerRadius(size.height))
                 val w = size.width * f
                 drawRoundRect(accent, topLeft = Offset(if (rtl) 0f else 0f, 0f), size = Size(w, size.height), cornerRadius = CornerRadius(size.height))
             }

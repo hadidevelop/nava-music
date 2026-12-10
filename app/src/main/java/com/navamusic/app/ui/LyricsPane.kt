@@ -169,8 +169,10 @@ private fun fillOf(lyrics: Lyrics.Synced, i: Int, posMs: Long): Float {
 private fun LyricRow(line: LyricLine, state: Int, fill: () -> Float, onClick: () -> Unit) {
     val motion = LocalMotion.current
     val active = state == 0
+    val softBlur = !motion.reduced && android.os.Build.VERSION.SDK_INT >= 31
+    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 1.6.dp.toPx() }
     val scale by animateFloatAsState(if (active) 1f else 0.9f, motion.spring(0.7f, 300f), label = "s")
-    val alpha by animateFloatAsState(if (active) 1f else if (state < 0) 0.42f else 0.55f, motion.tween(300), label = "a")
+    val alpha by animateFloatAsState(if (active) 1f else if (state < 0) 0.30f else 0.42f, motion.tween(300), label = "a")
     Box(
         Modifier
             .fillMaxWidth()
@@ -181,6 +183,10 @@ private fun LyricRow(line: LyricLine, state: Int, fill: () -> Float, onClick: ()
                 scaleX = scale; scaleY = scale
                 this.alpha = alpha
                 transformOrigin = TransformOrigin(0.5f, 0.5f)
+                // Lines away from the sung one go soft (Android 12+, not
+                // when motion is reduced). One static blur per line, so a
+                // scroll costs no extra passes.
+                if (!active && softBlur) renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx, blurPx)
             },
     ) {
         if (line.isBreak) {
@@ -189,7 +195,7 @@ private fun LyricRow(line: LyricLine, state: Int, fill: () -> Float, onClick: ()
             }
             return@Box
         }
-        val style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+        val style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = 27.sp, lineHeight = 38.sp)
         if (!active) {
             Text(line.text, Modifier.fillMaxWidth(), style = style, color = if (state < 0) White else Dim, textAlign = TextAlign.Start)
         } else {

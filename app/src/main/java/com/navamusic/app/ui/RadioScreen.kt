@@ -108,10 +108,13 @@ fun RadioScreen(vm: MainViewModel) {
     LaunchedEffect(Unit) { vm.loadRadio() }
     val playingId = MediaItems.stationId(ui.current)
 
-    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+    val list = rememberLazyListState()
+    val pageTitle = stringResource(R.string.nav_radio)
+    TabPage(pageTitle, list) { collapse ->
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "top") {
-            Column(Modifier.statusBarsPadding()) {
-                TopBar(stringResource(R.string.nav_radio), null)
+            Column {
+                LargeTitle(pageTitle, collapse = collapse)
                 SearchField(query, { query = it }, stringResource(R.string.radio_search_hint), Modifier.padding(horizontal = 16.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
@@ -178,6 +181,7 @@ fun RadioScreen(vm: MainViewModel) {
         item(key = "note") {
             Text(stringResource(R.string.radio_directory_note), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.labelSmall, color = muted)
         }
+    }
     }
 }
 

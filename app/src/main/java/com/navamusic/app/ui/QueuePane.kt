@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,8 +82,17 @@ fun QueuePane(vm: MainViewModel, ui: PlayerUi, modifier: Modifier) {
     LaunchedEffect(Unit) { if (ui.index > 0) list.scrollToItem((ui.index - 1).coerceAtLeast(0)) }
 
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(stringResource(R.string.player_up_next), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+        // Shuffle and repeat as glass pills, as on the queue of a big player.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QueuePill(Ic.shuffle, stringResource(R.string.cd_shuffle), ui.shuffle, Modifier.weight(1f)) { vm.player.toggleShuffle() }
+            QueuePill(
+                if (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE) Ic.repeatOne else Ic.repeat,
+                stringResource(if (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE) R.string.cd_repeat_one else R.string.cd_repeat),
+                ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF, Modifier.weight(1f),
+            ) { vm.player.cycleRepeat() }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FitText(stringResource(R.string.player_up_next), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
             if (items.size - ui.index > 1) {
                 Box(
                     Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable { vm.player.clearUpcoming() }.padding(horizontal = 12.dp),
@@ -234,5 +244,23 @@ fun SwipeToRemove(enabled: Boolean = true, onRemove: () -> Unit, content: @Compo
             ) { NIcon(Ic.delete, stringResource(R.string.action_remove), tint = Color.White) }
         }
         Box(Modifier.graphicsLayer { translationX = offset.value }) { content() }
+    }
+}
+
+@Composable
+private fun QueuePill(icon: Int, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier.heightIn(min = 44.dp)
+            .then(if (on) Modifier.clip(shape).background(Color.White.copy(alpha = 0.92f)) else Modifier.veil(shape, 0.14f))
+            .clickable(role = androidx.compose.ui.semantics.Role.Switch, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        val fg = if (on) Color(0xFF1C1C1E) else Color.White
+        NIcon(icon, null, tint = fg, size = 20.dp)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, softWrap = false)
     }
 }

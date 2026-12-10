@@ -196,7 +196,7 @@
     <string name="about_privacy">حریم خصوصی</string>
     <string name="about_privacy_body">نوا رایگان است، حساب کاربری و تبلیغ ندارد و هیچ داده‌ای از تو جمع نمی‌کند. سابقهٔ پخش و فهرست‌ها فقط روی گوشی خودت می‌ماند.</string>
     <string name="about_licenses">مجوزها</string>
-    <string name="about_licenses_body">قلم وزیرمتن (SIL OFL 1.1)، نمادهای Material Symbols (Apache 2.0)، کتابخانه‌های AndroidX و Media3 (Apache 2.0)، فهرست رادیو از radio-browser.info.</string>
+    <string name="about_licenses_body">قلم استعداد (Estedad، SIL OFL 1.1)، کتابخانهٔ Haze (Apache 2.0)، نمادهای Material Symbols (Apache 2.0)، کتابخانه‌های AndroidX و Media3 (Apache 2.0)، فهرست رادیو از radio-browser.info.</string>
     <string name="onboard_1_title">موسیقی‌ات، زیباتر</string>
     <string name="onboard_1_body">آهنگ‌های گوشی‌ات با جلد، متن ترانه و میکس‌هایی که از سلیقهٔ خودت ساخته می‌شوند.</string>
     <string name="onboard_2_title">رادیوهای دنیا</string>
@@ -244,4 +244,17 @@
         <item quantity="one">%1$s دقیقه</item>
         <item quantity="other">%1$s دقیقه</item>
     </plurals>
+    <string name="nav_new">تازه‌ها</string>
+    <string name="new_title">تازه‌ها</string>
+    <string name="home_top_picks">برگزیده‌ها برای تو</string>
+    <string name="home_more">بیشتر</string>
+    <string name="home_recently_added">تازه افزوده‌شده</string>
+    <string name="home_top_pick_caption">پیشنهاد امروز</string>
+    <string name="home_shuffle_sub">همهٔ آهنگ‌هایت، به ترتیبی تازه</string>
+    <string name="new_latest">تازه‌ترین در کتابخانه</string>
+    <string name="new_songs">آهنگ‌های تازه</string>
+    <string name="new_genres">بر اساس سبک</string>
+    <string name="player_output">خروجی صدا</string>
+    <string name="lib_recently_added">تازه افزوده‌شده</string>
+    <string name="lib_downloaded">پوشه‌ها و دانلودها</string>
 </resources>

@@ -7,8 +7,8 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
-val appVersionName = "1.0.0"
-val appVersionCode = 1
+val appVersionName = "1.1.0"
+val appVersionCode = 2
 
 // Release key from the environment only (see .github/workflows/release.yml).
 // Without it a release build is left unsigned; there is no fallback key.
@@ -107,6 +107,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.palette:palette-ktx:1.1.0")
+    // Backdrop blur for the glass bars (RenderEffect on Android 12+, tinted fallback below).
+    implementation("dev.chrisbanes.haze:haze-android:1.7.3")
 
     val media3 = "1.11.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

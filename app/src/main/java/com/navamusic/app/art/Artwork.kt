@@ -73,6 +73,13 @@ object Artwork {
     // ---- songs ----
 
     // What is already in memory, without waiting (no flash of a placeholder).
+    // Tests and screenshots: a ready picture for a song, both sizes.
+    @androidx.annotation.VisibleForTesting
+    fun putForTest(songId: Long, bitmap: Bitmap) {
+        memory.put("s:$songId:720", bitmap)
+        memory.put("s:$songId:200", Bitmap.createScaledBitmap(bitmap, 200, 200, true))
+    }
+
     fun peekSong(id: Long, sizePx: Int): Bitmap? = memory.get("s:$id:${if (sizePx > 256) 720 else 200}")
     fun peekUrl(url: String, sizePx: Int): Bitmap? = memory.get("u:$url:${if (sizePx > 256) 720 else 200}")
 

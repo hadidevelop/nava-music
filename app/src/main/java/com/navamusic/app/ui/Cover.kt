@@ -135,7 +135,7 @@ private val palettes = listOf(
 )
 
 // A cover drawn from the title's hash: two colors, one of four patterns,
-// and the title itself in Vazirmatn on bigger sizes.
+// and the title itself in AppFont on bigger sizes.
 @Composable
 fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boolean = true, showInitial: Boolean = true) {
     val title = model.title
@@ -173,7 +173,7 @@ fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boo
                 title,
                 Modifier.align(Alignment.BottomStart).padding(maxWidth * 0.09f),
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+                    fontFamily = AppFont, fontWeight = FontWeight.Bold,
                     fontSize = (maxWidth.value * 0.13f).coerceIn(12f, 34f).sp,
                     lineHeight = (maxWidth.value * 0.17f).coerceIn(16f, 44f).sp,
                 ),
@@ -187,7 +187,7 @@ fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boo
                 initial,
                 Modifier.align(Alignment.Center),
                 color = Color.White.copy(alpha = 0.92f),
-                fontFamily = Vazirmatn,
+                fontFamily = AppFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = (maxWidth.value * 0.42f).coerceIn(10f, 60f).sp,
                 textAlign = TextAlign.Center,

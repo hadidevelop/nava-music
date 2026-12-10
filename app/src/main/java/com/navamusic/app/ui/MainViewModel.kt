@@ -45,6 +45,8 @@ sealed interface Screen {
     data object Library : Screen
     data object Radio : Screen
     data object Search : Screen
+    data object New : Screen
+    data class LibSection(val tab: LibTab) : Screen
     data class AlbumDetail(val id: Long) : Screen
     data class ArtistDetail(val name: String) : Screen
     data class FolderDetail(val path: String) : Screen

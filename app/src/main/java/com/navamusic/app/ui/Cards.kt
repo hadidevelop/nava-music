@@ -57,7 +57,7 @@ fun mixSubtitle(m: Mix): String = when (m.kind) {
     Mix.Kind.REDISCOVER -> stringResource(R.string.mix_rediscover_sub)
 }
 
-private fun mixColors(m: Mix): List<Color> = when (m.kind) {
+internal fun mixColors(m: Mix): List<Color> = when (m.kind) {
     Mix.Kind.DAILY -> listOf(Color(0xFF8B5CFF), Color(0xFFFF5E8A))
     Mix.Kind.ON_REPEAT -> listOf(Color(0xFFFF8A3D), Color(0xFFE0336A))
     Mix.Kind.ARTIST -> listOf(Color(0xFF3A86FF), Color(0xFF8338EC))
