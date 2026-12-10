@@ -153,6 +153,8 @@ class ShowcaseTest {
         Settings.init(app)
         Settings.update { it.copy(onboarded = true, reduceMotion = true, onlineCovers = false, theme = ThemeMode.DARK) }
         Artwork.init(app)
+        // Other tests in this JVM may have left a fake player state behind.
+        Nava.player.showForTest(com.navamusic.app.playback.PlayerUi(), emptyList())
         File(dir, "s1.lrc").writeText(lrc)
         for (s in songs) Artwork.putForTest(s.id, art(albums.first { it.id == s.albumId }))
 

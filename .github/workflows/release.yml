@@ -1,13 +1,14 @@
 name: Release build
 
-# Builds signed release APKs (armeabi-v7a, arm64-v8a, x86_64 and universal)
-# and runs the unit tests. On a "v*" tag the APKs are attached to a GitHub
-# release. Signing needs these repository secrets:
-#   NAVA_KEYSTORE_BASE64   base64 of the .jks keystore
+# Runs the unit tests and builds signed release APKs. On a "v*" tag it
+# publishes a GitHub Release with armeabi-v7a, arm64-v8a and universal APKs
+# plus SHA256SUMS. Signing needs these repository secrets:
+#   NAVA_KEYSTORE_BASE64   base64 of the .jks keystore (base64 -w0 nava.jks)
 #   NAVA_KEYSTORE_PASSWORD keystore password
-#   NAVA_KEY_ALIAS         key alias (optional, default "nava")
-#   NAVA_KEY_PASSWORD      key password (optional, default = keystore password)
-# Without them the APKs are built unsigned (still useful to check the build).
+#   NAVA_KEY_ALIAS         key alias
+#   NAVA_KEY_PASSWORD      key password
+# A tag build without the keystore fails (no unsigned release is published);
+# a manual run without it builds unsigned APKs as artifacts only.
 
 on:
   push:
@@ -54,8 +55,11 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nava.jks"
             echo "NAVA_KEYSTORE_FILE=$RUNNER_TEMP/nava.jks" >> "$GITHUB_ENV"
             echo "Signing with the release key."
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::NAVA_KEYSTORE_BASE64 is not set: refusing to publish an unsigned release."
+            exit 1
           else
-            echo "::warning::No NAVA_KEYSTORE_BASE64 secret: APKs will be unsigned."
+            echo "::warning::No NAVA_KEYSTORE_BASE64 secret: APKs will be unsigned (artifacts only)."
           fi
 
       - name: Unit tests
@@ -68,16 +72,22 @@ jobs:
           NAVA_KEY_PASSWORD: ${{ secrets.NAVA_KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Name the APKs
+      - name: Name and check the APKs
         run: |
           VERSION=$(grep -oP 'val appVersionName = "\K[^"]+' app/build.gradle.kts)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match appVersionName $VERSION"; exit 1
+          fi
           mkdir -p out
-          for f in app/build/outputs/apk/release/*.apk; do
-            abi=$(basename "$f" | sed -E 's/app-(.*)-release(-unsigned)?\.apk/\1/')
-            cp "$f" "out/NavaMusic-$VERSION-$abi-release.apk"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          for abi in armeabi-v7a arm64-v8a universal; do
+            f=$(ls app/build/outputs/apk/release/app-$abi-release*.apk | head -1)
+            dest="out/NavaMusic-$VERSION-$abi-release.apk"
+            cp "$f" "$dest"
+            if [ -n "${NAVA_KEYSTORE_FILE:-}" ]; then "$APKSIGNER" verify --print-certs "$dest" | head -3; fi
           done
-          (cd out && sha256sum *.apk > SHA256SUMS.txt)
-          ls -la out
+          (cd out && sha256sum *.apk > SHA256SUMS)
+          cat out/SHA256SUMS
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Upload artifacts
@@ -92,4 +102,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*
+          name: Nava Music ${{ env.VERSION }}
+          generate_release_notes: true
+          files: |
+            out/NavaMusic-*-armeabi-v7a-release.apk
+            out/NavaMusic-*-arm64-v8a-release.apk
+            out/NavaMusic-*-universal-release.apk
+            out/SHA256SUMS
