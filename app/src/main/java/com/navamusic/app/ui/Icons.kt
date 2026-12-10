@@ -47,8 +47,6 @@ object Ic {
     val playlistPlay = R.drawable.ic_playlist_play
     val playlistRemove = R.drawable.ic_playlist_remove
     val more = R.drawable.ic_more_vert
-    val radio = R.drawable.ic_radio
-    val radioFilled = R.drawable.ic_radio_filled
     val home = R.drawable.ic_home
     val homeFilled = R.drawable.ic_home_filled
     val search = R.drawable.ic_search

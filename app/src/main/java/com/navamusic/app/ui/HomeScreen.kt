@@ -46,16 +46,16 @@ fun greeting(): String {
 }
 
 @Composable
-fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, onGrant: () -> Unit) {
+fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
     val lib by vm.library.collectAsState()
     val mixes by vm.mixes.collectAsState()
     val recent by vm.recent.collectAsState()
     val most by vm.mostPlayed.collectAsState()
-    val favStations by vm.favoriteStations.collectAsState()
-    val radio by vm.radio.collectAsState()
+    val catalog by com.navamusic.app.Nava.catalog.flow.collectAsState()
     val ui by vm.player.flow.collectAsState()
     val tracker = rememberEnterTracker()
-    LaunchedEffect(Unit) { vm.loadRadio(RadioSection.Iran) }
+    LaunchedEffect(Unit) { com.navamusic.app.Nava.catalog.refresh() }
+    val currentCat = com.navamusic.app.playback.MediaItems.catalogId(ui.current)
     val currentId = com.navamusic.app.playback.MediaItems.songId(ui.current)
     val list = rememberLazyListState()
     val title = stringResource(R.string.nav_home)
@@ -69,6 +69,10 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
             }
         }
 
+        // Nava songs first, then what is on the phone.
+        catalogHome(vm, catalog, currentCat, ui.isPlaying, onItemMore)
+        item(key = "phoneH") { SectionHeader(stringResource(R.string.phone_songs), action = stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.Library) } }
+
         if (!lib.hasPermission && !lib.loading) {
             item(key = "perm") {
                 EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body),
@@ -81,7 +85,6 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
             }
         } else if (lib.songs.isNotEmpty()) {
             // Top picks: shuffle-all and the mixes as big colored cards.
-            item(key = "picksH") { SectionHeader(stringResource(R.string.home_top_picks), Modifier.enterAnim(tracker, "picksH", 0)) }
             item(key = "picks") {
                 val seed = remember(lib.songs.size) { lib.songs[(lib.songs.size * 7 / 13).coerceIn(0, lib.songs.size - 1)] }
                 LazyRow(Modifier.enterAnim(tracker, "picks", 1), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -133,16 +136,6 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
                             MixCard(m, onClick = { vm.nav.push(Screen.MixDetail(m.id)) }, onPlay = { vm.player.playSongs(m.songs) })
                         }
                     }
-                }
-            }
-        }
-
-        val picks = (favStations + radio.stations.takeIf { radio.section == RadioSection.Iran }.orEmpty()).distinctBy { it.uuid }.take(12)
-        if (picks.isNotEmpty()) {
-            item(key = "radioH") { SectionHeader(stringResource(R.string.home_radio_picks), Modifier.enterAnim(tracker, "radioH", 8), stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.Radio) } }
-            item(key = "radio") {
-                LazyRow(Modifier.enterAnim(tracker, "radio", 9), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    itemsIndexed(picks, key = { _, s -> s.uuid }) { _, s -> StationCard(s, { vm.player.playStation(s) }) }
                 }
             }
         }

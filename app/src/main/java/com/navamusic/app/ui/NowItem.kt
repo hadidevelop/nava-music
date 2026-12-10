@@ -13,23 +13,22 @@ import com.navamusic.app.R
 import com.navamusic.app.data.FilenameParser
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
+import com.navamusic.app.catalog.CatalogItem
 import com.navamusic.app.playback.MediaItems
 import com.navamusic.app.playback.PlayerConnection
 import com.navamusic.app.playback.PlayerUi
 import kotlinx.coroutines.delay
 
-// What plays now, whatever it is: a song, a station or a link.
+// What plays now, whatever it is: a song on the phone, a Nava song or a link.
 @Immutable
 data class NowItem(
     val title: String,
     val subtitle: String,
     val art: ArtModel,
     val song: Song? = null,
-    val station: Station? = null,
+    val catalog: CatalogItem? = null,
     val linkUrl: String? = null,
 ) {
-    val isRadio get() = station != null
     val isLink get() = linkUrl != null
     val key get() = art.key
 }
@@ -38,16 +37,13 @@ data class NowItem(
 fun rememberNowItem(ui: PlayerUi, songById: (Long?) -> Song?): NowItem? {
     val item = ui.current ?: return null
     val unknown = stringResource(R.string.unknown_artist)
-    return remember(item.mediaId, ui.streamTitle, ui.metaTitle, ui.metaArtist) {
+    return remember(item.mediaId, ui.metaTitle, ui.metaArtist) {
         val song = songById(MediaItems.songId(item))
-        val stationId = MediaItems.stationId(item)
+        val cat = MediaItems.catalogItem(item)
         val link = MediaItems.linkUrl(item)
         when {
             song != null -> NowItem(song.title, if (LibraryGrouping.isUnknown(song.artist)) unknown else song.artist, ArtModel.OfSong(song), song = song)
-            stationId != null -> {
-                val st = MediaItems.stations[stationId] ?: Station(stationId, item.mediaMetadata.title?.toString().orEmpty(), "")
-                NowItem(st.name, ui.streamTitle ?: item.mediaMetadata.artist?.toString().orEmpty(), ArtModel.OfStation(st), station = st)
-            }
+            cat != null -> NowItem(cat.title, cat.artist.ifBlank { unknown }, catalogArt(cat), catalog = cat)
             link != null -> {
                 // The file's own tags (once read) beat the name guessed from the link.
                 val guess = FilenameParser.parse(link)

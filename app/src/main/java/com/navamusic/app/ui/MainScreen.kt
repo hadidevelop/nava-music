@@ -89,6 +89,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
+    var catMenu by remember { mutableStateOf<com.navamusic.app.catalog.CatalogItem?>(null) }
     var linkDialog by remember { mutableStateOf<String?>(null) }
     val holder = rememberSaveableStateHolder()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -168,11 +169,11 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                 CompositionLocalProvider(LocalHaze provides null, LocalBackdrop provides hazeState) {
                 Box(Modifier.fillMaxSize().background(bg).then(if (whole) Modifier.hazeSource(hazeState) else Modifier)) {
                 when (screen) {
-                    Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant)
+                    Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant, onItemMore = { catMenu = it })
                     Screen.New -> NewScreen(vm, onMore)
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)
                     is Screen.LibSection -> LibrarySectionScreen(vm, screen.tab, onMore, onGrant)
-                    Screen.Radio -> RadioScreen(vm)
+                    is Screen.CatalogPlaylist -> CatalogPlaylistScreen(vm, screen.id) { catMenu = it }
                     Screen.Search -> SearchScreen(vm, onMore)
                     is Screen.AlbumDetail -> AlbumScreen(vm, screen.id, onMore)
                     is Screen.ArtistDetail -> ArtistScreen(vm, screen.name, onMore)
@@ -203,11 +204,12 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     }
 
     menu?.let { m -> SongMenuSheet(vm, m.song, { menu = null }, m.playlistId, m.index) }
+    catMenu?.let { c -> CatalogMenuSheet(vm, c) { catMenu = null } }
     linkDialog?.let { initial -> LinkDialog(vm, initial) { linkDialog = null } }
 }
 
 private val TabBarHeight = 62.dp
-private val tabs = listOf(Screen.Home, Screen.New, Screen.Radio, Screen.Library)
+private val tabs = listOf(Screen.Home, Screen.New, Screen.Library)
 
 // A floating glass pill with the four tabs, and a round glass search
 // button beside it. The chosen tab sits in a lighter glass capsule that
@@ -240,7 +242,6 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)
                 Tab(nav, Screen.New, Ic.grid, Ic.gridFilled, R.string.nav_new)
-                Tab(nav, Screen.Radio, Ic.radio, Ic.radioFilled, R.string.nav_radio)
                 Tab(nav, Screen.Library, Ic.library, Ic.libraryFilled, R.string.nav_library)
             }
         }

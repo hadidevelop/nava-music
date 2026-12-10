@@ -56,25 +56,6 @@ data class Folder(
     val name: String get() = path.substringAfterLast('/').ifEmpty { path }
 }
 
-// An internet radio station from the Radio Browser directory.
-@Immutable
-data class Station(
-    val uuid: String,
-    val name: String,
-    val url: String,
-    val homepage: String = "",
-    val favicon: String = "",
-    val country: String = "",
-    val countryCode: String = "",
-    val language: String = "",
-    val tags: List<String> = emptyList(),
-    val codec: String = "",
-    val bitrate: Int = 0,
-    val hls: Boolean = false,
-    val votes: Int = 0,
-    val clickCount: Int = 0,
-)
-
 // How often and how recently a song was played (Room keeps these).
 @Immutable
 data class PlayStat(val songId: Long, val playCount: Int, val lastPlayedMs: Long)

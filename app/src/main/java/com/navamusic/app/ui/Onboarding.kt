@@ -56,7 +56,7 @@ fun Onboarding(onFinish: () -> Unit) {
     val pages = remember {
         listOf(
             Page(Ic.library, R.string.onboard_1_title, R.string.onboard_1_body, listOf(Color(0xFF8B5CFF), Color(0xFFFF5E8A))),
-            Page(Ic.radio, R.string.onboard_2_title, R.string.onboard_2_body, listOf(Color(0xFF06D6A0), Color(0xFF3A86FF))),
+            Page(Ic.globe, R.string.onboard_2_title, R.string.onboard_2_body, listOf(Color(0xFF06D6A0), Color(0xFF3A86FF))),
             Page(Ic.shield, R.string.onboard_3_title, R.string.onboard_3_body, listOf(Color(0xFFFFB703), Color(0xFFE0336A))),
         )
     }

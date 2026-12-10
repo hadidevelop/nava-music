@@ -50,7 +50,6 @@ import androidx.compose.ui.zIndex
 import androidx.media3.common.MediaItem
 import com.navamusic.app.R
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
 import com.navamusic.app.playback.MediaItems
 import com.navamusic.app.playback.PlayerUi
 import com.navamusic.app.playback.QueueLogic
@@ -175,12 +174,12 @@ fun QueuePane(vm: MainViewModel, ui: PlayerUi, modifier: Modifier) {
 @Composable
 private fun QueueRow(item: MediaItem, vm: MainViewModel, isCurrent: Boolean, dragging: Boolean, onClick: () -> Unit, @Suppress("ModifierParameter") handle: Modifier) {
     val song: Song? = vm.songById(MediaItems.songId(item))
-    val station: Station? = MediaItems.stationId(item)?.let { MediaItems.stations[it] }
+    val cat = MediaItems.catalogItem(item)
     val title = song?.title ?: item.mediaMetadata.title?.toString().orEmpty()
     val sub = song?.let { artistName(it.artist) } ?: item.mediaMetadata.artist?.toString().orEmpty()
     val art = when {
         song != null -> ArtModel.OfSong(song)
-        station != null -> ArtModel.OfStation(station)
+        cat != null -> catalogArt(cat)
         else -> ArtModel.OfName(sub, title)
     }
     Row(

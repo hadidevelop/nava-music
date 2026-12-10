@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import com.navamusic.app.art.Artwork
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
 import kotlin.math.abs
 
 // What a cover is of.
@@ -53,9 +52,9 @@ sealed interface ArtModel {
         override val title get() = song.title
     }
 
-    @Immutable data class OfStation(val station: Station) : ArtModel {
-        override val key get() = "r:${station.uuid}"
-        override val title get() = station.name
+    // A picture at a url (catalog songs and playlists).
+    @Immutable data class OfUrl(val url: String, override val title: String) : ArtModel {
+        override val key get() = "u:$url|$title"
     }
 
     // A link or anything else known by artist and title.
@@ -66,13 +65,13 @@ sealed interface ArtModel {
 
 private fun peek(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px)
-    is ArtModel.OfStation -> Artwork.peekUrl(model.station.favicon, px)
+    is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px)
     is ArtModel.OfName -> null
 }
 
 private suspend fun load(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.song(model.song, px)
-    is ArtModel.OfStation -> Artwork.url(model.station.favicon, px)
+    is ArtModel.OfUrl -> Artwork.url(model.url, px)
     is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
 }
 
@@ -204,3 +203,5 @@ private fun firstLetter(s: String): String {
 }
 
 fun songArt(song: Song): ArtModel = ArtModel.OfSong(song)
+
+fun catalogArt(item: com.navamusic.app.catalog.CatalogItem): ArtModel = ArtModel.OfUrl(item.coverUrl, item.title)

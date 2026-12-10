@@ -50,7 +50,20 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // Catalog songs stream through the mirrors into a disk cache, so a
+        // song heard once plays again without the network.
+        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setUserAgent(com.navamusic.app.net.Http.userAgent)
+            .setConnectTimeoutMs(6000)
+            .setReadTimeoutMs(15000)
+            .setAllowCrossProtocolRedirects(true)
+        val upstream = androidx.media3.datasource.DefaultDataSource.Factory(this, MirrorDataSource.Factory(http))
+        val cached = androidx.media3.datasource.cache.CacheDataSource.Factory()
+            .setCache(Nava.mediaCache)
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(cached))
             .setAudioAttributes(attrs, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -165,7 +178,8 @@ class PlaybackService : MediaSessionService() {
             if (i == player.currentMediaItemIndex) index = ids.size
             ids += id
         }
-        // Radio is not restored; the last song queue stays saved.
+        // Only songs on the phone are restored; a queue of catalog songs
+        // or links leaves the last saved song queue as it was.
         if (ids.isEmpty()) return
         Settings.savedQueue = QueueLogic.encode(QueueLogic.Snapshot(ids, index, player.currentPosition.coerceAtLeast(0)))
     }
@@ -217,7 +231,7 @@ class PlaybackService : MediaSessionService() {
         if (item.localConfiguration != null) return item
         val uri = item.requestMetadata.mediaUri
             ?: MediaItems.songId(item)?.let { MediaStoreScanner.songUri(it) }
-            ?: MediaItems.stationId(item)?.let { MediaItems.stations[it]?.url }?.let(android.net.Uri::parse)
+            ?: MediaItems.catalogItem(item)?.let { android.net.Uri.parse(it.audioUrl) }
             ?: MediaItems.linkUrl(item)?.let(android.net.Uri::parse)
             ?: return item
         return item.buildUpon().setUri(uri).build()

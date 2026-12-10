@@ -1,35 +1,32 @@
 package com.navamusic.app.playback
 
 import android.net.Uri
-import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
 import com.navamusic.app.art.Artwork
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
+import com.navamusic.app.catalog.CatalogItem
 import com.navamusic.app.library.MediaStoreScanner
 import java.util.concurrent.ConcurrentHashMap
 
-// Songs and stations as Media3 items. The media id says what an item is:
-// "song:<MediaStore id>" or "radio:<station uuid>".
+// Songs as Media3 items. The media id says what an item is:
+// "song:<MediaStore id>", "cat:<catalog id>" or "url:<link>".
 object MediaItems {
     private const val SONG = "song:"
-    private const val RADIO = "radio:"
+    private const val CAT = "cat:"
     private const val LINK = "url:"
-    const val EXTRA_STATION_URL = "nava.station.url"
 
-    // Stations played in this run, so the UI can show them again from an id.
-    val stations = ConcurrentHashMap<String, Station>()
+    // Catalog songs queued in this run, so the UI can show them from an id.
+    val catalogItems = ConcurrentHashMap<String, CatalogItem>()
 
     fun songId(item: MediaItem?): Long? =
         item?.mediaId?.takeIf { it.startsWith(SONG) }?.removePrefix(SONG)?.toLongOrNull()
 
-    fun stationId(item: MediaItem?): String? =
-        item?.mediaId?.takeIf { it.startsWith(RADIO) }?.removePrefix(RADIO)
+    fun catalogId(item: MediaItem?): String? =
+        item?.mediaId?.takeIf { it.startsWith(CAT) }?.removePrefix(CAT)
 
-    fun isRadio(item: MediaItem?) = stationId(item) != null
+    fun catalogItem(item: MediaItem?): CatalogItem? = catalogId(item)?.let { catalogItems[it] }
 
     fun linkUrl(item: MediaItem?): String? =
         item?.mediaId?.takeIf { it.startsWith(LINK) }?.removePrefix(LINK)
@@ -78,27 +75,29 @@ object MediaItems {
             .build()
     }
 
-    fun of(station: Station): MediaItem {
-        stations[station.uuid] = station
-        val uri = Uri.parse(station.url)
-        val builder = MediaItem.Builder()
-            .setMediaId(RADIO + station.uuid)
+    // A Nava catalog song: the offline copy when there is one, otherwise
+    // streamed (through the mirrors and the disk cache, see PlaybackService).
+    fun of(item: CatalogItem, offline: java.io.File? = null): MediaItem {
+        catalogItems[item.id] = item
+        val uri = offline?.let { Uri.fromFile(it) } ?: Uri.parse(item.audioUrl)
+        return MediaItem.Builder()
+            .setMediaId(CAT + item.id)
             .setUri(uri)
+            .setCustomCacheKey(CAT + item.id)
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build())
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle(station.name)
-                    .setStation(station.name)
-                    .setArtist(listOf(station.country, station.tags.take(2).joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · "))
-                    .setArtworkUri(station.favicon.takeIf { it.isNotBlank() }?.let(Uri::parse))
+                    .setTitle(item.title)
+                    .setArtist(item.artist.ifBlank { null })
+                    .setAlbumTitle(item.album.ifBlank { null })
+                    .setGenre(item.genre)
+                    .setDurationMs(item.durationSec.takeIf { it > 0 }?.let { it * 1000L })
+                    .setArtworkUri(item.coverUrl.takeIf { it.isNotBlank() }?.let(Uri::parse))
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
-                    .setExtras(Bundle().apply { putString(EXTRA_STATION_URL, station.url) })
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                     .build(),
             )
-        if (station.hls || station.url.contains(".m3u8")) builder.setMimeType(MimeTypes.APPLICATION_M3U8)
-        return builder.build()
+            .build()
     }
 }

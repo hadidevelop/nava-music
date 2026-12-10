@@ -14,7 +14,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.navamusic.app.Settings
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
+import com.navamusic.app.catalog.CatalogItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,14 +34,11 @@ data class PlayerUi(
     val speed: Float = 1f,
     // A PlaybackException code; cleared on the next item.
     val errorCode: Int? = null,
-    // The song title a radio stream announces (ICY), if any.
-    val streamTitle: String? = null,
     // Title and artist as the player read them from the stream or file.
     val metaTitle: String? = null,
     val metaArtist: String? = null,
 ) {
     val hasMedia get() = current != null
-    val isRadio get() = MediaItems.isRadio(current)
 }
 
 // The UI's side of the player: a MediaController to PlaybackService, with
@@ -122,17 +119,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            ui.value = ui.value.copy(errorCode = null, streamTitle = null)
-        }
-
-        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-            val c = controller ?: return
-            if (MediaItems.isRadio(c.currentMediaItem)) {
-                // ICY metadata replaces the title with what the stream plays now.
-                val t = mediaMetadata.title?.toString()
-                val station = c.currentMediaItem?.mediaMetadata?.title?.toString()
-                ui.value = ui.value.copy(streamTitle = t?.takeIf { it.isNotBlank() && it != station })
-            }
+            ui.value = ui.value.copy(errorCode = null)
         }
     }
 
@@ -174,14 +161,27 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }
     }
 
-    fun playStation(station: Station) {
+    // Nava catalog songs (offline copies are used when downloaded).
+    fun playCatalog(items: List<CatalogItem>, start: Int = 0) {
+        if (items.isEmpty()) return
+        val media = items.map { catalogMedia(it) }
         run { c ->
             unshuffled = null
-            c.setMediaItem(MediaItems.of(station))
+            c.setMediaItems(media, start.coerceIn(0, media.size - 1), 0)
             c.prepare()
             c.play()
+            sync(c)
         }
     }
+
+    fun queueCatalog(items: List<CatalogItem>, next: Boolean) = run { c ->
+        if (c.mediaItemCount == 0) return@run playCatalog(items)
+        val media = items.map { catalogMedia(it) }
+        if (next) c.addMediaItems(QueueLogic.playNextPosition(c.currentMediaItemIndex, c.mediaItemCount), media) else c.addMediaItems(media)
+        unshuffled = unshuffled?.let { it + media }
+    }
+
+    private fun catalogMedia(item: CatalogItem): MediaItem = MediaItems.of(item, com.navamusic.app.Nava.downloads.file(item.id))
 
     // A song from a link: played now, or added after the queue.
     fun playLink(url: String, title: String, artist: String, queueOnly: Boolean) = run { c ->

@@ -83,15 +83,12 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val ui by vm.player.flow.collectAsState()
     val lib by vm.library.collectAsState()
-    val stations by vm.stationResults.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val result by produceState(LibraryGrouping.SearchResult(emptyList(), emptyList(), emptyList()), query, lib) {
         delay(120)
         value = withContext(Dispatchers.Default) { LibraryGrouping.search(query, lib.songs, lib.albums, lib.artists) }
     }
-    LaunchedEffect(query) { vm.searchStations(query) }
     val currentId = MediaItems.songId(ui.current)
-    val playingStation = MediaItems.stationId(ui.current)
     val tracker = rememberEnterTracker()
 
     val list = rememberLazyListState()
@@ -109,7 +106,12 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
             item(key = "empty") { EmptyState(Ic.search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body)) }
             return@LazyColumn
         }
-        if (result.isEmpty && stations.isEmpty()) {
+        val cat = com.navamusic.app.Nava.catalog.flow.value.catalog
+        val catHits = if (cat == null) emptyList() else {
+            val k = com.navamusic.app.data.TextNorm.searchKey(query)
+            cat.items.filter { com.navamusic.app.data.TextNorm.searchKey(it.title + " " + it.artist + " " + it.album).contains(k) }.take(20)
+        }
+        if (result.isEmpty && catHits.isEmpty()) {
             item(key = "none") { EmptyState(Ic.search, stringResource(R.string.search_no_results, query), null) }
         }
         if (result.artists.isNotEmpty()) {
@@ -121,6 +123,12 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
                             { vm.nav.push(Screen.ArtistDetail(a.name)) }, size = 112.dp, circle = true)
                     }
                 }
+            }
+        }
+        if (catHits.isNotEmpty()) {
+            item(key = "catH") { SectionHeader(stringResource(R.string.nava_songs)) }
+            itemsIndexed(catHits, key = { _, c -> "c${c.id}" }) { i, c ->
+                CatalogRow(c, c.id == MediaItems.catalogId(ui.current), ui.isPlaying, { vm.player.playCatalog(catHits, i) }, { vm.player.queueCatalog(listOf(c), next = true) })
             }
         }
         if (result.songs.isNotEmpty()) {
@@ -137,13 +145,6 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
                         SquareCard(ArtModel.OfSong(a.songs.first()), albumName(a.title), artistName(a.artist), { vm.nav.push(Screen.AlbumDetail(a.id)) }, size = 128.dp)
                     }
                 }
-            }
-        }
-        if (stations.isNotEmpty()) {
-            item(key = "stH") { SectionHeader(stringResource(R.string.search_stations)) }
-            itemsIndexed(stations, key = { _, s -> "r${s.uuid}" }) { _, s ->
-                val favs by vm.favoriteStations.collectAsState()
-                StationRow(s, s.uuid == playingStation, ui.isPlaying, favs.any { it.uuid == s.uuid }, { vm.player.playStation(s) }, { vm.toggleStation(s) })
             }
         }
     }

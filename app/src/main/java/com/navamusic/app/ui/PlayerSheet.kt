@@ -219,7 +219,7 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
             }
 
             // Full player.
-            if (showFull) {
+            if (showFull) androidx.compose.runtime.CompositionLocalProvider(LocalArtColors provides colors) {
                 NowPlaying(
                     vm, ui, now, state,
                     Modifier.fillMaxSize().graphicsLayer { alpha = ((state.progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
@@ -306,7 +306,7 @@ fun CrossfadeCover(model: ArtModel, size: Dp, modifier: Modifier = Modifier, onB
     LaunchedEffect(model.key) {
         val b = when (model) {
             is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px) ?: Artwork.song(model.song, px)
-            is ArtModel.OfStation -> Artwork.peekUrl(model.station.favicon, px) ?: Artwork.url(model.station.favicon, px)
+            is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px) ?: Artwork.url(model.url, px)
             is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
         }
         onBitmap(b)
@@ -388,7 +388,7 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
             .pointerInput(now.key) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
-                        if (abs(dx) > swipe && !now.isRadio) {
+                        if (abs(dx) > swipe) {
                             haptic(HapticFeedbackType.LongPress)
                             if (dx < 0) vm.player.next() else vm.player.previous()
                         }
@@ -411,12 +411,12 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PlayButtonSmall(ui.playWhenReady, ui.buffering) { vm.player.togglePlay() }
-                    if (!now.isRadio) IconBtn(Ic.next, stringResource(R.string.cd_next)) { vm.player.next() }
+                    IconBtn(Ic.next, stringResource(R.string.cd_next)) { vm.player.next() }
                 }
             }
         }
         // A hairline of progress along the bottom edge.
-        if (!now.isRadio && ui.durationMs > 0) {
+        if (ui.durationMs > 0) {
             val accent = MaterialTheme.colorScheme.primary
             Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 1.dp).height(2.dp)) {
                 val f = (pos.toFloat() / ui.durationMs).coerceIn(0f, 1f)

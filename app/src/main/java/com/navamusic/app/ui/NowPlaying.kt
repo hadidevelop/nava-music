@@ -1,5 +1,9 @@
 package com.navamusic.app.ui
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+
+import androidx.compose.runtime.snapshotFlow
+
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -100,18 +104,16 @@ fun NowPlaying(
     onCollapse: () -> Unit,
 ) {
     val favs by vm.favoriteSet.collectAsState()
-    val favStations by vm.favoriteStations.collectAsState()
     val haptic = rememberHaptic()
     val density = LocalDensity.current
     var menu by remember { mutableStateOf(false) }
     var sleepSheet by remember { mutableStateOf(false) }
     var speedSheet by remember { mutableStateOf(false) }
     var playlistSheet by remember { mutableStateOf(false) }
-    val isFav = now.song?.id?.let { it in favs } ?: now.station?.let { s -> favStations.any { it.uuid == s.uuid } } ?: false
+    val isFav = now.song?.id?.let { it in favs } ?: false
     val toggleFav: () -> Unit = {
         haptic(HapticFeedbackType.LongPress)
         now.song?.let { vm.toggleFavorite(it) }
-        now.station?.let { vm.toggleStation(it) }
     }
 
     val context = LocalContext.current
@@ -192,12 +194,9 @@ fun NowPlaying(
 
                 ErrorBanner(ui, now) { vm.player.retry() }
 
-                if (now.isRadio) {
-                    LiveIndicator(ui)
-                } else {
-                    val pos = rememberPosition(vm.player, ui)
-                    GlassSeekBar(durationMs = ui.durationMs, position = pos, onSeek = { vm.player.seekTo(it) })
-                }
+                val pos = rememberPosition(vm.player, ui)
+                val tone = LocalArtColors.current
+                GlassSeekBar(durationMs = ui.durationMs, position = pos, playing = ui.isPlaying, tone = tone, onSeek = { vm.player.seekTo(it) })
 
                 Controls(vm, ui, now)
 
@@ -208,7 +207,7 @@ fun NowPlaying(
                 // Bottom row: lyrics, audio output, queue.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp, start = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        if (!now.isRadio) ToggleAction(Ic.lyricsQuote, stringResource(R.string.player_lyrics), state.mode == PlayerMode.LYRICS) {
+                        if (true) ToggleAction(Ic.lyricsQuote, stringResource(R.string.player_lyrics), state.mode == PlayerMode.LYRICS) {
                             state.mode = if (state.mode == PlayerMode.LYRICS) PlayerMode.ART else PlayerMode.LYRICS
                         } else Spacer(Modifier.size(48.dp))
                         ToggleAction(Ic.output, stringResource(R.string.player_output), false) { openOutputSwitcher(context) }
@@ -235,7 +234,6 @@ private fun ArtSwipeArea(now: NowItem, vm: MainViewModel, modifier: Modifier) {
     var dx by remember { mutableStateOf(0f) }
     Box(
         modifier.pointerInput(now.key) {
-            if (now.isRadio) return@pointerInput
             detectHorizontalDragGestures(
                 onDragEnd = {
                     if (abs(dx) > with(density) { 80.dp.toPx() }) {
@@ -277,7 +275,6 @@ fun HeartButton(isFav: Boolean, onClick: () -> Unit) {
 private fun ErrorBanner(ui: PlayerUi, now: NowItem, onRetry: () -> Unit) {
     AnimatedVisibility(ui.errorCode != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         val msg = when {
-            now.isRadio -> R.string.player_error_radio
             now.isLink -> R.string.player_error_link
             ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_link
             else -> R.string.player_error
@@ -290,23 +287,6 @@ private fun ErrorBanner(ui: PlayerUi, now: NowItem, onRetry: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Text(stringResource(msg), Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall, color = OnArt)
             IconBtn(Ic.refresh, stringResource(R.string.action_retry), tint = OnArt, onClick = onRetry)
-        }
-    }
-}
-
-@Composable
-private fun LiveIndicator(ui: PlayerUi) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        val motion = LocalMotion.current
-        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
-        val a by if (ui.isPlaying && !motion.reduced) t.animateFloat(0.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
-        else remember { mutableStateOf(1f) }
-        Box(Modifier.size(10.dp).graphicsLayer { alpha = a }.clip(CircleShape).background(Color(0xFFFF4D5E)))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.player_live), style = MaterialTheme.typography.labelLarge, color = OnArt)
-        if (ui.buffering) {
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.player_buffering), style = MaterialTheme.typography.labelMedium, color = OnArtMuted)
         }
     }
 }
@@ -406,7 +386,7 @@ private fun Controls(vm: MainViewModel, ui: PlayerUi, now: NowItem) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!now.isRadio) TransportButton(Ic.prev, stringResource(R.string.cd_prev), 46.dp) { vm.player.previous() } else Spacer(Modifier.size(80.dp))
+            TransportButton(Ic.prev, stringResource(R.string.cd_prev), 46.dp) { vm.player.previous() }
             Box(contentAlignment = Alignment.Center) {
                 if (ui.buffering && ui.playWhenReady) {
                     androidx.compose.material3.CircularProgressIndicator(Modifier.size(76.dp), strokeWidth = 2.dp, color = Color.White.copy(alpha = 0.7f))
@@ -415,7 +395,7 @@ private fun Controls(vm: MainViewModel, ui: PlayerUi, now: NowItem) {
                     vm.player.togglePlay()
                 }
             }
-            if (!now.isRadio) TransportButton(Ic.next, stringResource(R.string.cd_next), 46.dp) { vm.player.next() } else Spacer(Modifier.size(80.dp))
+            TransportButton(Ic.next, stringResource(R.string.cd_next), 46.dp) { vm.player.next() }
         }
     }
 }
@@ -454,62 +434,142 @@ private fun ActiveExtras(speed: Float, onSleep: () -> Unit, onSpeed: () -> Unit)
     }
 }
 
-// The seek line: a thin glass bar that thickens under the finger. Time runs
-// left to right in every language, as media timelines do.
+// The seek line, as in Apple Music: a thin glass track with no thumb that
+// swells under the finger, a fill tinted by the cover with a soft glow and,
+// while playing, a slow light moving through it. The shown position glides
+// between updates and holds where the finger let go until playback gets
+// there, so it never jumps back. Time runs left to right in every language.
 @Composable
-fun GlassSeekBar(durationMs: Long, position: State<Long>, onSeek: (Long) -> Unit) {
+fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone: com.navamusic.app.art.ArtColors?, onSeek: (Long) -> Unit) {
     val haptic = rememberHaptic()
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    // Where the user let go, until the player reports a position near it.
+    var pending by remember { mutableStateOf<Float?>(null) }
     val motion = LocalMotion.current
-    val grow by animateFloatAsState(if (dragFraction != null) 1f else 0f, motion.spring(0.7f, 500f), label = "grow")
-    val shown by remember(durationMs) {
-        derivedStateOf { dragFraction ?: if (durationMs > 0) (position.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
+    val grow by animateFloatAsState(if (dragFraction != null) 1f else 0f, motion.spring(0.62f, 380f), label = "grow")
+    val target by remember(durationMs) {
+        derivedStateOf {
+            val live = if (durationMs > 0) (position.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+            dragFraction ?: pending ?: live
+        }
+    }
+    LaunchedEffect(durationMs) { pending = null }
+    LaunchedEffect(pending, durationMs) {
+        val p = pending ?: return@LaunchedEffect
+        // Give the player a moment; drop the hold once it has caught up or after 1.5 s.
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < 1500) {
+            if (durationMs > 0 && kotlin.math.abs(position.value.toFloat() / durationMs - p) * durationMs < 1200) break
+            kotlinx.coroutines.delay(60)
+        }
+        pending = null
+    }
+    // Small steps follow exactly; big ones (a seek, a new song) glide.
+    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { target }.collect { t ->
+            if (dragFraction != null || motion.reduced || kotlin.math.abs(t - shown.value) < 0.015f) shown.snapTo(t)
+            else launch { shown.animateTo(t, motion.spring(0.9f, 260f)) }
+        }
     }
     val seconds by remember(durationMs) { derivedStateOf { ((dragFraction?.let { it * durationMs }?.toLong() ?: position.value) / 1000) } }
     val desc = stringResource(R.string.cd_seek)
+    val tint = remember(tone) { tone?.let { androidx.compose.ui.graphics.lerp(Color(it.light), Color.White, 0.45f) } ?: Color.White }
+    val glow = remember(tone) { tone?.let { Color(it.vibrant) } ?: Color.White }
+    val shimmerOn = playing && !motion.reduced && dragFraction == null
+    val phase = if (shimmerOn) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
+        t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "ph")
+    } else remember { mutableStateOf(-1f) }
+    var lastTick by remember { mutableStateOf(-1) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(Modifier.padding(top = 18.dp).graphicsLayer { val s = 1f + 0.03f * grow; scaleX = s }) {
+        Column(Modifier.padding(top = 18.dp)) {
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(32.dp)
+                    .height(34.dp)
                     .semantics { contentDescription = desc }
                     .pointerInput(durationMs) {
                         detectTapGestures { o ->
                             if (durationMs > 0) {
                                 haptic(HapticFeedbackType.TextHandleMove)
-                                onSeek((o.x / size.width * durationMs).toLong())
+                                val f = (o.x / size.width).coerceIn(0f, 1f)
+                                pending = f
+                                onSeek((f * durationMs).toLong())
                             }
                         }
                     }
                     .pointerInput(durationMs) {
                         detectHorizontalDragGestures(
-                            onDragStart = { o -> dragFraction = (o.x / size.width).coerceIn(0f, 1f) },
+                            onDragStart = { o ->
+                                haptic(HapticFeedbackType.TextHandleMove)
+                                dragFraction = (o.x / size.width).coerceIn(0f, 1f)
+                                lastTick = ((dragFraction ?: 0f) * 10).toInt()
+                            },
                             onDragEnd = {
-                                dragFraction?.let { if (durationMs > 0) onSeek((it * durationMs).toLong()) }
+                                dragFraction?.let { if (durationMs > 0) { pending = it; onSeek((it * durationMs).toLong()) } }
                                 dragFraction = null
                             },
                             onDragCancel = { dragFraction = null },
                         ) { change, d ->
                             change.consume()
-                            dragFraction = ((dragFraction ?: 0f) + d / size.width).coerceIn(0f, 1f)
+                            val f = ((dragFraction ?: 0f) + d / size.width).coerceIn(0f, 1f)
+                            dragFraction = f
+                            // A light tick every tenth of the song, a firmer one at the ends.
+                            val tick = (f * 10).toInt()
+                            if (tick != lastTick) {
+                                lastTick = tick
+                                haptic(if (f <= 0f || f >= 1f) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                            }
                         }
                     },
             ) {
-                val h = (7.dp.toPx() + 6.dp.toPx() * grow)
+                val h = 6.dp.toPx() + 8.dp.toPx() * grow
                 val top = (size.height - h) / 2
                 val r = CornerRadius(h / 2)
-                drawRoundRect(Color.White.copy(alpha = 0.20f + 0.06f * grow), topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = r)
-                // The glass edge: a faint lighter top line.
-                drawRoundRect(Color.White.copy(alpha = 0.10f), topLeft = Offset(0f, top), size = Size(size.width, h / 2), cornerRadius = r)
-                val w = (shown * size.width).coerceAtLeast(h)
-                drawRoundRect(Color.White.copy(alpha = 0.82f + 0.18f * grow), topLeft = Offset(0f, top), size = Size(w, h), cornerRadius = r)
+                val inset = 6.dp.toPx() * (1f - grow)
+                val width = size.width - inset * 2
+                // Track: frosted glass with a light upper edge.
+                drawRoundRect(Color.White.copy(alpha = 0.18f + 0.08f * grow), topLeft = Offset(inset, top), size = Size(width, h), cornerRadius = r)
+                drawRoundRect(
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), startY = top, endY = top + h),
+                    topLeft = Offset(inset, top), size = Size(width, h), cornerRadius = r,
+                )
+                val w = (shown.value * width).coerceIn(if (shown.value > 0f) h else 0f, width)
+                if (w > 0f) {
+                    // Glow under the fill, in the cover's color.
+                    drawRoundRect(glow.copy(alpha = 0.16f + 0.14f * grow), topLeft = Offset(inset - 3.dp.toPx(), top - 3.dp.toPx()), size = Size(w + 6.dp.toPx(), h + 6.dp.toPx()), cornerRadius = CornerRadius(h / 2 + 3.dp.toPx()))
+                    drawRoundRect(
+                        Brush.horizontalGradient(listOf(tint.copy(alpha = 0.78f), Color.White.copy(alpha = 0.95f)), startX = inset, endX = inset + w),
+                        topLeft = Offset(inset, top), size = Size(w, h), cornerRadius = r,
+                    )
+                    val p = phase.value
+                    if (p >= 0f) {
+                        // A soft band of light drifting along the filled part.
+                        val band = 90.dp.toPx()
+                        val x = inset - band + (w + band * 2) * p
+                        clipRect(inset, top, inset + w, top + h) {
+                            drawRect(
+                                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent), startX = x - band / 2, endX = x + band / 2),
+                                topLeft = Offset(x - band / 2, top), size = Size(band, h),
+                            )
+                        }
+                    }
+                }
             }
-            Row(Modifier.fillMaxWidth()) {
-                val c = Color.White.copy(alpha = 0.55f + 0.35f * grow)
-                Text(formatDuration(seconds * 1000), style = MaterialTheme.typography.labelMedium, color = c)
+            Row(Modifier.fillMaxWidth().graphicsLayer { translationY = 4.dp.toPx() * grow }) {
+                val c = Color.White.copy(alpha = 0.55f + 0.4f * grow)
+                Text(
+                    formatDuration(seconds * 1000),
+                    Modifier.graphicsLayer { val s = 1f + 0.12f * grow; scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) },
+                    style = MaterialTheme.typography.labelMedium, color = c,
+                )
                 Spacer(Modifier.weight(1f))
-                Text("-" + formatDuration((durationMs - seconds * 1000).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = c)
+                Text(
+                    "-" + formatDuration((durationMs - seconds * 1000).coerceAtLeast(0)),
+                    Modifier.graphicsLayer { val s = 1f + 0.12f * grow; scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f) },
+                    style = MaterialTheme.typography.labelMedium, color = c,
+                )
             }
         }
     }

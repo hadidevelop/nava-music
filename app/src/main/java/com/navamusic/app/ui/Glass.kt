@@ -75,6 +75,9 @@ val LocalBackdrop = staticCompositionLocalOf<HazeState?> { null }
 
 fun Modifier.backdropSource(state: HazeState?): Modifier = if (state == null) this else hazeSource(state)
 
+// The playing cover's colors, for the player's controls.
+val LocalArtColors = staticCompositionLocalOf<com.navamusic.app.art.ArtColors?> { null }
+
 // Whether real blur is used at all.
 val LocalGlassBlur = staticCompositionLocalOf { false }
 

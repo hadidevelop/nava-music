@@ -86,7 +86,7 @@ fun MenuRow(@DrawableRes icon: Int, text: String, tint: androidx.compose.ui.grap
 }
 
 @Composable
-private fun SheetHeader(art: ArtModel?, title: String, subtitle: String?) {
+internal fun SheetHeader(art: ArtModel?, title: String, subtitle: String?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (art != null) {
             Cover(art, Modifier.size(56.dp), RoundedCornerShape(10.dp), 56.dp)
@@ -277,7 +277,7 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
             }
         }
         MenuRow(Ic.sleep, stringResource(R.string.player_sleep)) { onDismiss(); onSleep() }
-        if (!now.isRadio) MenuRow(Ic.speed, stringResource(R.string.player_speed)) { onDismiss(); onSpeed() }
+        MenuRow(Ic.speed, stringResource(R.string.player_speed)) { onDismiss(); onSpeed() }
         MenuRow(Ic.equalizer, stringResource(R.string.player_equalizer)) { onDismiss(); onCollapse(); vm.nav.push(Screen.Equalizer) }
     }
 }

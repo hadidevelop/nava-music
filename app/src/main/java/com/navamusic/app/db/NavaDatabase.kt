@@ -12,7 +12,6 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
-import com.navamusic.app.data.Station
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "playlists")
@@ -46,36 +45,6 @@ data class PlayStatEntity(
     val playCount: Int,
     val lastPlayed: Long,
 )
-
-@Entity(tableName = "favorite_stations")
-data class StationEntity(
-    @PrimaryKey val uuid: String,
-    val name: String,
-    val url: String,
-    val homepage: String,
-    val favicon: String,
-    val country: String,
-    val countryCode: String,
-    val tags: String,
-    val codec: String,
-    val bitrate: Int,
-    val hls: Boolean,
-    val addedAt: Long,
-) {
-    fun toStation() = Station(
-        uuid = uuid, name = name, url = url, homepage = homepage, favicon = favicon,
-        country = country, countryCode = countryCode,
-        tags = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() },
-        codec = codec, bitrate = bitrate, hls = hls,
-    )
-
-    companion object {
-        fun of(s: Station, now: Long) = StationEntity(
-            s.uuid, s.name, s.url, s.homepage, s.favicon, s.country, s.countryCode,
-            s.tags.joinToString(","), s.codec, s.bitrate, s.hls, now,
-        )
-    }
-}
 
 // Lyrics the user picked from a file for a song.
 @Entity(tableName = "lyrics")
@@ -176,16 +145,6 @@ interface MusicDao {
     @Query("DELETE FROM play_stats")
     suspend fun clearStats()
 
-    // ---- stations ----
-    @Query("SELECT * FROM favorite_stations ORDER BY addedAt DESC")
-    fun favoriteStations(): Flow<List<StationEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun addStation(s: StationEntity)
-
-    @Query("DELETE FROM favorite_stations WHERE uuid = :uuid")
-    suspend fun removeStation(uuid: String)
-
     // ---- lyrics ----
     @Query("SELECT text FROM lyrics WHERE songId = :songId")
     suspend fun lyrics(songId: Long): String?
@@ -198,8 +157,8 @@ interface MusicDao {
 }
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistSongEntity::class, FavoriteEntity::class, PlayStatEntity::class, StationEntity::class, LyricsEntity::class],
-    version = 1,
+    entities = [PlaylistEntity::class, PlaylistSongEntity::class, FavoriteEntity::class, PlayStatEntity::class, LyricsEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class NavaDatabase : RoomDatabase() {
@@ -207,6 +166,13 @@ abstract class NavaDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): NavaDatabase =
-            Room.databaseBuilder(context, NavaDatabase::class.java, "nava.db").build()
+            Room.databaseBuilder(context, NavaDatabase::class.java, "nava.db").addMigrations(DropStations).build()
+
+        // 1.2.0 removed the radio and its saved stations.
+        val DropStations = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS favorite_stations")
+            }
+        }
     }
 }

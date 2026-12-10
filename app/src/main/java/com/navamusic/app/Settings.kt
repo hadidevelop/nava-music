@@ -27,7 +27,6 @@ data class AppSettings(
     // Band levels in millibels, comma separated; "" = flat.
     val eqBands: String = "",
     val bassBoost: Int = 0,
-    val lastRadioCountry: String = "IR",
     // Look up missing covers online (only artist and title are sent).
     val onlineCovers: Boolean = true,
     // Calmer motion; also on when the phone's animations are off.
@@ -60,7 +59,6 @@ object Settings {
         eqPreset = prefs.getInt("eqPreset", -1),
         eqBands = prefs.getString("eqBands", "") ?: "",
         bassBoost = prefs.getInt("bassBoost", 0),
-        lastRadioCountry = prefs.getString("lastRadioCountry", "IR") ?: "IR",
         onlineCovers = prefs.getBoolean("onlineCovers", true),
         reduceMotion = prefs.getBoolean("reduceMotion", false),
     )
@@ -83,7 +81,6 @@ object Settings {
             .putInt("eqPreset", next.eqPreset)
             .putString("eqBands", next.eqBands)
             .putInt("bassBoost", next.bassBoost)
-            .putString("lastRadioCountry", next.lastRadioCountry)
             .putBoolean("onlineCovers", next.onlineCovers)
             .putBoolean("reduceMotion", next.reduceMotion)
             .apply()

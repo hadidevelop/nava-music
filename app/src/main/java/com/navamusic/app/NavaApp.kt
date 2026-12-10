@@ -5,7 +5,6 @@ import com.navamusic.app.db.NavaDatabase
 import com.navamusic.app.library.Library
 import com.navamusic.app.lyrics.LyricsRepository
 import com.navamusic.app.playback.PlayerConnection
-import com.navamusic.app.radio.RadioBrowser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +30,18 @@ object Nava {
 
     val db: NavaDatabase by lazy { NavaDatabase.create(app) }
     val library: Library by lazy { Library(app, scope) }
-    val radio: RadioBrowser by lazy { RadioBrowser(app) }
     val player: PlayerConnection by lazy { PlayerConnection(app, scope) }
+    val catalog: com.navamusic.app.catalog.CatalogRepository by lazy { com.navamusic.app.catalog.CatalogRepository(app, scope) }
+    val downloads: com.navamusic.app.catalog.Downloads by lazy { com.navamusic.app.catalog.Downloads(app, scope) }
+
+    // The streaming cache for catalog songs (least recently played goes first).
+    @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val mediaCache: androidx.media3.datasource.cache.SimpleCache by lazy {
+        androidx.media3.datasource.cache.SimpleCache(
+            java.io.File(app.cacheDir, "media"),
+            androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor(256L * 1024 * 1024),
+            androidx.media3.database.StandaloneDatabaseProvider(app),
+        )
+    }
     val lyrics: LyricsRepository by lazy { LyricsRepository(app) }
 }

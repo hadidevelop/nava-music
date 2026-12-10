@@ -35,7 +35,6 @@ import com.navamusic.app.R
 import com.navamusic.app.data.Album
 import com.navamusic.app.data.Mix
 import com.navamusic.app.data.Song
-import com.navamusic.app.data.Station
 
 @Composable
 fun mixTitle(m: Mix): String = when (m.kind) {
@@ -153,44 +152,13 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun StationRow(station: Station, isCurrent: Boolean, isPlaying: Boolean, isFav: Boolean, onClick: () -> Unit, onFav: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Cover(ArtModel.OfStation(station), Modifier.size(52.dp), RoundedCornerShape(14.dp), 52.dp)
-            if (isCurrent) Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                PlayingBars(isPlaying, color = Color.White)
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            FitText(station.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            val meta = listOfNotNull(
-                station.country.takeIf { it.isNotBlank() },
-                station.tags.take(2).joinToString(" · ").takeIf { it.isNotBlank() },
-                station.bitrate.takeIf { it > 0 }?.let { stringResource(R.string.radio_bitrate, num(it)) },
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) FitText(meta, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, minSize = 9.sp)
-        }
-        HeartIcon(isFav, onFav)
-    }
-}
-
-@Composable
 fun HeartIcon(isFav: Boolean, onClick: () -> Unit) {
     IconBtn(
         if (isFav) Ic.heartFilled else Ic.heart,
-        stringResource(if (isFav) R.string.radio_remove_fav else R.string.radio_add_fav),
+        stringResource(if (isFav) R.string.fav_remove else R.string.fav_add),
         tint = if (isFav) Brand.Pink else muted,
         onClick = onClick,
     )
-}
-
-@Composable
-fun StationCard(station: Station, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    SquareCard(ArtModel.OfStation(station), station.name, station.tags.firstOrNull() ?: station.country, onClick, modifier, size = 120.dp)
 }
 
 @Composable
