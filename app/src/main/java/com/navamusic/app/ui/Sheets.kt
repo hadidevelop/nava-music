@@ -107,6 +107,15 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
     val context = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     var toPlaylist by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // A cover from the gallery for this song (kept in the app, the file is not changed).
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = com.navamusic.app.art.Artwork.setManualCover(song.id, uri)
+            vm.toast(res.getString(if (ok) R.string.cover_changed else R.string.cover_failed))
+        }
+        onDismiss()
+    }
     if (toPlaylist) {
         AddToPlaylistSheet(vm, listOf(song), onDismiss)
         return
@@ -134,6 +143,12 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         }
         if (!LibraryGrouping.isUnknown(song.artist)) MenuRow(Ic.person, stringResource(R.string.action_go_artist)) {
             vm.nav.push(Screen.ArtistDetail(LibraryGrouping.primaryArtist(song.artist))); onDismiss()
+        }
+        MenuRow(Ic.image, stringResource(R.string.cover_change)) {
+            pickCover.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        if (com.navamusic.app.art.Artwork.hasManual(song.id)) MenuRow(Ic.refresh, stringResource(R.string.cover_reset)) {
+            com.navamusic.app.art.Artwork.clearManualCover(song.id); onDismiss()
         }
     }
 }

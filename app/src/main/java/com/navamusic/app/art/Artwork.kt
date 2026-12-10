@@ -12,9 +12,7 @@ import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.Immutable
 import androidx.palette.graphics.Palette
-import com.navamusic.app.BuildConfig
 import com.navamusic.app.Settings
-import com.navamusic.app.data.CoverMatch
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
 import com.navamusic.app.data.TextNorm
@@ -25,11 +23,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import com.navamusic.app.net.Http
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.security.MessageDigest
 
 @Immutable
@@ -40,11 +43,12 @@ data class ArtColors(
     val light: Int,
 )
 
-// Covers for songs, stations and links. A song's own picture first (inside
-// the file, via MediaStore); then a cover found online by artist and title
-// (iTunes, then Deezer), saved to disk; when nothing is found the UI draws a
-// generated cover. Online lookups are one at a time, lazy, never on the main
-// thread, and paused while offline or after a failure.
+// Covers for songs, catalog songs and links. A cover the user picked first,
+// then the song's own picture (inside the file, via MediaStore), then one
+// found online for this exact song (see CoverFinder), saved to disk; until
+// then the UI shows a quiet placeholder and fades the real cover in when it
+// arrives. A miss is never final: it is retried with a backoff and whenever
+// the network changes (a VPN going on, Wi-Fi coming back).
 @OptIn(ExperimentalCoroutinesApi::class)
 object Artwork {
     private lateinit var appContext: Context
@@ -66,6 +70,7 @@ object Artwork {
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        watchNetwork()
     }
 
     private val coverDir by lazy { File(appContext.filesDir, "covers").apply { mkdirs() } }
@@ -87,13 +92,17 @@ object Artwork {
         val bucket = if (sizePx > 256) 720 else 200
         val key = "s:${song.id}:$bucket"
         memory.get(key)?.let { return it }
+        // A cover the user chose wins; then the one inside the file.
+        if (hasManual(song.id)) {
+            withContext(io) { decodeFile(manualFile(song.id), bucket) }?.let { memory.put(key, it); return it }
+        }
         val embedded = if (song.id in noEmbedded) null else withContext(io) { embedded(song, bucket) }
         if (embedded != null) {
             memory.put(key, embedded)
             return embedded
         }
         noEmbedded += song.id
-        val file = onlineCover(song.artist, song.title, online) ?: return null
+        val file = onlineCover(song.artist, song.title, online, (song.durationMs / 1000).toInt(), song.album.takeIf { !LibraryGrouping.isUnknown(it) }.orEmpty()) ?: return null
         val bmp = withContext(io) { decodeFile(file, bucket) } ?: return null
         memory.put(key, bmp)
         return bmp
@@ -126,99 +135,135 @@ object Artwork {
         return MessageDigest.getInstance("SHA-1").digest(k.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
+    // Bumped when covers missing on screen are worth asking for again (the
+    // network came back or changed, a retry delay ran out, a cover was set).
+    private val tick = MutableStateFlow(0)
+    val retryTick: StateFlow<Int> = tick.asStateFlow()
+    @Volatile private var networkChangedAt = 0L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var retryJob: Job? = null
+
+    private fun watchNetwork() {
+        runCatching {
+            val cm = appContext.getSystemService(ConnectivityManager::class.java)
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                private var lastVpn: Boolean? = null
+                override fun onAvailable(network: android.net.Network) = changed()
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
+                    val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    if (lastVpn != null && lastVpn != vpn) changed()
+                    lastVpn = vpn
+                }
+            })
+        }
+    }
+
+    private fun changed() {
+        networkChangedAt = System.currentTimeMillis()
+        pausedUntil = 0
+        tick.value++
+    }
+
+    private fun scheduleRetry(afterMs: Long) {
+        if (retryJob?.isActive == true) return
+        retryJob = scope.launch {
+            delay(afterMs.coerceAtMost(30 * 60_000L))
+            tick.value++
+        }
+    }
+
     // The saved cover for artist/title, looked up online when missing.
-    suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true): File? {
+    suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true, durationSec: Int = 0, album: String = ""): File? {
         // Without an artist a title alone finds too many wrong covers.
         if (title.isBlank() || LibraryGrouping.isUnknown(artist)) return null
         val name = cacheName(artist, title)
         val file = File(coverDir, "$name.jpg")
-        val none = File(coverDir, "$name.none")
+        val missFile = File(coverDir, "$name.miss")
         if (file.exists()) return file
-        // A "not found" answer is kept a week.
-        if (none.exists() && System.currentTimeMillis() - none.lastModified() < 7L * 24 * 3600 * 1000) return null
+        val miss = CoverRetryPolicy.decode(runCatching { missFile.readText() }.getOrNull())
+        if (!CoverRetryPolicy.shouldTry(miss, System.currentTimeMillis(), networkChangedAt)) return null
         if (!allowNetwork || !Settings.value.onlineCovers || !isOnline()) return null
         return withContext(net) {
             onlineLock.withLock {
                 if (file.exists()) return@withLock file
                 if (SystemClock.elapsedRealtime() < pausedUntil) return@withLock null
-                // iTunes allows about 20 searches a minute.
-                val wait = 700 - (SystemClock.elapsedRealtime() - lastRequest)
-                if (wait > 0) delay(wait)
-                lastRequest = SystemClock.elapsedRealtime()
-                try {
-                    val url = search(artist, title)
-                    if (url == null) {
-                        none.writeText("")
-                        null
-                    } else {
-                        val bytes = httpBytes(url, 4 * 1024 * 1024)
-                        // Only real images are saved.
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        if (bounds.outWidth <= 0) throw IOException("not an image")
-                        val tmp = File(coverDir, "$name.tmp")
-                        tmp.writeBytes(bytes)
-                        tmp.renameTo(file)
-                        file
+                val found = CoverFinder.find(artist, title, durationSec, album)
+                val saved = found.candidates.firstNotNullOfOrNull { c -> runCatching { save(c.artUrl, name) }.getOrNull() }
+                if (saved != null) {
+                    missFile.delete()
+                    saved
+                } else {
+                    val allAnswered = found.allAnswered && found.candidates.isEmpty()
+                    val next = CoverRetryPolicy.Miss((miss?.attempts ?: 0) + 1, System.currentTimeMillis(), allAnswered)
+                    runCatching { missFile.writeText(CoverRetryPolicy.encode(next)) }
+                    if (!allAnswered) {
+                        // Quietly, and not more than once a minute for all songs together.
+                        pausedUntil = SystemClock.elapsedRealtime() + 20_000
+                        scheduleRetry(CoverRetryPolicy.delayMs(next))
                     }
-                } catch (_: Exception) {
-                    // Network trouble (filtering, offline): try again later, quietly.
-                    pausedUntil = SystemClock.elapsedRealtime() + 90_000
                     null
                 }
             }
         }
     }
 
-    private fun search(artist: String, title: String): String? {
-        val a = if (LibraryGrouping.isUnknown(artist)) "" else artist
-        val term = URLEncoder.encode("$a $title".trim(), "UTF-8")
-        var failures = 0
-        try {
-            val it = CoverSearchJson.itunes(httpText("https://itunes.apple.com/search?term=$term&entity=song&limit=10"))
-            CoverMatch.pick(a, title, it)?.let { return it.artUrl }
-        } catch (_: Exception) {
-            failures++
-        }
-        try {
-            val dz = CoverSearchJson.deezer(httpText("https://api.deezer.com/search?q=$term&limit=10"))
-            CoverMatch.pick(a, title, dz)?.let { return it.artUrl }
-        } catch (_: Exception) {
-            failures++
-        }
-        if (failures == 2) throw IOException("both searches failed")
-        return null
-    }
-
-    private fun open(url: String): HttpURLConnection {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 7000
-        c.readTimeout = 12000
-        c.instanceFollowRedirects = true
-        c.setRequestProperty("User-Agent", "NavaMusic/${BuildConfig.VERSION_NAME}")
-        return c
-    }
-
-    private fun httpText(url: String): String = String(httpBytes(url, 512 * 1024), Charsets.UTF_8)
-
-    private fun httpBytes(url: String, max: Int): ByteArray {
-        val c = open(url)
-        try {
-            if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
-            val out = java.io.ByteArrayOutputStream()
-            c.inputStream.use { input ->
-                val buf = ByteArray(16 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    if (out.size() > max) throw IOException("too big")
-                }
+    private fun save(url: String, name: String): File {
+        var last: Exception? = null
+        for (u in CoverSearchJson.imageUrls(url)) {
+            try {
+                val bytes = Http.bytes(u, 4 * 1024 * 1024, 4000, 8000)
+                // Only real images are saved.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth < 64 || bounds.outHeight < 64) throw IOException("not an image")
+                val tmp = File(coverDir, "$name.tmp")
+                tmp.writeBytes(bytes)
+                val file = File(coverDir, "$name.jpg")
+                tmp.renameTo(file)
+                return file
+            } catch (e: Exception) {
+                last = e
             }
-            return out.toByteArray()
-        } finally {
-            c.disconnect()
         }
+        throw last ?: IOException("no image")
+    }
+
+    // ---- covers the user picked ----
+
+    private val manualDir by lazy { File(coverDir, "manual").apply { mkdirs() } }
+    private fun manualFile(songId: Long) = File(manualDir, "$songId.jpg")
+    fun hasManual(songId: Long) = ::appContext.isInitialized && manualFile(songId).exists()
+
+    // Copies a picture from the gallery, scaled down, as this song's cover.
+    suspend fun setManualCover(songId: Long, uri: android.net.Uri): Boolean = withContext(io) {
+        try {
+            val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext false
+            val bmp = decodeBytes(bytes, 900) ?: return@withContext false
+            val side = minOf(bmp.width, bmp.height)
+            val square = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+            val scaled = if (side > 900) Bitmap.createScaledBitmap(square, 900, 900, true) else square
+            val tmp = File(manualDir, "$songId.tmp")
+            tmp.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            tmp.renameTo(manualFile(songId))
+            forget(songId)
+            true
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        }
+    }
+
+    fun clearManualCover(songId: Long) {
+        manualFile(songId).delete()
+        forget(songId)
+    }
+
+    private fun forget(songId: Long) {
+        memory.remove("s:$songId:720")
+        memory.remove("s:$songId:200")
+        noEmbedded -= songId
+        tick.value++
     }
 
     fun isOnline(): Boolean = runCatching {
@@ -238,8 +283,12 @@ object Artwork {
         val bmp = withContext(net) {
             try {
                 if (!file.exists()) {
-                    if (!isOnline() || SystemClock.elapsedRealtime() < pausedUntil) return@withContext null
-                    file.writeBytes(httpBytes(url, 1024 * 1024))
+                    if (!isOnline()) return@withContext null
+                    val bytes = CoverSearchJson.imageUrls(url).firstNotNullOfOrNull { u -> runCatching { Http.bytes(u, 4 * 1024 * 1024) }.getOrNull() }
+                        ?: return@withContext null
+                    val tmp = File(file.path + ".tmp")
+                    tmp.writeBytes(bytes)
+                    tmp.renameTo(file)
                 }
                 decodeFile(file, if (sizePx > 256) 720 else 200)
             } catch (_: Exception) {
@@ -258,8 +307,10 @@ object Artwork {
     }
 
     // The saved online cover file of a song, for the notification.
-    fun cachedCoverFile(artist: String, title: String): File? =
-        if (!::appContext.isInitialized) null else File(coverDir, cacheName(artist, title) + ".jpg").takeIf { it.exists() }
+    fun cachedCoverFile(artist: String, title: String, songId: Long = -1): File? =
+        if (!::appContext.isInitialized) null
+        else (if (songId >= 0) manualFile(songId).takeIf { it.exists() } else null)
+            ?: File(coverDir, cacheName(artist, title) + ".jpg").takeIf { it.exists() }
 
     // ---- decoding ----
 

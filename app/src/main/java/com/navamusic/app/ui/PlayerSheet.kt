@@ -303,12 +303,15 @@ fun CrossfadeCover(model: ArtModel, size: Dp, modifier: Modifier = Modifier, onB
     var shown by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
     var previous by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
     val fade = remember { Animatable(1f) }
-    LaunchedEffect(model.key) {
+    val tick by Artwork.retryTick.collectAsState()
+    // Asked again while this song has no picture yet; a late cover fades in.
+    LaunchedEffect(model.key, if (shown?.first?.key == model.key && shown?.second == null) tick else -1) {
         val b = when (model) {
             is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px) ?: Artwork.song(model.song, px)
             is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px) ?: Artwork.url(model.url, px)
             is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
         }
+        if (b == null && shown?.first?.key == model.key) return@LaunchedEffect
         onBitmap(b)
         previous = shown
         shown = model to b?.asImageBitmap()

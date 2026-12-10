@@ -66,7 +66,7 @@ object MediaItems {
                     .setTrackNumber(song.trackInDisc.takeIf { it > 0 })
                     .setDurationMs(song.durationMs)
                     // A cover found online, for the notification and lock screen.
-                    .setArtworkUri(Artwork.cachedCoverFile(song.artist, song.title)?.let { Uri.fromFile(it) })
+                    .setArtworkUri(Artwork.cachedCoverFile(song.artist, song.title, song.id)?.let { Uri.fromFile(it) })
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
