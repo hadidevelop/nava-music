@@ -85,7 +85,7 @@ fun CollectionScreen(
     }
     val hz = remember { dev.chrisbanes.haze.HazeState() }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().hazeSource(hz), list, contentPadding = ScreenBottomPadding) {
+        LazyColumn(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current), list, contentPadding = ScreenBottomPadding) {
             item(key = "header") {
                 Column(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp),

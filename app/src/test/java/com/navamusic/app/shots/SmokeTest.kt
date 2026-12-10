@@ -50,6 +50,11 @@ class SmokeTest {
         rule.waitForIdle()
     }
 
+    private fun clickTab(text: String) {
+        rule.onAllNodes(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction())[0].performClick()
+        rule.waitForIdle()
+    }
+
     @Test
     fun walkAllScreens() {
         Locale.setDefault(Locale.forLanguageTag("fa"))
@@ -64,32 +69,26 @@ class SmokeTest {
             Nava.library.publish(songs)
             rule.waitForIdle()
 
-            click("کتابخانه")
-            for (tab in listOf("آلبوم‌ها", "هنرمندان", "پوشه‌ها", "فهرست‌ها", "آهنگ‌ها")) click(tab)
+            clickTab("کتابخانه")
             rule.onRoot().captureRoboImage("$out/4-library.png")
-            click("آلبوم‌ها")
-            click("آلبوم 1")
-            rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
-            click("هنرمندان")
-            click("محسن یگانه")
-            rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
-            click("پوشه‌ها")
-            click("Music")
-            rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
-            click("فهرست‌ها")
-            click("پسندیده‌ها")
-            rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
+            fun back() { rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle() }
+            click("آلبوم‌ها"); click("آلبوم 1"); back(); back()
+            click("هنرمندان"); click("محسن یگانه"); back(); back()
+            click("پوشه‌ها"); click("Music"); back(); back()
+            click("فهرست‌ها"); click("پسندیده‌ها"); back(); back()
+            click("آهنگ‌ها"); back()
 
-            click("جستجو")
+            rule.onAllNodesWithContentDescription("جستجو")[0].performClick(); rule.waitForIdle()
             rule.onAllNodes(hasSetTextAction())[0].performTextInput("محسن")
             rule.waitForIdle()
             Thread.sleep(300)
             rule.waitForIdle()
             rule.onRoot().captureRoboImage("$out/5-search.png")
 
-            click("رادیو")
+            clickTab("تازه‌ها")
+            clickTab("رادیو")
             rule.waitForIdle()
-            click("خانه")
+            clickTab("خانه")
             rule.onAllNodesWithContentDescription("تنظیمات")[0].performClick(); rule.waitForIdle()
             rule.onRoot().captureRoboImage("$out/6-settings.png")
             rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performTouchInput { swipeUp() }
@@ -107,7 +106,7 @@ class SmokeTest {
                 items,
             )
             rule.waitForIdle()
-            click(songs[0].title)
+            rule.onAllNodes(androidx.compose.ui.test.hasTestTag("miniPlayer"))[0].performClick(); rule.waitForIdle()
             rule.waitForIdle()
             rule.onRoot().captureRoboImage("$out/8-player-sheet.png")
             rule.onAllNodesWithContentDescription("متن ترانه")[0].performClick(); rule.waitForIdle()

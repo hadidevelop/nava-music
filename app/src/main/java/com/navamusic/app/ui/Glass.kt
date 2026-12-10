@@ -68,6 +68,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 // The app-wide backdrop: the screens under the tab bar and the mini player.
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
+// The backdrop the floating bars (tab bar, mini player) blur. Screens
+// register their scrolling content in it; inside screens LocalHaze is null,
+// because a backdrop must never contain a glass surface that reads it.
+val LocalBackdrop = staticCompositionLocalOf<HazeState?> { null }
+
+fun Modifier.backdropSource(state: HazeState?): Modifier = if (state == null) this else hazeSource(state)
+
 // Whether real blur is used at all.
 val LocalGlassBlur = staticCompositionLocalOf { false }
 
@@ -185,7 +192,7 @@ fun LargeTitle(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 52.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 40.dp, bottom = 2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         androidx.compose.foundation.layout.Column(
@@ -255,7 +262,7 @@ fun TabPage(title: String, list: LazyListState, content: @Composable (collapse: 
     val hz = remember { HazeState() }
     val collapse = rememberCollapse(list, 64.dp)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(hz)) { content(collapse) }
+        Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) { content(collapse) }
         GlassTopBar(title, collapse, hz)
     }
 }

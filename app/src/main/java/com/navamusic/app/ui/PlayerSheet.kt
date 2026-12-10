@@ -74,6 +74,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -382,6 +383,7 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
             .height(MiniHeight)
             .padding(horizontal = MiniMargin)
             .clip(RoundedCornerShape(30.dp))
+            .testTag("miniPlayer")
             .clickable(onClick = onOpen)
             .pointerInput(now.key) {
                 detectHorizontalDragGestures(

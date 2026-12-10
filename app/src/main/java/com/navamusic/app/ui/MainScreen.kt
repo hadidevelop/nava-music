@@ -142,8 +142,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                         alpha = 1f - 0.35f * p
                     }
                 }
-                .background(bg)
-                .hazeSource(hazeState),
+                .background(bg),
         ) {
         AnimatedContent(
             targetState = nav.entry,
@@ -162,8 +161,12 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
             label = "nav",
         ) { entry ->
             val screen = entry.screen
+            // Screens with their own glass bars register just their lists in
+            // the backdrop; the plain ones register whole.
+            val whole = screen is Screen.LibSection || screen == Screen.SettingsScreen || screen == Screen.Equalizer
             holder.SaveableStateProvider(entry.id) {
-                Box(Modifier.fillMaxSize().background(bg)) {
+                CompositionLocalProvider(LocalHaze provides null, LocalBackdrop provides hazeState) {
+                Box(Modifier.fillMaxSize().background(bg).then(if (whole) Modifier.hazeSource(hazeState) else Modifier)) {
                 when (screen) {
                     Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant)
                     Screen.New -> NewScreen(vm, onMore)
@@ -179,6 +182,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                     is Screen.Smart -> SmartScreen(vm, screen.kind, onMore)
                     Screen.SettingsScreen -> SettingsScreen(vm)
                     Screen.Equalizer -> EqualizerScreen(vm)
+                }
                 }
                 }
             }

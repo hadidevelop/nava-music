@@ -200,7 +200,7 @@ private fun LyricRow(line: LyricLine, state: Int, fill: () -> Float, onClick: ()
             Text(line.text, Modifier.fillMaxWidth(), style = style, color = if (state < 0) White else Dim, textAlign = TextAlign.Start)
         } else {
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            Text(line.text, Modifier.fillMaxWidth(), style = style, color = Dim, textAlign = TextAlign.Start, onTextLayout = { layout = it })
+            Text(line.text, Modifier.fillMaxWidth(), style = style, color = White.copy(alpha = 0.62f), textAlign = TextAlign.Start, onTextLayout = { layout = it })
             // The bright copy, revealed line by line up to the sung point.
             Text(
                 line.text,
