@@ -26,6 +26,10 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         vectorDrawables.useSupportLibrary = false
+        // Optional Spotify Web API app for cover search, from the environment
+        // only (repo secrets in CI). Empty = Spotify search off.
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${System.getenv("SPOTIFY_CLIENT_ID").orEmpty()}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"${System.getenv("SPOTIFY_CLIENT_SECRET").orEmpty()}\"")
     }
 
     signingConfigs {

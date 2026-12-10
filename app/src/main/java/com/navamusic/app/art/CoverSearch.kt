@@ -114,7 +114,8 @@ object CoverSearchJson {
     }
 
     fun indexCandidates(index: Map<String, String>): List<CoverMatch.Candidate> =
-        index.map { (k, url) -> CoverMatch.Candidate(k.substringBefore('|'), k.substringAfter('|'), url, source = "index") }
+        index.filterValues { !Spotify.isTrackUrl(it) }
+            .map { (k, url) -> CoverMatch.Candidate(k.substringBefore('|'), k.substringAfter('|'), url, source = "index") }
 
     // Ways to fetch a picture: hosts that are often filtered from Iran go
     // through the wsrv.nl image proxy first.

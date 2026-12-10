@@ -70,6 +70,9 @@ jobs:
           NAVA_KEYSTORE_PASSWORD: ${{ secrets.NAVA_KEYSTORE_PASSWORD }}
           NAVA_KEY_ALIAS: ${{ secrets.NAVA_KEY_ALIAS }}
           NAVA_KEY_PASSWORD: ${{ secrets.NAVA_KEY_PASSWORD }}
+          # Optional: Spotify cover search (empty when the secrets are not set).
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Name and check the APKs

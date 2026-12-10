@@ -116,3 +116,28 @@ class CoverSourcesTest {
         assertEquals("A & B – C", CoverSearchJson.unescape("A &amp; B &#8211; C"))
     }
 }
+
+// Spotify: the search answer is written by hand in the Web API's documented
+// format (no credentials here); the oEmbed one is a real answer (2026-12-10).
+class SpotifyTest {
+    private fun fixture(name: String) = javaClass.classLoader!!.getResource("fixtures/$name")!!.readText()
+
+    @Test fun searchPicksTheStudioTrackByLength() {
+        val c = Spotify.parseSearch(fixture("spotify_search_queen.json"))
+        assertEquals(3, c.size)
+        assertEquals("https://i.scdn.co/image/ab67616d0000b273ce4f1737bc8a646c8c4bd25a", CoverMatch.pick("Queen", "Bohemian Rhapsody", c, durationSec = 354)?.artUrl)
+        // Wrong length, live version, another song by the same artist: no cover.
+        assertNull(CoverMatch.pick("Queen", "Bohemian Rhapsody", c, durationSec = 200))
+        assertNull(CoverMatch.pick("Queen", "Bohemian Rhapsody (Live)", c, durationSec = 354))
+        assertNull(CoverMatch.pick("Queen", "Somebody to Love", c))
+    }
+
+    @Test fun oembed() {
+        val (title, thumb) = Spotify.parseOembed(fixture("spotify_oembed_bohemian.json"))!!
+        assertTrue(title.startsWith("Bohemian Rhapsody"))
+        assertTrue(thumb.startsWith("https://"))
+        assertTrue(CoverMatch.sameTitle(CoverMatch.baseTitle("Bohemian Rhapsody"), CoverMatch.baseTitle(title)))
+        assertTrue(Spotify.isTrackUrl("https://open.spotify.com/track/4u7EnebtmKWzUH433cf5Qv"))
+        assertFalse(Spotify.hasCredentials)
+    }
+}

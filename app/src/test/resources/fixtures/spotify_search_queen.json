@@ -1,0 +1,12 @@
+{"tracks":{"href":"https://api.spotify.com/v1/search?query=Queen+Bohemian+Rhapsody&type=track&offset=0&limit=3","limit":3,"offset":0,"total":3,"items":[
+ {"name":"Bohemian Rhapsody - Remastered 2011","duration_ms":354320,"id":"4u7EnebtmKWzUH433cf5Qv",
+  "artists":[{"name":"Queen","id":"1dfeR4HaWDbWqFHLkxsg1d"}],
+  "album":{"name":"A Night At The Opera (2011 Remaster)","images":[{"url":"https://i.scdn.co/image/ab67616d0000b273ce4f1737bc8a646c8c4bd25a","width":640,"height":640},{"url":"https://i.scdn.co/image/ab67616d00001e02ce4f1737bc8a646c8c4bd25a","width":300,"height":300}]},
+  "external_urls":{"spotify":"https://open.spotify.com/track/4u7EnebtmKWzUH433cf5Qv"}},
+ {"name":"Bohemian Rhapsody - Live Aid","duration_ms":143000,"id":"x1",
+  "artists":[{"name":"Queen"}],"album":{"name":"Live Aid","images":[{"url":"https://i.scdn.co/image/live","width":640,"height":640}]},
+  "external_urls":{"spotify":"https://open.spotify.com/track/x1"}},
+ {"name":"Killer Queen - Remastered 2011","duration_ms":180000,"id":"x2",
+  "artists":[{"name":"Queen"}],"album":{"name":"Sheer Heart Attack","images":[{"url":"https://i.scdn.co/image/killer","width":640,"height":640}]},
+  "external_urls":{"spotify":"https://open.spotify.com/track/x2"}}
+]}}

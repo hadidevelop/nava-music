@@ -17,6 +17,8 @@ data class CatalogItem(
     val durationSec: Int = 0,
     val lyricsUrl: String? = null,
     val genre: String? = null,
+    // The same song on Spotify, if the owner adds it (used for its cover).
+    val spotifyUrl: String? = null,
 )
 
 @Immutable
@@ -84,6 +86,7 @@ object CatalogJson {
                     durationSec = it.optInt("durationSec", 0).coerceAtLeast(0),
                     lyricsUrl = it.optString("lyricsUrl").trim().takeIf { s -> s.isNotEmpty() }?.let(::abs),
                     genre = it.optString("genre").trim().takeIf { s -> s.isNotEmpty() },
+                    spotifyUrl = it.optString("spotifyUrl").trim().takeIf { s -> s.startsWith("https://open.spotify.com/track/") },
                 )
             }.distinctBy { it.id }
         }.orEmpty()

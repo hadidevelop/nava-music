@@ -13,8 +13,9 @@ import java.net.URLEncoder
 
 // Looks a song's cover up in every source at once (each with short
 // timeouts) and returns the covers that strictly match, best source first:
-// the Nava catalog, the community index, Iranian music sites, MusicBrainz,
-// then iTunes and Deezer.
+// Spotify, the Nava catalog, the community index, Iranian music sites,
+// MusicBrainz, then iTunes and Deezer. All run at the same time; a passing
+// Spotify match is preferred over the others.
 object CoverFinder {
     data class Result(val candidates: List<CoverMatch.Candidate>, val allAnswered: Boolean)
 
@@ -35,6 +36,15 @@ object CoverFinder {
 
     private val sources: List<Source> by lazy {
         buildList {
+            // Spotify first: the Web API when the build has credentials,
+            // otherwise only Spotify links already known to the catalog or index.
+            add(Source("spotify") { a, t -> Spotify.search(a, t) })
+            add(Source("spotify-link") { a, t ->
+                val links = Nava.catalog.current()?.items.orEmpty().mapNotNull { i -> i.spotifyUrl?.let { Triple(i.artist, i.title, it) } } +
+                    runCatching { coverIndex() }.getOrDefault(emptyMap()).filterValues { Spotify.isTrackUrl(it) }
+                        .map { (k, u) -> Triple(k.substringBefore('|'), k.substringAfter('|'), u) }
+                Spotify.fromLinks(a, t, links)
+            })
             add(Source("catalog") { _, _ ->
                 Nava.catalog.current()?.items.orEmpty().filter { it.coverUrl.isNotBlank() }
                     .map { CoverMatch.Candidate(it.artist, it.title, it.coverUrl, it.durationSec, it.album, source = "catalog") }

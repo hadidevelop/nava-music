@@ -32,6 +32,12 @@ python3 scripts/catalog/add_song.py song.mp3 --cover cover.jpg --title "اسم �
 فایل‌ها به‌طور پیش‌فرض در ریلیزِ `catalog` همین مخزن آپلود می‌شوند. با `--host repo` در پوشهٔ `catalog/media/` می‌روند و از jsDelivr خوانده می‌شوند (در ایران معمولاً بهتر باز می‌شود؛ هر فایل زیر ۲۰ مگابایت).
 ۳. `catalog/catalog.json` را کامیت و push کنید. برنامه چند دقیقه بعد (یا با باز کردن دوباره) فهرست تازه را می‌بیند. بخش‌ها (`sections`) و پلی‌لیست‌ها (`playlists`) را هم می‌شود دستی در همین فایل نوشت.
 
+**اسپاتیفای برای کاور (اختیاری)**: اسپاتیفای اولین منبع کاور است، ولی جستجو در آن کلید می‌خواهد.
+۱. در https://developer.spotify.com/dashboard با حساب اسپاتیفای وارد شوید و «Create app» بزنید (رایگان؛ Redirect URI هر چیزی مثل `https://example.com` باشد، Web API را تیک بزنید).
+۲. Client ID و Client Secret را بردارید.
+۳. در گیت‌هاب: Settings → Secrets and variables → Actions → New repository secret، دو راز `SPOTIFY_CLIENT_ID` و `SPOTIFY_CLIENT_SECRET` را بسازید. هیچ‌وقت این دو را در کد کامیت نکنید.
+ریلیز بعدی با این کلیدها ساخته می‌شود. توجه: کلید داخل APK است و با باز کردن APK قابل استخراج است؛ برای همین یک اپ جدا فقط برای نوا بسازید. بدون کلید، اسپاتیفای فقط برای آهنگ‌هایی به کار می‌رود که لینکشان را دارید: `spotifyUrl` در `catalog.json` یا یک لینک `https://open.spotify.com/track/...` به‌جای عکس در `covers-index.json`.
+
 **فهرست کاورها**: برای آهنگ‌هایی که روی گوشی مردم است و کاورش پیدا نمی‌شود:
 
 ```
@@ -61,7 +67,9 @@ name (`b6a310_26Bala-Ba-Tohi-Sami-Beigi.m4a` -> "Bala Ba Tohi" / "Sami Beigi").
 
 **Covers**: a cover the user picked (long-press a song, "Change cover") first,
 then the picture inside the file, then an online lookup that asks every source
-at once with short timeouts: the Nava catalog, the community index
+at once with short timeouts and prefers Spotify: Spotify (Web API search when
+the build has `SPOTIFY_CLIENT_ID`/`SPOTIFY_CLIENT_SECRET` from repo secrets;
+without them only known track links via the public oEmbed endpoint), the Nava catalog, the community index
 (`catalog/covers-index.json` via jsDelivr), Iranian music sites
 (mytehranmusic.com, upmusics.com, melovaz.ir, through their WordPress search),
 MusicBrainz + Cover Art Archive (images through the wsrv.nl proxy), iTunes and
