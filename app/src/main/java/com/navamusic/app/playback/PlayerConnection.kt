@@ -63,8 +63,12 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun connect() {
         if (future != null) return
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val f = MediaController.Builder(context, token).buildAsync()
+        val f = try {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            MediaController.Builder(context, token).buildAsync()
+        } catch (_: Exception) {
+            return
+        }
         future = f
         f.addListener({
             val c: MediaController? = runCatching { f.get() }.getOrNull()
@@ -80,6 +84,13 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             pending.clear()
             onConnected?.invoke()
         }, MoreExecutors.directExecutor())
+    }
+
+    // Screenshot tests show a player state without a service through this.
+    @androidx.annotation.VisibleForTesting
+    fun showForTest(state: PlayerUi, items: List<MediaItem>) {
+        ui.value = state
+        queueState.value = items
     }
 
     fun disconnect() {

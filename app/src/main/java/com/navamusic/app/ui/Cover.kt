@@ -84,6 +84,7 @@ fun Cover(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
     size: Dp = 56.dp,
+    showTitle: Boolean = true,
     onBitmap: ((Bitmap?) -> Unit)? = null,
 ) {
     val px = with(LocalDensity.current) { size.roundToPx() }
@@ -105,7 +106,7 @@ fun Cover(
     }
     Box(modifier.clip(shape)) {
         if (alpha.value < 1f || bitmap == null) {
-            GeneratedCover(model, Modifier.fillMaxSize(), showText = size >= 100.dp)
+            GeneratedCover(model, Modifier.fillMaxSize(), showText = showTitle && size >= 100.dp, showInitial = showTitle)
         }
         bitmap?.let {
             Image(
@@ -136,7 +137,7 @@ private val palettes = listOf(
 // A cover drawn from the title's hash: two colors, one of four patterns,
 // and the title itself in Vazirmatn on bigger sizes.
 @Composable
-fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boolean = true) {
+fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boolean = true, showInitial: Boolean = true) {
     val title = model.title
     val h = remember(title) { abs(title.hashCode()) }
     val colors = palettes[h % palettes.size]
@@ -165,7 +166,7 @@ fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier, showText: Boo
                 }
             },
     ) {
-        if (title.isBlank()) {
+        if (title.isBlank() || (!showText && !showInitial)) {
             // nothing to write
         } else if (showText) {
             FitText(

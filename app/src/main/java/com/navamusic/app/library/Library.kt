@@ -164,6 +164,17 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    // Screenshot tests show a made-up library through this.
+    @androidx.annotation.VisibleForTesting
+    fun publish(songs: List<Song>) {
+        state.value = LibraryState(
+            hasPermission = true, loading = false,
+            songs = LibraryGrouping.sortSongs(songs, LibraryGrouping.SongSort.TITLE),
+            albums = LibraryGrouping.albums(songs), artists = LibraryGrouping.artists(songs),
+            folders = LibraryGrouping.folders(songs), byId = songs.associateBy { it.id },
+        )
+    }
+
     fun refresh(debounceMs: Long = 0) {
         val granted = MediaStoreScanner.hasPermission(context)
         if (!granted) {

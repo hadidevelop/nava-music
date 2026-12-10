@@ -4,8 +4,6 @@ import android.provider.Settings as SysSettings
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -151,13 +149,14 @@ private val AppShapes = Shapes(
 // animations turned off): springs become short fades or nothing.
 @Immutable
 class MotionPrefs(val reduced: Boolean) {
+    // The library's spring/tween by full name: these members share their names.
     fun <T> spring(damping: Float = Spring.DampingRatioNoBouncy, stiffness: Float = Spring.StiffnessMediumLow): AnimationSpec<T> =
-        if (reduced) snap() else spring(damping, stiffness)
+        if (reduced) snap() else androidx.compose.animation.core.spring(dampingRatio = damping, stiffness = stiffness)
 
     fun <T> bouncy(): AnimationSpec<T> =
-        if (reduced) snap() else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
+        if (reduced) snap() else androidx.compose.animation.core.spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
 
-    fun <T> tween(ms: Int): AnimationSpec<T> = if (reduced) snap() else tween(ms)
+    fun <T> tween(ms: Int): AnimationSpec<T> = if (reduced) snap() else androidx.compose.animation.core.tween(durationMillis = ms)
 }
 
 val LocalMotion = staticCompositionLocalOf { MotionPrefs(false) }
@@ -175,9 +174,9 @@ fun NavaTheme(settings: AppSettings, content: @Composable () -> Unit) {
         runCatching { SysSettings.Global.getFloat(context.contentResolver, SysSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
     val extra = if (dark) {
-        Extra(true, Color(0xFFA19DB5), Color(0x12FFFFFF), Color(0x1FFFFFFF), Color(0x1AFFFFFF), Color(0xE615131F))
+        Extra(true, Color(0xFFA19DB5), Color(0x12FFFFFF), Color(0x1FFFFFFF), Color(0x1AFFFFFF), Color(0xF5131119))
     } else {
-        Extra(false, Color(0xFF6E6985), Color(0x0D16141F), Color(0x1416141F), Color(0x1416141F), Color(0xEBFFFFFF))
+        Extra(false, Color(0xFF6E6985), Color(0x0D16141F), Color(0x1416141F), Color(0x1416141F), Color(0xF7FFFFFF))
     }
     CompositionLocalProvider(
         LocalExtra provides extra,
@@ -188,8 +187,11 @@ fun NavaTheme(settings: AppSettings, content: @Composable () -> Unit) {
             colorScheme = if (dark) DarkScheme else LightScheme,
             typography = AppTypography,
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            // No Surface wraps the screens, so text and icons take their
+            // color from here.
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
+        }
     }
 }
 

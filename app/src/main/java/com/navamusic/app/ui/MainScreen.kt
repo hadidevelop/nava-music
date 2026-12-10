@@ -110,7 +110,8 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         AnimatedContent(
-            targetState = nav.current,
+            targetState = nav.entry,
+            contentKey = { it.id },
             transitionSpec = {
                 val dir = nav.direction
                 if (motion.reduced) fadeIn(tween(120)) togetherWith fadeOut(tween(90))
@@ -123,8 +124,9 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                 }.let { ContentTransform(it.targetContentEnter, it.initialContentExit, targetContentZIndex = if (dir >= 0) 1f else 0f) }
             },
             label = "nav",
-        ) { screen ->
-            holder.SaveableStateProvider(screen.toString()) {
+        ) { entry ->
+            val screen = entry.screen
+            holder.SaveableStateProvider(entry.id) {
                 when (screen) {
                     Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant)
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)

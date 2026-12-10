@@ -57,7 +57,7 @@ object Artwork {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     // Songs known to have no picture inside: not decoded again this run.
-    private val noEmbedded = HashSet<Long>()
+    private val noEmbedded: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val colors = LruCache<String, ArtColors>(64)
 
     private val onlineLock = Mutex()
@@ -85,7 +85,7 @@ object Artwork {
             memory.put(key, embedded)
             return embedded
         }
-        synchronized(noEmbedded) { noEmbedded += song.id }
+        noEmbedded += song.id
         val file = onlineCover(song.artist, song.title, online) ?: return null
         val bmp = withContext(io) { decodeFile(file, bucket) } ?: return null
         memory.put(key, bmp)
@@ -94,7 +94,9 @@ object Artwork {
 
     private fun embedded(song: Song, size: Int): Bitmap? = try {
         if (Build.VERSION.SDK_INT >= 29) {
-            appContext.contentResolver.loadThumbnail(MediaStoreScanner.songUri(song.id), Size(size, size), null)
+            val b = appContext.contentResolver.loadThumbnail(MediaStoreScanner.songUri(song.id), Size(size, size), null)
+            // Palette and scaling need pixels in memory, not a hardware bitmap.
+            if (Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
         } else {
             val r = MediaMetadataRetriever()
             try {
@@ -119,7 +121,8 @@ object Artwork {
 
     // The saved cover for artist/title, looked up online when missing.
     suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true): File? {
-        if (title.isBlank()) return null
+        // Without an artist a title alone finds too many wrong covers.
+        if (title.isBlank() || LibraryGrouping.isUnknown(artist)) return null
         val name = cacheName(artist, title)
         val file = File(coverDir, "$name.jpg")
         val none = File(coverDir, "$name.none")
@@ -282,7 +285,8 @@ object Artwork {
     suspend fun colors(key: String, bitmap: Bitmap): ArtColors {
         colors.get(key)?.let { return it }
         val c = withContext(Dispatchers.Default) {
-            val p = Palette.from(bitmap).maximumColorCount(12).resizeBitmapArea(96 * 96).generate()
+            val safe = if (Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+            val p = Palette.from(safe).maximumColorCount(12).resizeBitmapArea(96 * 96).generate()
             val dom = p.getDominantColor(0xFF3A2D6B.toInt())
             ArtColors(
                 dominant = dom,

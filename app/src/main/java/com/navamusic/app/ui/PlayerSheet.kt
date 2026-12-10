@@ -131,9 +131,9 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
     // Cover colors for the player's background.
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var colors by remember { mutableStateOf<ArtColors?>(null) }
-    LaunchedEffect(now.key, settings.artColors) {
+    LaunchedEffect(bitmap, settings.artColors) {
         val b = bitmap
-        colors = if (b != null && settings.artColors) Artwork.colors(now.key, b) else null
+        colors = if (b != null && settings.artColors) runCatching { Artwork.colors("bmp:" + System.identityHashCode(b), b) }.getOrNull() else null
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {

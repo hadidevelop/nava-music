@@ -76,19 +76,24 @@ data class RadioUi(
     val tags: List<Tag> = emptyList(),
 )
 
+// One place in the stack; the id keeps each visit's saved state apart.
+data class Entry(val id: Int, val screen: Screen)
+
 class Navigator {
-    val stack = mutableStateListOf<Screen>(Screen.Home)
-    // +1 going deeper, -1 coming back: the transition's direction.
+    private var nextId = 1
+    val stack = mutableStateListOf(Entry(0, Screen.Home))
+    // +1 going deeper, -1 coming back, 0 changing tab: the transition's direction.
     var direction = 1
         private set
 
-    val current: Screen get() = stack.last()
-    val tab: Screen get() = stack.first()
+    val entry: Entry get() = stack.last()
+    val current: Screen get() = stack.last().screen
+    val tab: Screen get() = stack.first().screen
 
     fun push(s: Screen) {
         if (current == s) return
         direction = 1
-        stack.add(s)
+        stack.add(Entry(nextId++, s))
     }
 
     fun switchTab(t: Screen) {
@@ -98,8 +103,9 @@ class Navigator {
             while (stack.size > 1) stack.removeAt(stack.size - 1)
             return
         }
+        if (tab == t) return
         stack.clear()
-        stack.add(t)
+        stack.add(Entry(nextId++, t))
     }
 
     // False when there is nowhere to go back to (the app may close).
@@ -110,7 +116,7 @@ class Navigator {
             return true
         }
         if (tab != Screen.Home) {
-            stack[0] = Screen.Home
+            stack[0] = Entry(nextId++, Screen.Home)
             return true
         }
         return false
@@ -229,7 +235,6 @@ class MainViewModel : ViewModel() {
     private val _radio = MutableStateFlow(RadioUi())
     val radio: StateFlow<RadioUi> = _radio
     private var radioJob: Job? = null
-    private var tagsLoaded = false
 
     fun loadRadio(section: RadioSection = _radio.value.section, force: Boolean = false) {
         val cur = _radio.value
@@ -246,12 +251,6 @@ class MainViewModel : ViewModel() {
             _radio.value = when (r) {
                 is RadioResult.Ok -> _radio.value.copy(loading = false, stations = r.data, fromCache = r.fromCache, failed = false)
                 is RadioResult.Failed -> _radio.value.copy(loading = false, stations = emptyList(), failed = true, fromCache = false)
-            }
-            if (!tagsLoaded) {
-                (Nava.radio.tags(40) as? RadioResult.Ok)?.let {
-                    tagsLoaded = !it.fromCache
-                    _radio.value = _radio.value.copy(tags = it.data)
-                }
             }
         }
     }

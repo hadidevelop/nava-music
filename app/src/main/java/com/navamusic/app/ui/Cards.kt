@@ -72,17 +72,17 @@ fun Collage(songs: List<Song>, size: Dp, modifier: Modifier = Modifier) {
     val distinct = remember(songs) { songs.distinctBy { it.albumId }.take(4) }
     Box(modifier.size(size)) {
         if (distinct.size < 4) {
-            distinct.firstOrNull()?.let { Cover(ArtModel.OfSong(it), Modifier.fillMaxSize(), RoundedCornerShape(0.dp), size) }
+            distinct.firstOrNull()?.let { Cover(ArtModel.OfSong(it), Modifier.fillMaxSize(), RoundedCornerShape(0.dp), size, showTitle = false) }
         } else {
             val half = size / 2
             Column {
                 Row {
-                    Cover(ArtModel.OfSong(distinct[0]), Modifier.size(half), RoundedCornerShape(0.dp), half)
-                    Cover(ArtModel.OfSong(distinct[1]), Modifier.size(half), RoundedCornerShape(0.dp), half)
+                    Cover(ArtModel.OfSong(distinct[0]), Modifier.size(half), RoundedCornerShape(0.dp), half, showTitle = false)
+                    Cover(ArtModel.OfSong(distinct[1]), Modifier.size(half), RoundedCornerShape(0.dp), half, showTitle = false)
                 }
                 Row {
-                    Cover(ArtModel.OfSong(distinct[2]), Modifier.size(half), RoundedCornerShape(0.dp), half)
-                    Cover(ArtModel.OfSong(distinct[3]), Modifier.size(half), RoundedCornerShape(0.dp), half)
+                    Cover(ArtModel.OfSong(distinct[2]), Modifier.size(half), RoundedCornerShape(0.dp), half, showTitle = false)
+                    Cover(ArtModel.OfSong(distinct[3]), Modifier.size(half), RoundedCornerShape(0.dp), half, showTitle = false)
                 }
             }
         }
