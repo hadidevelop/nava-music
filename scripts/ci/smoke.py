@@ -168,6 +168,12 @@ def main():
                     time.sleep(2)
                     shot("07-player-released-halfway")
                     alive("player drag")
+                    # A sheet let go short of halfway stays open; back closes
+                    # the player before back leaves the songs list.
+                    if find("کوچک کردن پخش‌کننده") is not None:
+                        back("close player")
+                        if find("کوچک کردن پخش‌کننده") is not None:
+                            failures.append("player did not close on back")
             back(name)
     tap("جستجو", "08-search")
     tap("خانه", "09-home")
