@@ -7,8 +7,8 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
-val appVersionName = "1.2.0"
-val appVersionCode = 3
+val appVersionName = "1.3.0"
+val appVersionCode = 4
 
 // Release key from the environment only (see .github/workflows/release.yml).
 // Without it a release build is left unsigned; there is no fallback key.
@@ -30,6 +30,8 @@ android {
         // only (repo secrets in CI). Empty = Spotify search off.
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${System.getenv("SPOTIFY_CLIENT_ID").orEmpty()}\"")
         buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"${System.getenv("SPOTIFY_CLIENT_SECRET").orEmpty()}\"")
+        // Optional mirror of the repo files inside Iran (https base url), tried first.
+        buildConfigField("String", "NAVA_MIRROR_BASE", "\"${System.getenv("NAVA_MIRROR_BASE").orEmpty()}\"")
     }
 
     signingConfigs {

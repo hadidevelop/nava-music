@@ -64,7 +64,7 @@ class CatalogTest {
             if (url.contains("jsdelivr")) throw IOException("filtered")
             json
         }) { t, u -> CatalogJson.parse(t, u) }!!
-        assertEquals(2, tried.size)
+        assertEquals(4, tried.size)
         assertTrue(r.second.startsWith("https://raw.githubusercontent.com/"))
         assertEquals(2, r.first.items.size)
         // Garbage from a captive portal counts as a failure too.
@@ -75,9 +75,25 @@ class CatalogTest {
     @Test fun alternatives() {
         val jsd = "https://cdn.jsdelivr.net/gh/hadidevelop/nava-music@main/catalog/media/a1.mp3"
         val alts = Mirrors.alternatives(jsd)
-        assertEquals(3, alts.size)
+        assertEquals(5, alts.size)
         assertEquals(jsd, alts[0])
-        assertTrue(alts[1].startsWith("https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3"))
+        assertTrue(alts.any { it == "https://gcore.jsdelivr.net/gh/hadidevelop/nava-music@main/catalog/media/a1.mp3" })
+        assertTrue(alts.any { it == "https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3" })
         assertEquals(listOf("https://example.com/x.mp3"), Mirrors.alternatives("https://example.com/x.mp3"))
+    }
+
+    // A mirror that hangs does not hold the answer: the race takes the first
+    // mirror that answers well.
+    @Test fun raceSkipsHangingMirror() = kotlinx.coroutines.runBlocking {
+        val t0 = System.currentTimeMillis()
+        val r = Mirrors.race(Mirrors.CATALOG_URLS, 5000, { url ->
+            if (url.contains("cdn.jsdelivr")) { Thread.sleep(4000); throw IOException("timeout") }
+            if (url.contains("gcore")) "<html>login</html>" else json
+        }) { t, u -> CatalogJson.parse(t, u) }
+        assertTrue(r != null)
+        assertTrue(r!!.second.contains("fastly") || r.second.contains("raw.githubusercontent") || r.second.contains("github.com"))
+        assertTrue(System.currentTimeMillis() - t0 < 3000)
+        val none = Mirrors.race(Mirrors.CATALOG_URLS, 2000, { throw IOException("down") }) { t, u -> CatalogJson.parse(t, u) }
+        assertNull(none)
     }
 }

@@ -50,10 +50,8 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
                 state.value = state.value.copy(catalog = cached)
             }
             state.value = state.value.copy(loading = true, failed = false)
-            val fresh = withContext(Dispatchers.IO) {
-                Mirrors.firstWorking(Mirrors.CATALOG_URLS, { Http.text(it, 4 * 1024 * 1024, 5000, 8000) }) { text, url ->
-                    CatalogJson.parse(text, url).also { save(text, url) }
-                }
+            val fresh = Mirrors.race(Mirrors.CATALOG_URLS, 15_000, { Http.text(it, 4 * 1024 * 1024, 4000, 8000) }) { text, url ->
+                CatalogJson.parse(text, url).also { synchronized(this@CatalogRepository) { save(text, url) } }
             }
             state.value = if (fresh != null) {
                 lastFetch = System.currentTimeMillis()

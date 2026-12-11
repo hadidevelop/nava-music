@@ -1,6 +1,8 @@
 package com.navamusic.app.catalog
 
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -115,27 +117,31 @@ object CatalogJson {
     }
 }
 
-// The places the repo's files can be read from. jsDelivr usually works in
-// Iran without a VPN; raw.githubusercontent.com and github.com sometimes do.
+// The places the repo's files can be read from. jsDelivr opens from Iran
+// without a VPN on most networks (it has several CDN front doors; gcore and
+// fastly are tried as well), raw.githubusercontent.com and github.com are
+// filtered on some networks. An Iranian mirror of the repo's files (for
+// example an ArvanCloud bucket kept in sync) can be given at build time as
+// NAVA_MIRROR_BASE and is then tried first.
 object Mirrors {
     const val REPO = "hadidevelop/nava-music"
+    private val LOCAL: String? = com.navamusic.app.BuildConfig.NAVA_MIRROR_BASE.trim().takeIf { it.startsWith("https://") }?.let { if (it.endsWith("/")) it else "$it/" }
     private const val JSD = "https://cdn.jsdelivr.net/gh/$REPO@main/"
+    private const val JSD_GCORE = "https://gcore.jsdelivr.net/gh/$REPO@main/"
+    private const val JSD_FASTLY = "https://fastly.jsdelivr.net/gh/$REPO@main/"
     private const val RAW = "https://raw.githubusercontent.com/$REPO/main/"
     private const val GH = "https://github.com/$REPO/raw/main/"
+    private val BASES = listOfNotNull(LOCAL, JSD, JSD_GCORE, JSD_FASTLY, RAW, GH)
 
-    val CATALOG_URLS = listOf(JSD + "catalog/catalog.json", RAW + "catalog/catalog.json", GH + "catalog/catalog.json")
-    val COVER_INDEX_URLS = listOf(JSD + "catalog/covers-index.json", RAW + "catalog/covers-index.json", GH + "catalog/covers-index.json")
+    val CATALOG_URLS = BASES.map { it + "catalog/catalog.json" }
+    val COVER_INDEX_URLS = BASES.map { it + "catalog/covers-index.json" }
 
     // Every form of a repo file url, the given one first. Other urls (a
     // release asset, another host) have only themselves.
     fun alternatives(url: String): List<String> {
-        val path = when {
-            url.startsWith(JSD) -> url.removePrefix(JSD)
-            url.startsWith(RAW) -> url.removePrefix(RAW)
-            url.startsWith(GH) -> url.removePrefix(GH)
-            else -> return listOf(url)
-        }
-        return (listOf(url) + listOf(JSD + path, RAW + path, GH + path)).distinct()
+        val base = BASES.firstOrNull { url.startsWith(it) } ?: return listOf(url)
+        val path = url.removePrefix(base)
+        return (listOf(url) + BASES.map { it + path }).distinct()
     }
 
     // The first url that answers and parses, with the url that worked.
@@ -145,5 +151,28 @@ object Mirrors {
             if (r != null) return r to u
         }
         return null
+    }
+
+    // All mirrors at once; the first good answer wins, in at most limitMs.
+    // A filtered host (which often hangs rather than refusing) costs nothing
+    // when another mirror answers.
+    suspend fun <T> race(urls: List<String>, limitMs: Long, fetch: (String) -> String, parse: (String, String) -> T): Pair<T, String>? {
+        val result = kotlinx.coroutines.CompletableDeferred<Pair<T, String>?>()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        val left = java.util.concurrent.atomic.AtomicInteger(urls.size)
+        urls.forEachIndexed { i, u ->
+            scope.launch {
+                // A small head start for the earlier mirrors.
+                kotlinx.coroutines.delay(i * 150L)
+                val r = runCatching { parse(fetch(u), u) }.getOrNull()
+                if (r != null) result.complete(r to u)
+                if (left.decrementAndGet() == 0) result.complete(null)
+            }
+        }
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(limitMs) { result.await() }
+        } finally {
+            scope.cancel()
+        }
     }
 }
