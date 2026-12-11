@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 import com.navamusic.app.R
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
@@ -173,7 +174,16 @@ private fun SongsTab(vm: MainViewModel, songs: List<Song>, sort: LibraryGrouping
         EmptyState(Ic.note, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body))
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+    val listState = rememberLazyListState()
+    // Covers of the next rows are read from disk before they scroll in.
+    androidx.compose.runtime.LaunchedEffect(listState, sorted) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collectLatest { last ->
+                val from = last.coerceIn(0, sorted.size)
+                com.navamusic.app.art.Artwork.prefetch(sorted.subList(from, (from + 12).coerceAtMost(sorted.size)), 150)
+            }
+    }
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = ScreenBottomPadding) {
         item(key = "play") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 GradientButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playSongs(sorted) }
