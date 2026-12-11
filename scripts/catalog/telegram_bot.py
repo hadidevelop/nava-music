@@ -34,6 +34,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# No .pyc files in the checkout: they would leave the tree dirty for git pull.
+sys.dont_write_bytecode = True
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
@@ -122,7 +126,7 @@ def publish(message):
     last = None
     for attempt in range(4):
         try:
-            git("pull", "--rebase", "origin", "main")
+            git("pull", "--rebase", "--autostash", "origin", "main")
             git("push", "origin", "HEAD:main")
             purge()
             return True
@@ -159,6 +163,10 @@ def audio_of(msg):
         if str(doc.get("mime_type", "")).startswith("audio/") or os.path.splitext(name)[1] in AUDIO_EXT:
             return doc
     return None
+
+
+class Retry(Exception):
+    """Publishing failed on our side; the message is read again next time."""
 
 
 def handle(msg):
@@ -226,8 +234,8 @@ def handle(msg):
     except Exception as e:
         print(clean(e))
         undo_local()
-        reply(chat, mid, "منتشر نشد: ذخیره در مخزن ممکن نشد. چند دقیقهٔ دیگر دوباره بفرست.")
-        return False
+        reply(chat, mid, "هنوز منتشر نشد (ذخیره در مخزن ممکن نشد)؛ چند دقیقهٔ دیگر خودکار دوباره امتحان می‌شود و نیازی به فرستادن دوباره نیست.")
+        raise Retry() from None
     if not pushed:
         reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
         return False
@@ -263,12 +271,17 @@ def main():
                 break
             time.sleep(5)
             continue
+        retry = False
         for u in updates:
             seen += 1
             msg = u.get("message")
             if msg:
                 try:
                     added += 1 if handle(msg) else 0
+                except Retry:
+                    # Not past this message: the next run reads it again.
+                    retry = True
+                    break
                 except Exception as e:
                     print(clean(e))
                     try:
@@ -276,7 +289,7 @@ def main():
                     except Exception:
                         pass
             offset = max(offset, u["update_id"] + 1)
-        if time.time() >= end and not updates:
+        if retry or (time.time() >= end and not updates):
             break
     if offset:
         # Confirms the last handled update to Telegram.

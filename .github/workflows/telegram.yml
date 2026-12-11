@@ -52,6 +52,7 @@ jobs:
           TELEGRAM_ALLOWED_IDS: ${{ secrets.TELEGRAM_ALLOWED_IDS }}
           TELEGRAM_LISTEN_SECONDS: ${{ inputs.listen_seconds || '540' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           pip install --quiet --retries 5 mutagen
           python3 scripts/catalog/telegram_bot.py
