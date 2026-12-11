@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
 private data class MenuTarget(val song: Song, val playlistId: Long? = null, val index: Int = -1)
 
 @Composable
-fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incomingLink: String?, onLinkUsed: () -> Unit) {
+fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
     val nav = vm.nav
     val ui by vm.player.flow.collectAsState()
     val sheet = remember { PlayerSheetState() }
@@ -90,7 +90,6 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     var catMenu by remember { mutableStateOf<com.navamusic.app.catalog.CatalogItem?>(null) }
-    var linkDialog by remember { mutableStateOf<String?>(null) }
     val holder = rememberSaveableStateHolder()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The floating tab bar: 8dp gap, the pill, and the gesture area.
@@ -98,12 +97,6 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     LaunchedEffect(openPlayer) { if (openPlayer > 0 && ui.hasMedia) sheet.expand(motion.reduced) }
-    LaunchedEffect(incomingLink) {
-        if (incomingLink != null) {
-            linkDialog = incomingLink
-            onLinkUsed()
-        }
-    }
     LaunchedEffect(ui.hasMedia) { if (!ui.hasMedia) sheet.progress.snapTo(0f) }
     val downloadFailures by com.navamusic.app.Nava.downloads.failed.collectAsState()
     val res = androidx.compose.ui.platform.LocalResources.current
@@ -175,7 +168,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
                 CompositionLocalProvider(LocalHaze provides null, LocalBackdrop provides hazeState) {
                 Box(Modifier.fillMaxSize().background(bg).then(if (whole) Modifier.hazeSource(hazeState) else Modifier)) {
                 when (screen) {
-                    Screen.Home -> HomeScreen(vm, onMore, onLink = { linkDialog = "" }, onGrant = onGrant, onItemMore = { catMenu = it })
+                    Screen.Home -> HomeScreen(vm, onMore, onGrant = onGrant, onItemMore = { catMenu = it })
                     Screen.New -> NewScreen(vm, onMore)
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)
                     is Screen.LibSection -> LibrarySectionScreen(vm, screen.tab, onMore, onGrant)
@@ -213,7 +206,6 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
 
     menu?.let { m -> SongMenuSheet(vm, m.song, { menu = null }, m.playlistId, m.index) }
     catMenu?.let { c -> CatalogMenuSheet(vm, c) { catMenu = null } }
-    linkDialog?.let { initial -> LinkDialog(vm, initial) { linkDialog = null } }
 }
 
 private val TabBarHeight = 62.dp

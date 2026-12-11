@@ -11,11 +11,10 @@ import com.navamusic.app.library.MediaStoreScanner
 import java.util.concurrent.ConcurrentHashMap
 
 // Songs as Media3 items. The media id says what an item is:
-// "song:<MediaStore id>", "cat:<catalog id>" or "url:<link>".
+// "song:<MediaStore id>" or "cat:<catalog id>".
 object MediaItems {
     private const val SONG = "song:"
     private const val CAT = "cat:"
-    private const val LINK = "url:"
 
     // Catalog songs queued in this run, so the UI can show them from an id.
     val catalogItems = ConcurrentHashMap<String, CatalogItem>()
@@ -28,28 +27,6 @@ object MediaItems {
 
     fun catalogItem(item: MediaItem?): CatalogItem? = catalogId(item)?.let { catalogItems[it] }
 
-    fun linkUrl(item: MediaItem?): String? =
-        item?.mediaId?.takeIf { it.startsWith(LINK) }?.removePrefix(LINK)
-
-    // A song streamed from a link the user pasted.
-    fun ofLink(url: String, title: String, artist: String): MediaItem {
-        val uri = Uri.parse(url)
-        return MediaItem.Builder()
-            .setMediaId(LINK + url)
-            .setUri(uri)
-            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist.ifBlank { null })
-                    .setArtworkUri(Artwork.cachedCoverFile(artist, title)?.let { Uri.fromFile(it) })
-                    .setIsPlayable(true)
-                    .setIsBrowsable(false)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                    .build(),
-            )
-            .build()
-    }
 
     fun of(song: Song): MediaItem {
         val uri = MediaStoreScanner.songUri(song.id)

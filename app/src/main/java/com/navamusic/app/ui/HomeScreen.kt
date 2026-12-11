@@ -46,7 +46,7 @@ fun greeting(): String {
 }
 
 @Composable
-fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
+fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
     val lib by vm.library.collectAsState()
     val mixes by vm.mixes.collectAsState()
     val recent by vm.recent.collectAsState()
@@ -64,7 +64,6 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "head") {
             LargeTitle(title, subtitle = greeting(), collapse = collapse) {
-                GlassCircle(Ic.link, stringResource(R.string.home_play_link), onClick = onLink)
                 GlassCircle(Ic.settings, stringResource(R.string.settings_title)) { vm.nav.push(Screen.SettingsScreen) }
             }
         }
@@ -81,7 +80,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
         } else if (lib.songs.isEmpty() && !lib.loading) {
             item(key = "empty") {
                 EmptyState(Ic.library, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body),
-                    Modifier.enterAnim(tracker, "empty", 0), action = stringResource(R.string.home_play_link), onAction = onLink)
+                    Modifier.enterAnim(tracker, "empty", 0))
             }
         } else if (lib.songs.isNotEmpty()) {
             // Top picks: shuffle-all and the mixes as big colored cards.

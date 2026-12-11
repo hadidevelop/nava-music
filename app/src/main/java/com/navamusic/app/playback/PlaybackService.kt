@@ -232,7 +232,6 @@ class PlaybackService : MediaSessionService() {
         val uri = item.requestMetadata.mediaUri
             ?: MediaItems.songId(item)?.let { MediaStoreScanner.songUri(it) }
             ?: MediaItems.catalogItem(item)?.let { android.net.Uri.parse(it.audioUrl) }
-            ?: MediaItems.linkUrl(item)?.let(android.net.Uri::parse)
             ?: return item
         return item.buildUpon().setUri(uri).build()
     }

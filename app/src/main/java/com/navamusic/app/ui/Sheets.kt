@@ -54,7 +54,6 @@ import com.navamusic.app.R
 import com.navamusic.app.Settings
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
-import com.navamusic.app.library.Links
 import com.navamusic.app.playback.SleepTimer
 import kotlinx.coroutines.launch
 
@@ -284,86 +283,10 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
                 onDismiss(); picker.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
             }
         }
-        now.linkUrl?.let { url ->
-            MenuRow(Ic.download, stringResource(R.string.action_save_device)) {
-                val ok = Links.save(context, url, now.title)
-                vm.toast(res.getString(if (ok) R.string.link_saving else R.string.link_save_failed))
-                onDismiss()
-            }
-        }
         MenuRow(Ic.sleep, stringResource(R.string.player_sleep)) { onDismiss(); onSleep() }
         MenuRow(Ic.speed, stringResource(R.string.player_speed)) { onDismiss(); onSpeed() }
         MenuRow(Ic.equalizer, stringResource(R.string.player_equalizer)) { onDismiss(); onCollapse(); vm.nav.push(Screen.Equalizer) }
     }
 }
 
-// Play or queue a song from a direct link.
-@Composable
-fun LinkDialog(vm: MainViewModel, initial: String = "", onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val res = androidx.compose.ui.platform.LocalResources.current
-    var text by remember { mutableStateOf(initial) }
-    var error by remember { mutableStateOf(false) }
-    val recent = remember { Settings.recentLinks }
-    fun go(queue: Boolean, save: Boolean = false) {
-        val url = Links.clean(text)
-        if (url == null) {
-            error = true
-            return
-        }
-        val g = Links.guess(url)
-        Settings.recentLinks = listOf(url) + Settings.recentLinks.filter { it != url }
-        vm.player.playLink(url, g.title, g.artist, queueOnly = queue)
-        if (save) vm.toast(res.getString(if (Links.save(context, url, g.title)) R.string.link_saving else R.string.link_save_failed))
-        else if (queue) vm.toast(res.getString(R.string.queue_added))
-        onDismiss()
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { NIcon(Ic.link, null) },
-        title = { Text(stringResource(R.string.link_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.link_body), style = MaterialTheme.typography.bodyMedium, color = muted)
-                Spacer(Modifier.size(12.dp))
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                    OutlinedTextField(
-                        text, { text = it; error = false },
-                        Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.link_hint)) },
-                        isError = error,
-                        supportingText = if (error) ({ Text(stringResource(R.string.link_invalid)) }) else null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { go(false) }),
-                        trailingIcon = {
-                            IconBtn(Ic.paste, stringResource(R.string.link_paste)) {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { text = it.trim(); error = false }
-                            }
-                        },
-                    )
-                }
-                if (recent.isNotEmpty()) {
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.link_recent), style = MaterialTheme.typography.labelMedium, color = muted)
-                    recent.take(4).forEach { r ->
-                        Text(
-                            Links.guess(r).let { g -> listOf(g.title, g.artist).filter { it.isNotBlank() }.joinToString(" · ") },
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { text = r }.padding(vertical = 12.dp, horizontal = 4.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                Spacer(Modifier.size(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SoftButton(stringResource(R.string.link_queue), Modifier.weight(1f), icon = Ic.queue) { go(true) }
-                    SoftButton(stringResource(R.string.action_save_device), Modifier.weight(1f), icon = Ic.download) { go(false, save = true) }
-                }
-            }
-        },
-        confirmButton = { TextButton({ go(false) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.link_play)) } },
-        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
 

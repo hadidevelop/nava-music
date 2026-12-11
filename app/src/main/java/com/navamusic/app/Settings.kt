@@ -91,8 +91,4 @@ object Settings {
         get() = prefs.getString("queue", null)
         set(v) { prefs.edit().putString("queue", v).apply() }
 
-    // Links played lately, newest first.
-    var recentLinks: List<String>
-        get() = prefs.getString("links", "")!!.split('\n').filter { it.isNotBlank() }
-        set(v) { prefs.edit().putString("links", v.take(8).joinToString("\n")).apply() }
 }

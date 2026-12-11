@@ -275,8 +275,7 @@ fun HeartButton(isFav: Boolean, onClick: () -> Unit) {
 private fun ErrorBanner(ui: PlayerUi, now: NowItem, onRetry: () -> Unit) {
     AnimatedVisibility(ui.errorCode != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         val msg = when {
-            now.isLink -> R.string.player_error_link
-            ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_link
+            ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_network
             else -> R.string.player_error
         }
         Row(
