@@ -88,6 +88,18 @@ fun glassBlurSupported(context: Context): Boolean {
     return am?.isLowRamDevice != true
 }
 
+// Phones like the Galaxy A04 (32-bit only, Helio P35 class GPU): no lens
+// shader, and a smaller, cheaper blur.
+fun isLowEndDevice(context: Context): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
+    if (am.isLowRamDevice) return true
+    if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return true
+    val mem = ActivityManager.MemoryInfo().also { runCatching { am.getMemoryInfo(it) } }
+    return mem.totalMem in 1 until 3_500L * 1024 * 1024
+}
+
+val LocalLowEnd = staticCompositionLocalOf { false }
+
 @Composable
 fun rememberGlassBlur(): Boolean {
     val context = LocalContext.current
@@ -110,17 +122,18 @@ fun Modifier.glass(
     val extra = LocalExtra.current
     val haze = state ?: LocalHaze.current
     val blur = LocalGlassBlur.current && haze != null
+    val lowEnd = LocalLowEnd.current
     val bg = MaterialTheme.colorScheme.background
     val t = tint ?: extra.glassTint
     val fallback = tint?.copy(alpha = (tint.alpha + 0.45f).coerceAtMost(0.96f)) ?: extra.glassFallback
     val surface = if (blur) {
         Modifier.hazeEffect(haze) {
             backgroundColor = bg
-            this.blurRadius = blurRadius
+            this.blurRadius = if (lowEnd) blurRadius * 0.7f else blurRadius
             tints = listOf(HazeTint(t))
             fallbackTint = HazeTint(fallback)
-            noiseFactor = 0.05f
-            inputScale = HazeInputScale.Fixed(0.35f)
+            noiseFactor = if (lowEnd) 0f else 0.04f
+            inputScale = HazeInputScale.Fixed(if (lowEnd) 0.25f else 0.35f)
         }
     } else Modifier.background(fallback)
     this

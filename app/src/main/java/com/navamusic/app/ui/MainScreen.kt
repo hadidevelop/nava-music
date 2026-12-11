@@ -129,10 +129,11 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
     val blur = rememberGlassBlur()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val liquid = remember { liquidShaderSupported(ctx) }
+    val lowEnd = remember { isLowEndDevice(ctx) }
     val bg = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
 
-    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur, LocalLiquid provides liquid) {
+    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur, LocalLiquid provides liquid, LocalLowEnd provides lowEnd) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // The screens. While the player sheet is dragged they sink back like
         // a card under it.
@@ -200,7 +201,9 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int, incoming
         TabBar(
             nav,
             Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                translationY = sheet.progress.value.coerceIn(0f, 1f) * size.height * 1.4f
+                val p = sheet.progress.value.coerceIn(0f, 1f)
+                translationY = p * size.height * 0.6f
+                alpha = (1f - p * 2.5f).coerceIn(0f, 1f)
             },
         )
 
@@ -237,30 +240,42 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
         ) {
             val w = maxWidth / tabs.size
             val wPx = with(LocalDensity.current) { w.toPx() }
-            // The selected tab is a glass droplet: it glides with a spring
-            // and stretches along its path while moving fast, squashing a
-            // little in height, then settles round again.
-            val x = remember { androidx.compose.animation.core.Animatable(wPx * idx.coerceAtLeast(0)) }
+            // The selected tab is a soft droplet. Its two ends follow the
+            // target on two springs (the leading end quicker), so it stretches
+            // while it travels and rounds off as it arrives, with no jitter:
+            // the shape comes from positions, never from a noisy velocity.
+            val start = wPx * idx.coerceAtLeast(0)
+            val lead = remember { androidx.compose.animation.core.Animatable(start) }
+            val trail = remember { androidx.compose.animation.core.Animatable(start) }
             LaunchedEffect(idx, wPx) {
                 val target = wPx * idx.coerceAtLeast(0)
-                if (motion.reduced) x.snapTo(target) else x.animateTo(target, androidx.compose.animation.core.spring(0.68f, 260f))
+                if (motion.reduced) {
+                    lead.snapTo(target); trail.snapTo(target)
+                } else {
+                    launch { lead.animateTo(target, androidx.compose.animation.core.spring(0.82f, 420f)) }
+                    launch { trail.animateTo(target, androidx.compose.animation.core.spring(0.9f, 190f)) }
+                }
             }
             val capAlpha by animateFloatAsState(if (idx >= 0) 1f else 0f, motion.tween(180), label = "capA")
+            val capW = w - 8.dp
+            val capWpx = with(LocalDensity.current) { capW.toPx() }
             Box(
-                Modifier.padding(4.dp).width(w - 8.dp).height(TabBarHeight - 8.dp)
+                Modifier.padding(4.dp).width(capW).height(TabBarHeight - 8.dp)
                     .graphicsLayer {
-                        translationX = if (rtl) -x.value else x.value
+                        val a = lead.value
+                        val b = trail.value
+                        val left = minOf(a, b)
+                        val span = kotlin.math.abs(a - b)
+                        val sx = (capWpx + span) / capWpx
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        translationX = if (rtl) -(left + span) else left
+                        scaleX = sx
+                        scaleY = 1f - ((sx - 1f) * 0.12f).coerceAtMost(0.08f)
                         alpha = capAlpha
-                        val v = kotlin.math.abs(x.velocity) / (wPx * 10f)
-                        val stretch = v.coerceAtMost(0.32f)
-                        scaleX = 1f + stretch
-                        scaleY = 1f - stretch * 0.4f
                     }
-                    .glass(
-                        RoundedCornerShape(27.dp),
-                        tint = if (extra.dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f),
-                        strong = true,
-                    ),
+                    .glassLight(RoundedCornerShape(27.dp), extra.dark, strong = false)
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(if (extra.dark) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.50f)),
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)

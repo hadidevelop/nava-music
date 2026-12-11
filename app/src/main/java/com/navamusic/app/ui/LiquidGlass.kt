@@ -62,8 +62,8 @@ half4 main(float2 coord) {
     float dy = sdRound(p + float2(0.0, 1.0), c, r) - sdRound(p - float2(0.0, 1.0), c, r);
     float2 n = normalize(float2(dx, dy) + float2(0.00001, 0.00001));
     // 1 on the border, 0 once deeper than the rim.
-    float t = clamp(1.0 + d / edge, 0.0, 1.0);
-    float bend = t * t * t * strength;
+    float t = smoothstep(0.0, 1.0, clamp(1.0 + d / edge, 0.0, 1.0));
+    float bend = t * t * strength;
     float2 off = -n * bend;
     half4 g = content.eval(coord + off);
     half4 col = g;
@@ -77,10 +77,10 @@ half4 main(float2 coord) {
     float facing = max(dot(n, L), 0.0);
     float away = max(dot(n, -L), 0.0);
     // A bright thin rim where the edge faces the light, a fainter one opposite.
-    float rim = smoothstep(-2.5, -0.6, d) * (1.0 - smoothstep(-0.6, 0.6, d));
+    float rim = smoothstep(-4.0, -1.0, d) * (1.0 - smoothstep(-1.0, 0.8, d));
     float glow = smoothstep(-edge, 0.0, d);
-    col.rgb += half3(light * (rim * (0.25 + 0.75 * facing) + glow * glow * 0.10 * facing));
-    col.rgb *= half(1.0 - 0.12 * glow * away);
+    col.rgb += half3(light * (rim * (0.18 + 0.55 * facing) + glow * glow * 0.06 * facing));
+    col.rgb *= half(1.0 - 0.06 * glow * away);
     col.rgb = min(col.rgb, half3(col.a));
     float aa = 1.0 - smoothstep(-0.6, 0.6, d);
     return col * half(aa);
@@ -89,7 +89,7 @@ half4 main(float2 coord) {
 
 // Whether the bending shader may run here.
 fun liquidShaderSupported(context: android.content.Context): Boolean =
-    Build.VERSION.SDK_INT >= 33 && glassBlurSupported(context) && Build.FINGERPRINT != "robolectric"
+    Build.VERSION.SDK_INT >= 33 && glassBlurSupported(context) && !isLowEndDevice(context) && Build.FINGERPRINT != "robolectric"
 
 @RequiresApi(33)
 private class LensCache {
@@ -119,7 +119,7 @@ private class LensCache {
         s.setFloatUniform("edge", edge)
         s.setFloatUniform("strength", strength)
         s.setFloatUniform("chroma", chroma)
-        s.setFloatUniform("sat", 1.18f)
+        s.setFloatUniform("sat", 1.08f)
         s.setFloatUniform("light", light)
         return android.graphics.RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
     }
@@ -131,7 +131,7 @@ private class LensCache {
 
 // The lens. `cornerFraction` is the corner radius as a part of the shorter
 // side (0.5 = a capsule or a circle).
-fun Modifier.liquidLens(cornerFraction: Float = 0.5f, edgeDp: Float = 14f, strengthDp: Float = 9f, chroma: Float = 0.10f, light: Float = 0.6f): Modifier = composed {
+fun Modifier.liquidLens(cornerFraction: Float = 0.5f, edgeDp: Float = 16f, strengthDp: Float = 5f, chroma: Float = 0.035f, light: Float = 0.45f): Modifier = composed {
     if (!LocalLiquid.current || Build.VERSION.SDK_INT < 33) return@composed this
     val density = LocalDensity.current.density
     val cache = remember { LensCache() }
@@ -203,10 +203,10 @@ fun Modifier.glassLight(shape: Shape, dark: Boolean, strong: Boolean = false): M
 }
 
 // Glass bubbles grow a little and glow under the finger, as on iOS.
-fun Modifier.glassPress(interaction: MutableInteractionSource, grow: Float = 1.07f): Modifier = composed {
+fun Modifier.glassPress(interaction: MutableInteractionSource, grow: Float = 1.04f): Modifier = composed {
     val pressed by interaction.collectIsPressedAsState()
     val motion = LocalMotion.current
-    val p by animateFloatAsState(if (pressed) 1f else 0f, motion.spring(0.55f, 520f), label = "glassPress")
+    val p by animateFloatAsState(if (pressed) 1f else 0f, motion.spring(0.86f, 300f), label = "glassPress")
     this
         .graphicsLayer {
             val s = 1f + (grow - 1f) * p
@@ -217,7 +217,7 @@ fun Modifier.glassPress(interaction: MutableInteractionSource, grow: Float = 1.0
             if (p > 0.01f) {
                 drawRect(
                     Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.30f * p), Color.White.copy(alpha = 0.06f * p), Color.Transparent),
+                        listOf(Color.White.copy(alpha = 0.16f * p), Color.White.copy(alpha = 0.04f * p), Color.Transparent),
                         center = Offset(size.width / 2, size.height / 2), radius = maxOf(size.width, size.height) * 0.75f,
                     ),
                 )
