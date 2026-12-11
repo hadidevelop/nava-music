@@ -405,6 +405,45 @@ private fun lerpRect(a: Rect, b: Rect, t: Float) = Rect(
     lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t),
 )
 
+// The full player's background: the cover blurred (a tiny copy stretched,
+// cheap on any phone) under two slowly drifting color glows and a scrim
+// that keeps white text readable.
+@Composable
+fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val motion = LocalMotion.current
+    val base = MaterialTheme.colorScheme.surfaceContainerLowest
+    val c1 by animateColorAsState(colors?.let { Color(it.vibrant) } ?: Brand.Violet, tween(900), label = "c1")
+    val c2 by animateColorAsState(colors?.let { Color(it.dominant) } ?: Brand.Pink, tween(900), label = "c2")
+    val c3 by animateColorAsState(colors?.let { Color(it.dark) } ?: Color(0xFF1A1033), tween(900), label = "c3")
+    val tiny = remember(bitmap) {
+        bitmap?.let { runCatching { Bitmap.createScaledBitmap(it, 12, 12, true).asImageBitmap() }.getOrNull() }
+    }
+    val t = rememberInfiniteTransition(label = "bg")
+    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    else remember { mutableStateOf(0.3f) }
+    Box(modifier.background(base)) {
+        if (tiny != null) {
+            Image(
+                tiny, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.85f },
+                contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low,
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // A slow mesh: three soft color fields drifting on their own paths.
+            val a = phase * 2f * Math.PI.toFloat()
+            drawRect(Brush.verticalGradient(listOf(c3.copy(alpha = 0.50f), c3.copy(alpha = 0.80f))))
+            fun blob(c: Color, cx: Float, cy: Float, r: Float, alpha: Float) =
+                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), c.copy(alpha = alpha * 0.35f), Color.Transparent), center = Offset(cx, cy), radius = r), radius = r, center = Offset(cx, cy))
+            blob(c1, w * (0.25f + 0.35f * kotlin.math.sin(a)), h * (0.18f + 0.08f * kotlin.math.cos(a)), w * 1.0f, 0.62f)
+            blob(c2, w * (0.85f - 0.30f * kotlin.math.cos(a * 0.7f)), h * (0.62f + 0.10f * kotlin.math.sin(a)), w * 1.05f, 0.50f)
+            blob(c1, w * (0.10f + 0.25f * kotlin.math.cos(a * 1.3f)), h * (0.92f - 0.06f * kotlin.math.sin(a)), w * 0.8f, 0.35f)
+            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.50f))))
+        }
+    }
+}
+
 @Composable
 private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, now: NowItem, modifier: Modifier, onOpen: () -> Unit) {
     val density = LocalDensity.current
