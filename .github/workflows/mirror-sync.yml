@@ -1,0 +1,57 @@
+name: Mirror sync
+
+# Copies catalog/ (the catalog file, covers and songs) to an Iranian
+# mirror, so the app can read Nava songs from inside Iran without a VPN.
+# Optional: without these repository secrets every run ends at once.
+#   MIRROR_S3_ENDPOINT  S3-compatible endpoint, e.g. https://s3.ir-thr-at1.arvanstorage.ir
+#   MIRROR_S3_BUCKET    bucket name (public read)
+#   MIRROR_S3_ACCESS_KEY / MIRROR_S3_SECRET_KEY
+# The app reads the mirror first when it is built with NAVA_MIRROR_BASE
+# (repository variable), the bucket's public https address; see README.
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'catalog/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Secrets present
+        id: check
+        env:
+          ENDPOINT: ${{ secrets.MIRROR_S3_ENDPOINT }}
+          BUCKET: ${{ secrets.MIRROR_S3_BUCKET }}
+          KEY: ${{ secrets.MIRROR_S3_ACCESS_KEY }}
+          SECRET: ${{ secrets.MIRROR_S3_SECRET_KEY }}
+        run: |
+          if [ -n "$ENDPOINT" ] && [ -n "$BUCKET" ] && [ -n "$KEY" ] && [ -n "$SECRET" ]; then echo "run=yes" >> "$GITHUB_OUTPUT"
+          else echo "No mirror configured; skipping."; echo "run=no" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.check.outputs.run == 'yes'
+      - name: Sync catalog/ to the mirror
+        if: steps.check.outputs.run == 'yes'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.MIRROR_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MIRROR_S3_SECRET_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          ENDPOINT: ${{ secrets.MIRROR_S3_ENDPOINT }}
+          BUCKET: ${{ secrets.MIRROR_S3_BUCKET }}
+        run: |
+          # Songs and covers first, the catalog file last, so the app never
+          # sees a song whose file is not there yet.
+          aws s3 sync catalog "s3://$BUCKET/catalog" --endpoint-url "$ENDPOINT" --acl public-read --exclude "*.json" --only-show-errors
+          for f in catalog/*.json; do
+            aws s3 cp "$f" "s3://$BUCKET/$f" --endpoint-url "$ENDPOINT" --acl public-read --cache-control "max-age=60" --content-type application/json --only-show-errors
+          done
+          echo "Synced catalog/ to the mirror."

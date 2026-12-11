@@ -76,6 +76,8 @@ jobs:
           # Optional: Spotify cover search (empty when the secrets are not set).
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          # Optional Iranian mirror of catalog/ (see mirror-sync.yml); read first when set.
+          NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
         run: scripts/ci/gradle-retry.sh :app:assembleRelease
 
       - name: Name and check the APKs

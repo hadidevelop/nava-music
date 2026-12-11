@@ -118,15 +118,32 @@ a song. Files over 20 MB (the Bot API limit) are refused with a message.
 Without the secrets the workflow skips. Only publish songs you have the right
 to distribute.
 
-**Works in Iran without a VPN**: the catalog and covers are read from every
-mirror at once (jsDelivr through its cdn, gcore and fastly addresses, then
-raw.githubusercontent.com and github.com) and the first good answer wins;
-an Iranian mirror of the repo files (for example an ArvanCloud bucket kept in
-sync) can be built in with the `NAVA_MIRROR_BASE` environment variable.
-Cover lookups try the owner's catalog, the cover index and Iranian music
-sites before Spotify, MusicBrainz, iTunes and Deezer, each with a short
-timeout, and never hold the screen. Everything already seen stays usable
-offline.
+**Works in Iran without a VPN**: the catalog, covers and songs are read from
+every mirror at once, in this order: an Iranian mirror when the app was built
+with one (`NAVA_MIRROR_BASE`, below), jsDelivr through each of its front doors
+(cdn, fastly, gcore, testingcf, quantil.jsdelivr.net), then
+raw.githubusercontent.com and github.com. For the catalog the newest copy
+answering within a moment wins (a CDN can keep an old copy for hours; the
+`serial` in catalog.json decides). Each song is pinned to the commit that
+added its files (`rev`), so every mirror serves it even while a CDN still has
+an older `main`. Songs stream from the mirror that answers first and stay in
+a 256 MB cache (one copy per song whichever mirror it came from), or are
+downloaded for offline use; the last catalog is kept and shown at once.
+jsDelivr serves files up to 20 MB from GitHub, which is also the Telegram bot
+limit. Cover lookups for phone songs try the owner's catalog, the cover index
+and Iranian music sites before Spotify, MusicBrainz, iTunes and Deezer, each
+with a short timeout, and never hold the screen.
+
+Not testable from CI: whether each host opens from a given Iranian network.
+
+**Iranian mirror (optional)**: make a public-read bucket on an S3-compatible
+service inside Iran (for example ArvanCloud object storage) and add the
+repository secrets `MIRROR_S3_ENDPOINT`, `MIRROR_S3_BUCKET`,
+`MIRROR_S3_ACCESS_KEY` and `MIRROR_S3_SECRET_KEY`. The Mirror sync workflow
+then copies `catalog/` there on every catalog change (songs first, the catalog
+file last); without the secrets it skips. Set the repository variable
+`NAVA_MIRROR_BASE` to the bucket's public https address (the folder that holds
+`catalog/`), and the next release build reads that mirror first.
 
 **Playback** (Media3 ExoPlayer + MediaSessionService): background play,
 notification and lock-screen controls, Bluetooth/headset buttons, audio focus,
