@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
@@ -215,7 +217,7 @@ class ShowcaseTest {
             Nava.player.showForTest(com.navamusic.app.playback.PlayerUi(), emptyList())
             rule.waitForIdle()
             // The owner's playlists sit below the daily mix, most played and new rows.
-            rule.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction())[0].performScrollToKey("c-pl")
+            rule.onAllNodes(hasScrollToKeyAction())[0].performScrollToKey("c-pl")
             rule.waitForIdle()
             click("شبانه"); shot("13-nava-playlist")
         }
