@@ -54,6 +54,17 @@ def read_tags(path):
     return tags, dur, cover
 
 
+def song_id(artist, title):
+    """A file-safe id. Persian names have no Latin letters to slug, so the id
+    then comes from a hash of the normalized artist and title (one per song,
+    and the same song sent again replaces itself)."""
+    a, t = nc.slug(artist), nc.slug(title)
+    if a != "x" and t != "x":
+        return a + "-" + t
+    import hashlib
+    return "s-" + hashlib.sha1(nc.key(artist, title).encode("utf-8")).hexdigest()[:12]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("audio")
@@ -68,7 +79,7 @@ def main():
     artist = o.artist or tags["artist"]
     if not artist:
         sys.exit("no artist in the tags; pass --artist")
-    sid = o.id or (nc.slug(artist) + "-" + nc.slug(title))
+    sid = o.id or song_id(artist, title)
     ext = os.path.splitext(o.audio)[1].lower() or ".mp3"
 
     tmp = tempfile.mkdtemp()
