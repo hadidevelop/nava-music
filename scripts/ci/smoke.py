@@ -75,7 +75,16 @@ def tap(label, name, required=True):
     return True
 
 
+def online():
+    return adb("get-state", check=False).strip() == "device"
+
+
 def alive(step):
+    if not online():
+        subprocess.run(["adb", "wait-for-device"], timeout=120)
+        if not online():
+            failures.append(f"emulator went offline after: {step}")
+            return
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:
         failures.append(f"app not running after: {step}")
@@ -116,6 +125,8 @@ def main():
     adb("shell", "run-as", PKG, "mkdir", "-p", "shared_prefs", check=False)
     adb("shell", "run-as", PKG, "cp", "/data/local/tmp/nava.xml", "shared_prefs/nava.xml", check=False)
     adb("logcat", "-c")
+    live = open(os.path.join(OUT, "logcat-live.txt"), "w")
+    subprocess.Popen(["adb", "logcat", "-v", "time"], stdout=live, stderr=subprocess.STDOUT)
 
     t0 = time.time()
     print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"))
@@ -131,9 +142,9 @@ def main():
             if name == "songs":
                 # Play the first song, open the player, drag it halfway and let go.
                 if tap("Kish", "05-playing", required=False):
-                    size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
+                    alive("before player drag")
+                    size = (re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size", check=False)) or [("1080", "2280")])[-1]
                     w, h = int(size[0]), int(size[1])
-                    p = find("Kish")
                     adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.80)), str(w // 2), str(int(h * 0.25)), "400")
                     time.sleep(2)
                     shot("06-player-open")
