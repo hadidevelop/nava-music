@@ -214,6 +214,9 @@ class ShowcaseTest {
             Nava.catalog.showForTest(fake)
             Nava.player.showForTest(com.navamusic.app.playback.PlayerUi(), emptyList())
             rule.waitForIdle()
+            // The owner's playlists sit below the daily mix, most played and new rows.
+            rule.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction())[0].performScrollToKey("c-pl")
+            rule.waitForIdle()
             click("شبانه"); shot("13-nava-playlist")
         }
     }

@@ -182,11 +182,13 @@ object Mirrors {
         val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
         try {
             urls.forEachIndexed { i, u ->
-                done.submit<String?> {
-                    // A small head start for the earlier mirrors.
-                    Thread.sleep(i * 120L)
-                    probe(u)
-                }
+                done.submit(
+                    java.util.concurrent.Callable<String?> {
+                        // A small head start for the earlier mirrors.
+                        Thread.sleep(i * 120L)
+                        probe(u)
+                    },
+                )
             }
             val end = System.currentTimeMillis() + limitMs
             repeat(urls.size) {

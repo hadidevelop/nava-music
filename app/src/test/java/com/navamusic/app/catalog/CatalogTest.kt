@@ -49,12 +49,17 @@ class CatalogTest {
         assertEquals("https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3", c.byId.getValue("a1").audioUrl)
     }
 
-    @Test fun shippedCatalogIsEmptyAndValid() {
+    // The catalog in the repo (songs from the owner's bot) reads cleanly:
+    // every song has its audio and a unique id, and nothing is dropped.
+    @Test fun shippedCatalogIsValid() {
         val f = listOf(File("../catalog/catalog.json"), File("catalog/catalog.json")).first { it.exists() }
+        val raw = org.json.JSONObject(f.readText()).getJSONArray("items")
         val c = CatalogJson.parse(f.readText())
-        assertTrue(c.isEmpty)
+        assertEquals(raw.length(), c.items.size)
+        assertEquals(c.items.size, c.items.map { it.id }.toSet().size)
+        assertTrue(c.items.all { it.audioUrl.startsWith("https://") })
         val idx = listOf(File("../catalog/covers-index.json"), File("catalog/covers-index.json")).first { it.exists() }
-        assertTrue(com.navamusic.app.art.CoverSearchJson.coverIndex(idx.readText()).isEmpty())
+        com.navamusic.app.art.CoverSearchJson.coverIndex(idx.readText())
     }
 
     @Test fun mirrorFallback() {
