@@ -9,7 +9,8 @@
       "album": "Marg [Single]",
       "audioUrl": "media/amir-tataloo-reza-pishro-marg.mp3",
       "durationSec": 385,
-      "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg"
+      "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg",
+      "rev": "0a65c58704921fb8d5e22240b39d979dc9996da7"
     },
     {
       "id": "mehrad-hidden-nakhla",
@@ -17,9 +18,11 @@
       "artist": "Mehrad Hidden",
       "album": "",
       "audioUrl": "media/mehrad-hidden-nakhla.m4a",
-      "durationSec": 283
+      "durationSec": 283,
+      "rev": "3496c820468a42caa518cd0d74ec9c547f13889f"
     }
   ],
   "playlists": [],
-  "sections": []
+  "sections": [],
+  "serial": 3
 }
