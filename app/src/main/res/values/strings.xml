@@ -225,4 +225,12 @@
     <string name="cover_reset">برگرداندن کاور قبلی</string>
     <string name="cover_changed">کاور عوض شد</string>
     <string name="cover_failed">این عکس باز نشد</string>
+    <string name="settings_sub_appearance">رنگ، زبان و حس برنامه</string>
+    <string name="settings_sub_playback">صدا و رفتن از یک آهنگ به آهنگ بعدی</string>
+    <string name="settings_sub_library">آهنگ‌های روی گوشی، کاورها و سابقه</string>
+    <string name="settings_haptics_sub">لرزش کوتاه هنگام لمس دکمه‌ها</string>
+    <string name="settings_equalizer_sub">تنظیم صدا و تقویت بیس</string>
+    <string name="settings_clear_history_sub">پخش‌های اخیر و پرپخش‌ها پاک می‌شوند</string>
+    <string name="settings_nava_refresh">به‌روزرسانی آهنگ‌های نوا</string>
+    <string name="settings_nava_refresh_sub">فهرست تازهٔ آهنگ‌های نوا گرفته می‌شود</string>
 </resources>

@@ -225,4 +225,12 @@
     <string name="cover_reset">Restore the previous cover</string>
     <string name="cover_changed">Cover changed</string>
     <string name="cover_failed">Couldn’t open that image</string>
+    <string name="settings_sub_appearance">Colors, language and feel</string>
+    <string name="settings_sub_playback">Sound and moving between songs</string>
+    <string name="settings_sub_library">Songs on the phone, covers and history</string>
+    <string name="settings_haptics_sub">A short buzz when you tap buttons</string>
+    <string name="settings_equalizer_sub">Shape the sound and boost the bass</string>
+    <string name="settings_clear_history_sub">Recent and most played are cleared</string>
+    <string name="settings_nava_refresh">Refresh Nava songs</string>
+    <string name="settings_nava_refresh_sub">Gets the latest list of Nava songs</string>
 </resources>
