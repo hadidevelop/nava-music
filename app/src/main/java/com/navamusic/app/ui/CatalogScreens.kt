@@ -227,7 +227,7 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
             vm.player.queueCatalog(listOf(item), next = false); vm.toast(res.getString(R.string.queue_added)); onDismiss()
         }
         if (Nava.config.flag("artistPages") && item.artist.isNotBlank()) {
-            MenuRow(Ic.artist, stringResource(R.string.action_go_artist)) { vm.nav.push(Screen.CatalogArtist(item.artist)); onDismiss() }
+            MenuRow(Ic.person, stringResource(R.string.action_go_artist)) { vm.nav.push(Screen.CatalogArtist(item.artist)); onDismiss() }
         }
         if (Nava.config.flag("downloads")) when {
             item.id in downloaded -> MenuRow(Ic.delete, stringResource(R.string.nava_remove_download)) { Nava.downloads.remove(item.id); onDismiss() }
