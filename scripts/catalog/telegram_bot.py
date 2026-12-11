@@ -153,6 +153,14 @@ def main():
         offset = int(open(OFFSET_FILE).read().strip() or 0)
     except Exception:
         pass
+    # getUpdates is refused while a webhook is set on the bot ("Conflict").
+    try:
+        hook = call("getWebhookInfo")
+        if hook.get("url"):
+            call("deleteWebhook", drop_pending_updates="false")
+            print("removed the bot's webhook so getUpdates can read messages")
+    except Exception as e:
+        print(clean(e))
     updates = call("getUpdates", offset=offset, timeout=0, allowed_updates=json.dumps(["message"]))
     added = 0
     for u in updates:
