@@ -24,6 +24,9 @@ concurrency:
 
 env:
   GRADLE_VERSION: '9.9.3'
+  # SHA-256 of the release signing certificate. A tag build fails unless every
+  # APK is signed with exactly this certificate.
+  RELEASE_CERT_SHA256: 53018395dd0e6dec183419731277e3ddcf6304d55e82c6da7fee52d2b793ef36
 
 jobs:
   build:
@@ -63,7 +66,7 @@ jobs:
           fi
 
       - name: Unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: scripts/ci/gradle-retry.sh :app:testDebugUnitTest
 
       - name: Build release APKs
         env:
@@ -73,7 +76,7 @@ jobs:
           # Optional: Spotify cover search (empty when the secrets are not set).
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: scripts/ci/gradle-retry.sh :app:assembleRelease
 
       - name: Name and check the APKs
         run: |
@@ -87,7 +90,16 @@ jobs:
             f=$(ls app/build/outputs/apk/release/app-$abi-release*.apk | head -1)
             dest="out/NavaMusic-$VERSION-$abi-release.apk"
             cp "$f" "$dest"
-            if [ -n "${NAVA_KEYSTORE_FILE:-}" ]; then "$APKSIGNER" verify --print-certs "$dest" | head -3; fi
+            if [ -n "${NAVA_KEYSTORE_FILE:-}" ]; then
+              certs=$("$APKSIGNER" verify --verbose --print-certs "$dest") || { echo "::error::$dest: signature does not verify"; exit 1; }
+              echo "$certs" | grep -E 'Verified using|certificate (DN|SHA-256)'
+              if echo "$certs" | grep -q 'CN=Android Debug'; then echo "::error::$dest is signed with a debug key"; exit 1; fi
+              digests=$(echo "$certs" | grep -oP 'certificate SHA-256 digest: \K[0-9a-f]+' | sort -u)
+              if [ "$digests" != "$RELEASE_CERT_SHA256" ]; then echo "::error::$dest certificate ($digests) is not the release certificate"; exit 1; fi
+              echo "$dest: signed with the release certificate"
+            elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::No release key on a tag build"; exit 1
+            fi
           done
           (cd out && sha256sum *.apk > SHA256SUMS)
           cat out/SHA256SUMS
