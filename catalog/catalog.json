@@ -10,6 +10,14 @@
       "audioUrl": "media/amir-tataloo-reza-pishro-marg.mp3",
       "durationSec": 385,
       "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg"
+    },
+    {
+      "id": "mehrad-hidden-nakhla",
+      "title": "Nakhla",
+      "artist": "Mehrad Hidden",
+      "album": "",
+      "audioUrl": "media/mehrad-hidden-nakhla.m4a",
+      "durationSec": 283
     }
   ],
   "playlists": [],
