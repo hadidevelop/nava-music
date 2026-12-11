@@ -89,9 +89,10 @@ def main():
         with open(cover_path, "wb") as f:
             f.write(embedded[0])
     cat = nc.load(nc.CATALOG)
-    if any(i["id"] == sid for i in cat["items"]):
-        print(f"replacing existing item {sid}")
-        cat["items"] = [i for i in cat["items"] if i["id"] != sid]
+    for where in ("items", "hiddenItems", "scheduled"):
+        if any(i["id"] == sid for i in cat.get(where, [])):
+            print(f"replacing existing item {sid}")
+            cat[where] = [i for i in cat[where] if i["id"] != sid]
 
     def publish(path, name):
         if o.dry_run:

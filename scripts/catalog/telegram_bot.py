@@ -16,6 +16,15 @@ The caption may set fields, one per line:
     album: ...      (or  آلبوم: ...)
     genre: ...      (or  سبک: ...)
     section: new    (or  بخش: new)
+    year: 2024      (or  سال: 2024)
+    schedule: 2026-12-20 18:30   (or  زمان: ...; Tehran time, published then)
+    explicit: yes   (or  بزرگسال: بله)
+    hidden: yes     (or  پنهان: بله)
+
+Files sent together (a Telegram album) share the caption of the first one.
+Commands, buttons and answers to the bot's questions go to admin.py (the
+admin panel). Owners are the ids in TELEGRAM_ALLOWED_IDS; more owners and
+editors are listed in bot/roles.json (see roles.py).
 
 Environment: TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_IDS (comma separated
 numeric ids), optional TELEGRAM_HOST (repo or release, default repo),
@@ -41,6 +50,11 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import navacat as nc  # noqa: E402
+import tg  # noqa: E402
+import admin  # noqa: E402
+import catalogops as co  # noqa: E402
+import repo  # noqa: E402
+import roles  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
 LIMIT = 20 * 1024 * 1024  # Bot API download limit
@@ -56,7 +70,13 @@ KEYS = {
     "album": "album", "آلبوم": "album",
     "genre": "genre", "سبک": "genre",
     "section": "section", "بخش": "section",
+    "year": "year", "سال": "year",
+    "schedule": "schedule", "زمان": "schedule", "زمان انتشار": "schedule",
+    "explicit": "explicit", "بزرگسال": "explicit",
+    "hidden": "hidden", "پنهان": "hidden",
 }
+YES = {"yes", "y", "true", "1", "بله", "آره", "اره"}
+GROUP_CAPTIONS = {}
 
 
 def clean(text):
@@ -119,29 +139,16 @@ def git(*args, check=True):
     return r
 
 
-def publish(message):
-    """Commits catalog changes and pushes them to main; True when pushed."""
-    git("add", "catalog")
-    if git("diff", "--cached", "--quiet", check=False).returncode == 0:
-        return False
-    git("commit", "-m", message)
-    last = None
-    for attempt in range(4):
-        try:
-            git("pull", "--rebase", "--autostash", "origin", "main")
-            git("push", "origin", "HEAD:main")
-            purge()
-            return True
-        except RuntimeError as e:
-            last = e
-            time.sleep(3 + attempt * 3)
-    # Leave the tree as main has it, so the next song starts clean.
-    git("rebase", "--abort", check=False)
-    git("reset", "--hard", "origin/main", check=False)
-    raise last
+def publish(message, change=None):
+    """Commits catalog changes and pushes them to main; True when pushed.
+    The commit is one change for /undo."""
+    sha = repo.commit(["catalog"], message, change or repo.new_change_id())
+    if sha:
+        purge()
+    return bool(sha)
 
 
-def pin(song_id):
+def pin(song_id, change=None):
     """Points the song at the commit that holds its files, so every mirror
     serves it even while a CDN still has an older "main". Best effort."""
     try:
@@ -152,7 +159,7 @@ def pin(song_id):
                 i["rev"] = sha
         cat["serial"] = int(cat.get("serial", 0)) + 1
         nc.save(nc.CATALOG, cat)
-        publish(f"catalog: pin {song_id}")
+        publish(f"catalog: pin {song_id}", change)
     except Exception as e:
         print(clean(e))
         undo_local()
@@ -264,19 +271,26 @@ class Retry(Exception):
     """Publishing failed on our side; the message is read again next time."""
 
 
-def handle(msg):
+def role_of(user):
+    return roles.role_of(user, TOKEN, ALLOWED)
+
+
+def handle(msg, bot_id=None):
     chat = msg["chat"]["id"]
     mid = msg["message_id"]
     sender = (msg.get("from") or {}).get("id")
-    if sender not in ALLOWED:
-        print(f"ignored a message from a user who is not allowed ({sender})")
+    role = role_of(sender)
+    if role is None:
+        print("ignored a message from a user who is not allowed")
+        return False
+    if admin.handle_update_message(msg, role, bot_id):
         return False
     media = audio_of(msg)
     if media is None:
         if msg.get("document") or msg.get("voice") or msg.get("video") or msg.get("video_note"):
             reply(chat, mid, "فقط فایل صوتی (MP3، M4A، FLAC یا OGG) پذیرفته می‌شود.")
         elif msg.get("text", "").strip():
-            reply(chat, mid, "یک فایل صوتی بفرست تا به آهنگ‌های نوا اضافه شود. در توضیح می‌توانی بنویسی:\nعنوان: ...\nخواننده: ...")
+            reply(chat, mid, "یک فایل صوتی بفرست تا به آهنگ‌های نوا اضافه شود. در توضیح می‌توانی بنویسی:\nعنوان: ...\nخواننده: ...\nپنل مدیریت: /admin")
         return False
     size = media.get("file_size") or 0
     if size > LIMIT:
@@ -285,6 +299,20 @@ def handle(msg):
     name = media.get("file_name") or "song.mp3"
     ext = os.path.splitext(name)[1].lower() or ".mp3"
     fields = parse_caption(msg.get("caption"))
+    group = msg.get("media_group_id")
+    if group:
+        # Files sent together share the first caption; a title is per file.
+        if fields:
+            GROUP_CAPTIONS[group] = {k: v for k, v in fields.items() if k != "title"}
+        for k, v in GROUP_CAPTIONS.get(group, {}).items():
+            fields.setdefault(k, v)
+    when = None
+    if fields.get("schedule"):
+        try:
+            when = co.parse_time(fields["schedule"])
+        except ValueError as e:
+            reply(chat, mid, "منتشر نشد: " + str(e))
+            return False
     if "title" not in fields and media.get("title"):
         fields["title"] = media["title"]
     if "artist" not in fields and media.get("performer"):
@@ -350,8 +378,29 @@ def handle(msg):
                 pass
     title = item.get("title") or fields.get("title") or ""
     artist = item.get("artist") or fields.get("artist") or ""
+    extra = []
+    if item.get("id"):
+        try:
+            cat = nc.load(nc.CATALOG)
+            if fields.get("year"):
+                cat = co.edit_field(cat, item["id"], "year", fields["year"])
+            if fields.get("explicit", "").strip().lower() in YES:
+                cat = co.set_flag(cat, item["id"], "explicit", True)
+                extra.append("محتوای بزرگسال")
+            if when is not None:
+                cat = co.schedule(cat, item["id"], when)
+                extra.append("زمان انتشار: " + when.strftime("%Y-%m-%d %H:%M") + " تهران")
+            elif fields.get("hidden", "").strip().lower() in YES:
+                cat = co.hide(cat, item["id"], True)
+                extra.append("پنهان (با /songs آشکار می‌شود)")
+            nc.save(nc.CATALOG, cat)
+        except ValueError as e:
+            undo_local()
+            reply(chat, mid, "منتشر نشد: " + str(e))
+            return False
+    change = repo.new_change_id()
     try:
-        pushed = publish(f"catalog: {artist} - {title} (Telegram)")
+        pushed = publish(f"catalog: {artist} - {title} (Telegram)", change)
     except Exception as e:
         print(clean(e))
         undo_local()
@@ -361,13 +410,15 @@ def handle(msg):
         reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
         return False
     if item.get("id"):
-        pin(item["id"])
+        pin(item["id"], change)
     cover_note = {
         "file": "کاور: از خود فایل",
         "telegram": "کاور: تصویر تلگرامِ همین فایل",
         "online": "کاور: کاور همین آهنگ از اینترنت",
     }.get(cover_from if item.get("coverUrl") else None, "بدون کاور (کاور مطمئنی پیدا نشد)")
-    reply(chat, mid, f"منتشر شد: {title} - {artist}\n{cover_note}\nچند دقیقهٔ دیگر در برنامه دیده می‌شود.")
+    head = "ذخیره شد" if extra else "منتشر شد"
+    tail = "\n".join(extra) if extra else "چند دقیقهٔ دیگر در برنامه دیده می‌شود."
+    reply(chat, mid, f"{head}: {title} - {artist}\n{cover_note}\n{tail}")
     return True
 
 
@@ -377,6 +428,10 @@ def main():
         return
     me = call("getMe")
     print(f"bot: @{me.get('username')}")
+    bot_id = me.get("id")
+    admin.SECRET = TOKEN
+    admin.ALLOWED = set(ALLOWED)
+    tg.set_commands(admin.COMMANDS)
     # getUpdates is refused while a webhook is set on the bot.
     hook = call("getWebhookInfo")
     if hook.get("url"):
@@ -392,7 +447,11 @@ def main():
     while True:
         wait = int(max(0, min(50, end - time.time())))
         try:
-            updates = call("getUpdates", http_timeout=wait + 15, offset=offset, timeout=wait, allowed_updates=json.dumps(["message"]))
+            admin.run_schedule(sorted(ALLOWED))
+        except Exception as e:
+            print(clean(e))
+        try:
+            updates = call("getUpdates", http_timeout=wait + 15, offset=offset, timeout=wait, allowed_updates=json.dumps(["message", "callback_query"]))
         except RuntimeError as e:
             print(e)
             if time.time() >= end:
@@ -403,9 +462,16 @@ def main():
         for u in updates:
             seen += 1
             msg = u.get("message")
+            cq = u.get("callback_query")
+            if cq:
+                role = role_of((cq.get("from") or {}).get("id"))
+                if role is None:
+                    tg.answer(cq["id"])
+                else:
+                    admin.handle_callback_query(cq, role)
             if msg:
                 try:
-                    added += 1 if handle(msg) else 0
+                    added += 1 if handle(msg, bot_id) else 0
                 except Retry:
                     # Not past this message: the next run reads it again.
                     retry = True

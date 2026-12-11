@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "serial": 1,
+  "updated": "2026-12-12T00:00:00Z",
+  "update": {
+    "latestVersionCode": 0,
+    "latestVersionName": "",
+    "minVersionCode": 0,
+    "apkUrl": "",
+    "notes": ""
+  },
+  "maintenance": {
+    "enabled": false,
+    "message": ""
+  },
+  "killSwitch": {
+    "enabled": false,
+    "message": ""
+  },
+  "flags": {},
+  "defaults": {},
+  "home": {
+    "order": [
+      "featured",
+      "pinned",
+      "mix",
+      "most",
+      "added",
+      "shelves"
+    ]
+  },
+  "mirrors": {
+    "order": [],
+    "disabled": []
+  },
+  "coverSources": {
+    "disabled": []
+  },
+  "messages": [],
+  "changelog": []
+}
