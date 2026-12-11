@@ -141,6 +141,23 @@ def publish(message):
     raise last
 
 
+def pin(song_id):
+    """Points the song at the commit that holds its files, so every mirror
+    serves it even while a CDN still has an older "main". Best effort."""
+    try:
+        sha = git("rev-parse", "HEAD").stdout.strip()
+        cat = nc.load(nc.CATALOG)
+        for i in cat["items"]:
+            if i["id"] == song_id:
+                i["rev"] = sha
+        cat["serial"] = int(cat.get("serial", 0)) + 1
+        nc.save(nc.CATALOG, cat)
+        publish(f"catalog: pin {song_id}")
+    except Exception as e:
+        print(clean(e))
+        undo_local()
+
+
 def undo_local():
     git("reset", "--hard", "HEAD", check=False)
     git("clean", "-fdq", "catalog", check=False)
@@ -343,6 +360,8 @@ def handle(msg):
     if not pushed:
         reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
         return False
+    if item.get("id"):
+        pin(item["id"])
     cover_note = {
         "file": "کاور: از خود فایل",
         "telegram": "کاور: تصویر تلگرامِ همین فایل",

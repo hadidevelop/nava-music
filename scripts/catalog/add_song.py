@@ -120,6 +120,8 @@ def main():
         sec["items"] = [sid] + [x for x in sec.get("items", []) if x != sid]
     import datetime
     cat["updated"] = datetime.date.today().isoformat()
+    # The app takes the copy with the highest serial when mirrors disagree.
+    cat["serial"] = int(cat.get("serial", 0)) + 1
     if not o.dry_run:
         nc.save(nc.CATALOG, cat)
         # A catalog song's cover also serves the phone-songs cover index.
