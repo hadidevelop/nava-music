@@ -235,4 +235,6 @@
     <string name="settings_nava_refresh_sub">Gets the latest list of Nava songs</string>
     <string name="option_on">On</string>
     <string name="option_off">Off</string>
+    <string name="home_daily_mix">Daily Mix</string>
+    <string name="home_daily_mix_sub">New every day</string>
 </resources>

@@ -40,6 +40,7 @@ object Nava {
     val library: Library by lazy { Library(app, scope) }
     val player: PlayerConnection by lazy { PlayerConnection(app, scope) }
     val catalog: com.navamusic.app.catalog.CatalogRepository by lazy { com.navamusic.app.catalog.CatalogRepository(app, scope) }
+    val catalogPlays: com.navamusic.app.catalog.CatalogPlays by lazy { com.navamusic.app.catalog.CatalogPlays(app, scope) }
     val downloads: com.navamusic.app.catalog.Downloads by lazy { com.navamusic.app.catalog.Downloads(app, scope) }
 
     // The streaming cache for catalog songs (least recently played goes first).

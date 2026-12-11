@@ -147,8 +147,14 @@ class PlaybackService : MediaSessionService() {
                         launch(Dispatchers.IO) { runCatching { Nava.db.dao().countPlay(songId, now) } }
                     }
                     applyFade(pos, dur)
-                } else if (player.volume != 1f) {
-                    player.volume = 1f
+                } else {
+                    // A Nava song counts for Home's most played the same way.
+                    val catId = MediaItems.catalogId(item)
+                    if (catId != null && !counted && dur > 0 && pos >= minOf(30_000L, dur / 2)) {
+                        counted = true
+                        Nava.catalogPlays.count(catId, System.currentTimeMillis())
+                    }
+                    if (player.volume != 1f) player.volume = 1f
                 }
                 delay(if (Settings.value.crossfadeSec > 0) 100 else 1000)
             }
