@@ -169,7 +169,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
                 Box(Modifier.fillMaxSize().background(bg).then(if (whole) Modifier.hazeSource(hazeState) else Modifier)) {
                 when (screen) {
                     Screen.Home -> HomeScreen(vm, onMore, onGrant = onGrant, onItemMore = { catMenu = it })
-                    Screen.New -> NewScreen(vm, onMore)
+                    Screen.New -> NewScreen(vm) { catMenu = it }
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)
                     is Screen.LibSection -> LibrarySectionScreen(vm, screen.tab, onMore, onGrant)
                     is Screen.CatalogPlaylist -> CatalogPlaylistScreen(vm, screen.id) { catMenu = it }
