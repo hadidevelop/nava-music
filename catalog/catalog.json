@@ -1,7 +1,17 @@
 {
   "version": 1,
-  "updated": "2026-12-10",
-  "items": [],
+  "updated": "2026-12-11",
+  "items": [
+    {
+      "id": "amir-tataloo-reza-pishro-marg",
+      "title": "Marg",
+      "artist": "Amir Tataloo & Reza Pishro",
+      "album": "Marg [Single]",
+      "audioUrl": "media/amir-tataloo-reza-pishro-marg.mp3",
+      "durationSec": 385,
+      "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg"
+    }
+  ],
   "playlists": [],
   "sections": []
 }
