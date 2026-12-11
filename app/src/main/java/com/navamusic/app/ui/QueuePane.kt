@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.navamusic.app.ui
 
 import androidx.compose.animation.core.Animatable
