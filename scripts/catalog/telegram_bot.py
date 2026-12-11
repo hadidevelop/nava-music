@@ -39,6 +39,8 @@ sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import navacat as nc  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
 LIMIT = 20 * 1024 * 1024  # Bot API download limit
@@ -153,6 +155,82 @@ def purge():
             print(f"jsDelivr purge of {path}: {e}")
 
 
+VERSION_WORDS = ["remix", "rmx", "live", "acoustic", "instrumental", "karaoke", "cover", "sped up", "slowed", "mashup",
+                 "unplugged", "demo", "ریمیکس", "رمیکس", "لایو", "اجرای زنده", "بی کلام", "بیکلام", "آکوستیک", "کاور"]
+
+
+def _versions(s):
+    k = " " + nc.norm(s) + " "
+    return {w for w in VERSION_WORDS if " " + nc.norm(w) + " " in k}
+
+
+def _base(s):
+    import re
+    s = re.sub(r"[\[(].*?[\])]", " ", s or "")
+    s = re.sub(r"(?i)\s(feat|ft)\.?\s.*", "", s)
+    return nc.norm(s)
+
+
+def _artists(s):
+    import re
+    parts = re.split(r"(?i)\s(?:feat|ft|featuring|x|and|&|و)\.?\s|[,&،/;]", s or "")
+    return {nc.norm(p) for p in parts if nc.norm(p)}
+
+
+def strict_match(artist, title, their_artist, their_title):
+    """Exact song only: same title (brackets and feat. aside), a shared
+    artist, and no remix/live/other version on either side unless both."""
+    if not _base(title) or _base(title) != _base(their_title):
+        return False
+    if _versions(title) != _versions(their_title):
+        return False
+    return bool(_artists(artist) & _artists(their_artist)) or nc.norm(artist) == nc.norm(their_artist)
+
+
+def online_cover(artist, title, dest):
+    """The exact song's cover from iTunes or Deezer, or None when unsure."""
+    q = urllib.parse.quote(f"{artist} {title}")
+    tries = [
+        (f"https://itunes.apple.com/search?entity=song&limit=15&term={q}",
+         lambda j: [(r.get("artistName", ""), r.get("trackName", ""), (r.get("artworkUrl100") or "").replace("100x100bb", "600x600bb")) for r in j.get("results", [])]),
+        (f"https://api.deezer.com/search?limit=15&q={q}",
+         lambda j: [((r.get("artist") or {}).get("name", ""), r.get("title", ""), (r.get("album") or {}).get("cover_xl") or "") for r in j.get("data", [])]),
+    ]
+    for url, pick in tries:
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                rows = pick(json.loads(r.read()))
+        except Exception as e:
+            print(f"cover search: {e}")
+            continue
+        for a, t, art in rows:
+            if art.startswith("http") and "/images/artist/" not in art and "/cover//" not in art and strict_match(artist, title, a, t):
+                try:
+                    with urllib.request.urlopen(art, timeout=15) as r, open(dest, "wb") as f:
+                        data = r.read()
+                        if len(data) < 2000:
+                            continue
+                        f.write(data)
+                    return dest
+                except Exception as e:
+                    print(f"cover download: {e}")
+    return None
+
+
+def telegram_thumb(media, dest):
+    """The largest thumbnail Telegram has for the audio, saved to dest."""
+    thumbs = [t for t in (media.get("thumbnail"), media.get("thumb")) if t]
+    if not thumbs:
+        return None
+    best = max(thumbs, key=lambda t: (t.get("width") or 0) * (t.get("height") or 0))
+    try:
+        download(best["file_id"], dest)
+        return dest
+    except Exception as e:
+        print(clean(e))
+        return None
+
+
 def audio_of(msg):
     media = msg.get("audio")
     if media is not None:
@@ -203,7 +281,33 @@ def handle(msg):
         print(clean(e))
         reply(chat, mid, "منتشر نشد: دانلود فایل از تلگرام ممکن نشد. دوباره بفرست.")
         return False
+    # The cover: the one inside the file, else Telegram's picture of the
+    # audio, else the exact song's cover online; none when unsure.
+    cover_from = None
+    cover_path = None
+    try:
+        import add_song
+        tags, _, embedded = add_song.read_tags(path)
+    except BaseException as e:
+        tags, embedded = {}, None
+        print(f"tags: {e}")
+    if embedded:
+        cover_from = "file"
+    else:
+        cover_path = telegram_thumb(media, os.path.join(tmp, "thumb.jpg"))
+        if cover_path:
+            cover_from = "telegram"
+        else:
+            a = fields.get("artist") or tags.get("artist") or ""
+            t = fields.get("title") or tags.get("title") or ""
+            if a and t:
+                cover_path = online_cover(a, t, os.path.join(tmp, "online.jpg"))
+                if cover_path:
+                    cover_from = "online"
+    print(f"cover: {cover_from or 'none'}")
     cmd = [sys.executable, os.path.join(HERE, "add_song.py"), path, "--host", HOST]
+    if cover_path:
+        cmd += ["--cover", cover_path]
     for k in ("title", "artist", "album", "genre", "section"):
         if k in fields:
             cmd += ["--" + k, fields[k]]
@@ -239,7 +343,12 @@ def handle(msg):
     if not pushed:
         reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
         return False
-    reply(chat, mid, f"منتشر شد: {title} - {artist}\nچند دقیقهٔ دیگر در برنامه دیده می‌شود.")
+    cover_note = {
+        "file": "کاور: از خود فایل",
+        "telegram": "کاور: تصویر تلگرامِ همین فایل",
+        "online": "کاور: کاور همین آهنگ از اینترنت",
+    }.get(cover_from if item.get("coverUrl") else None, "بدون کاور (کاور مطمئنی پیدا نشد)")
+    reply(chat, mid, f"منتشر شد: {title} - {artist}\n{cover_note}\nچند دقیقهٔ دیگر در برنامه دیده می‌شود.")
     return True
 
 
