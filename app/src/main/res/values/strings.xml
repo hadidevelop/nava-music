@@ -14,7 +14,6 @@
     <string name="home_mixes">میکس‌های تو</string>
     <string name="home_most_played">بیشترین پخش</string>
     <string name="home_shuffle_all">پخش تصادفی همه</string>
-    <string name="home_play_link">پخش از لینک</string>
     <string name="home_fresh">تازه‌ها</string>
     <string name="home_see_all">همه</string>
     <string name="mix_daily">میکس روزانه</string>
@@ -81,7 +80,7 @@
     <string name="player_equalizer">اکولایزر</string>
     <string name="player_buffering">در حال بارگیری</string>
     <string name="player_error">این آهنگ پخش نشد</string>
-    <string name="player_error_link">پخش نشد. اینترنت را چک کن، یا شاید لینک مستقیم فایل صوتی نیست.</string>
+    <string name="player_error_network">پخش نشد. اتصال اینترنت را بررسی کن.</string>
     <string name="player_queue_empty">چیزی در صف نیست</string>
     <string name="player_clear_upcoming">پاک کردن بعدی‌ها</string>
     <string name="cd_play">پخش</string>
@@ -170,16 +169,6 @@
     <string name="empty_playlists">هنوز پلی‌لیستی نساخته‌ای.</string>
     <string name="empty_recent">هنوز چیزی گوش نداده‌ای</string>
     <string name="empty_folder">این‌جا آهنگی نیست</string>
-    <string name="link_title">پخش از لینک</string>
-    <string name="link_hint">https://example.com/song.mp3</string>
-    <string name="link_body">لینک مستقیم فایل صوتی (MP3 یا M4A) را این‌جا بگذار.</string>
-    <string name="link_play">پخش</string>
-    <string name="link_queue">افزودن به صف</string>
-    <string name="link_invalid">این لینک معتبر نیست</string>
-    <string name="link_recent">لینک‌های اخیر</string>
-    <string name="link_paste">چسباندن</string>
-    <string name="link_saving">در حال ذخیره در پوشهٔ Music/Nava</string>
-    <string name="link_save_failed">ذخیره ممکن نشد</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="unknown_album">آلبوم ناشناس</string>
     <string name="lyrics_imported">متن ترانه اضافه شد</string>
@@ -236,4 +225,16 @@
     <string name="cover_reset">برگرداندن کاور قبلی</string>
     <string name="cover_changed">کاور عوض شد</string>
     <string name="cover_failed">این عکس باز نشد</string>
+    <string name="settings_sub_appearance">رنگ، زبان و حس برنامه</string>
+    <string name="settings_sub_playback">صدا و رفتن از یک آهنگ به آهنگ بعدی</string>
+    <string name="settings_sub_library">آهنگ‌های روی گوشی، کاورها و سابقه</string>
+    <string name="settings_haptics_sub">لرزش کوتاه هنگام لمس دکمه‌ها</string>
+    <string name="settings_equalizer_sub">تنظیم صدا و تقویت بیس</string>
+    <string name="settings_clear_history_sub">پخش‌های اخیر و پرپخش‌ها پاک می‌شوند</string>
+    <string name="settings_nava_refresh">به‌روزرسانی آهنگ‌های نوا</string>
+    <string name="settings_nava_refresh_sub">فهرست تازهٔ آهنگ‌های نوا گرفته می‌شود</string>
+    <string name="option_on">روشن</string>
+    <string name="option_off">خاموش</string>
+    <string name="home_daily_mix">میکس روزانه</string>
+    <string name="home_daily_mix_sub">هر روز تازه</string>
 </resources>

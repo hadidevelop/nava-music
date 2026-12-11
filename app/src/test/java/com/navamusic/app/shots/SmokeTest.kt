@@ -94,9 +94,16 @@ class SmokeTest {
             rule.waitForIdle()
             click("اکولایزر")
             rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
-            click("روشن")
+            // Theme opens its sheet of choices; picking one closes it.
+            fun pick(row: String, choice: String) {
+                click(row)
+                rule.onAllNodes(androidx.compose.ui.test.hasText(choice) and androidx.compose.ui.test.isSelectable())[0].performClick()
+                rule.mainClock.advanceTimeBy(1000)
+                rule.waitForIdle()
+            }
+            pick("پوسته", "روشن")
             rule.onRoot().captureRoboImage("$out/7-settings-light.png")
-            click("تیره")
+            pick("پوسته", "تیره")
 
             // The player sheet with a made-up state (no service here).
             val items = songs.take(6).map { com.navamusic.app.playback.MediaItems.of(it) }

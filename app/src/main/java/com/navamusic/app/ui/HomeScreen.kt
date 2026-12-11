@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.navamusic.app.R
-import com.navamusic.app.data.Mix
 import com.navamusic.app.data.Song
 import java.util.Calendar
 
@@ -45,112 +44,95 @@ fun greeting(): String {
     )
 }
 
+// Home: the Nava songs only (the songs the owner publishes): today's mix,
+// the most played ones on this phone and the newest ones, then the owner's
+// own shelves. Songs on the phone are in the library. Everything here comes
+// from the cached catalog, so it shows offline and at once.
 @Composable
-fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
-    val lib by vm.library.collectAsState()
-    val mixes by vm.mixes.collectAsState()
-    val recent by vm.recent.collectAsState()
-    val most by vm.mostPlayed.collectAsState()
-    val catalog by com.navamusic.app.Nava.catalog.flow.collectAsState()
+fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
+    val state by com.navamusic.app.Nava.catalog.flow.collectAsState()
+    val plays by com.navamusic.app.Nava.catalogPlays.flow.collectAsState()
     val ui by vm.player.flow.collectAsState()
     val tracker = rememberEnterTracker()
     LaunchedEffect(Unit) { com.navamusic.app.Nava.catalog.refresh() }
     val currentCat = com.navamusic.app.playback.MediaItems.catalogId(ui.current)
-    val currentId = com.navamusic.app.playback.MediaItems.songId(ui.current)
     val list = rememberLazyListState()
     val title = stringResource(R.string.nav_home)
+    val c = state.catalog
+    val items = c?.items.orEmpty()
+    val day = remember { com.navamusic.app.catalog.NavaHome.today() }
+    val mix = remember(items, day) { com.navamusic.app.catalog.NavaHome.dailyMix(items, day) }
+    val most = remember(items, plays) { com.navamusic.app.catalog.NavaHome.mostPlayed(items, plays) }
+    val added = remember(items) { com.navamusic.app.catalog.NavaHome.recentlyAdded(items) }
 
     TabPage(title, list) { collapse ->
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "head") {
             LargeTitle(title, subtitle = greeting(), collapse = collapse) {
-                GlassCircle(Ic.link, stringResource(R.string.home_play_link), onClick = onLink)
                 GlassCircle(Ic.settings, stringResource(R.string.settings_title)) { vm.nav.push(Screen.SettingsScreen) }
             }
         }
-
-        // Nava songs first, then what is on the phone.
-        catalogHome(vm, catalog, currentCat, ui.isPlaying, onItemMore)
-        item(key = "phoneH") { SectionHeader(stringResource(R.string.phone_songs), action = stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.Library) } }
-
-        if (!lib.hasPermission && !lib.loading) {
-            item(key = "perm") {
-                EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body),
-                    Modifier.enterAnim(tracker, "perm", 0), action = stringResource(R.string.action_grant), onAction = onGrant)
-            }
-        } else if (lib.songs.isEmpty() && !lib.loading) {
-            item(key = "empty") {
-                EmptyState(Ic.library, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body),
-                    Modifier.enterAnim(tracker, "empty", 0), action = stringResource(R.string.home_play_link), onAction = onLink)
-            }
-        } else if (lib.songs.isNotEmpty()) {
-            // Top picks: shuffle-all and the mixes as big colored cards.
-            item(key = "picks") {
-                val seed = remember(lib.songs.size) { lib.songs[(lib.songs.size * 7 / 13).coerceIn(0, lib.songs.size - 1)] }
-                LazyRow(Modifier.enterAnim(tracker, "picks", 1), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    item(key = "all") {
-                        TopPickCard(
-                            stringResource(R.string.home_top_pick_caption), stringResource(R.string.home_shuffle_all), stringResource(R.string.home_shuffle_sub),
-                            songArt(seed), Brand.Accent,
-                            onClick = { vm.player.playSongs(lib.songs, shuffle = true) }, onPlay = { vm.player.playSongs(lib.songs, shuffle = true) },
-                        )
-                    }
-                    itemsIndexed(mixes.take(6), key = { _, m -> "p" + m.id }) { _, m ->
-                        TopPickCard(
-                            mixSubtitle(m), mixTitle(m), m.songs.take(3).joinToString("، ") { it.title },
-                            songArt(m.songs.first()), mixColors(m)[1],
-                            onClick = { vm.nav.push(Screen.MixDetail(m.id)) }, onPlay = { vm.player.playSongs(m.songs) },
-                        )
-                    }
+        when {
+            c == null && state.loading -> item(key = "load") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.nava_loading), color = muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            c == null -> item(key = "fail") {
+                NoteCard(Ic.offline, stringResource(R.string.nava_offline_title), stringResource(R.string.nava_offline_body), stringResource(R.string.action_retry)) { com.navamusic.app.Nava.catalog.refresh(force = true) }
+            }
+            items.isEmpty() -> item(key = "empty") {
+                NoteCard(Ic.note, stringResource(R.string.nava_empty_title), stringResource(R.string.nava_empty_body), null, null)
+            }
+            else -> {
+                if (state.offline) item(key = "off") {
+                    NoteCard(Ic.offline, stringResource(R.string.nava_cached), null, stringResource(R.string.action_retry)) { com.navamusic.app.Nava.catalog.refresh(force = true) }
+                }
 
-            if (recent.isNotEmpty()) {
-                item(key = "recentH") { SectionHeader(stringResource(R.string.home_recent), Modifier.enterAnim(tracker, "recentH", 2), stringResource(R.string.home_more)) { vm.nav.push(Screen.Smart(SmartKind.RECENT)) } }
-                item(key = "recent") {
-                    LazyRow(Modifier.enterAnim(tracker, "recent", 3), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(recent.take(15), key = { _, s -> s.id }) { i, s ->
-                            AlbumTile(songArt(s), s.title, artistName(s.artist), { vm.player.playSongs(recent, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onMore(s) })
+                // Daily mix: one big card, then its songs.
+                mix.firstOrNull()?.let { first ->
+                    item(key = "mixCard") {
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).enterAnim(tracker, "mixCard", 1)) {
+                            TopPickCard(
+                                stringResource(R.string.home_daily_mix_sub), stringResource(R.string.home_daily_mix),
+                                mix.take(3).joinToString("، ") { it.artist },
+                                catalogArt(first), Brand.Accent,
+                                onClick = { vm.player.playCatalog(mix, 0) }, onPlay = { vm.player.playCatalog(mix, 0) },
+                                modifier = Modifier.fillMaxWidth(), width = 360.dp,
+                            )
+                        }
+                    }
+                    item(key = "mixRow") {
+                        LazyRow(Modifier.enterAnim(tracker, "mixRow", 2), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            itemsIndexed(mix, key = { _, it -> "m-" + it.id }) { i, it ->
+                                AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(mix, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                            }
                         }
                     }
                 }
-            }
 
-            val added = recentlyAdded(lib.albums).take(12)
-            if (added.isNotEmpty()) {
-                item(key = "addedH") { SectionHeader(stringResource(R.string.home_recently_added), Modifier.enterAnim(tracker, "addedH", 4), stringResource(R.string.home_more)) { vm.nav.push(Screen.LibSection(LibTab.ALBUMS)) } }
-                item(key = "added") {
-                    LazyRow(Modifier.enterAnim(tracker, "added", 5), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(added, key = { _, a -> a.id }) { _, a ->
-                            AlbumTile(ArtModel.OfSong(a.songs.first()), albumName(a.title), artistName(a.artist), { vm.nav.push(Screen.AlbumDetail(a.id)) }, Modifier.width(150.dp), 150.dp)
+                if (most.isNotEmpty()) {
+                    item(key = "mostH") { SectionHeader(stringResource(R.string.home_most_played), Modifier.enterAnim(tracker, "mostH", 3)) }
+                    itemsIndexed(most.take(8), key = { _, it -> "p-" + it.id }) { i, it ->
+                        CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(most, i) }, { onItemMore(it) }, index = i)
+                    }
+                }
+
+                if (added.isNotEmpty()) {
+                    item(key = "addedH") { SectionHeader(stringResource(R.string.home_recently_added), Modifier.enterAnim(tracker, "addedH", 5), stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.New) } }
+                    item(key = "added") {
+                        LazyRow(Modifier.enterAnim(tracker, "added", 6), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            itemsIndexed(added, key = { _, it -> "a-" + it.id }) { i, it ->
+                                AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(added, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                            }
                         }
                     }
                 }
-            }
 
-            if (mixes.isNotEmpty()) {
-                item(key = "mixH") { SectionHeader(stringResource(R.string.home_mixes), Modifier.enterAnim(tracker, "mixH", 6)) }
-                item(key = "mixes") {
-                    LazyRow(Modifier.enterAnim(tracker, "mixes", 7), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(mixes, key = { _, m -> m.id }) { _, m ->
-                            MixCard(m, onClick = { vm.nav.push(Screen.MixDetail(m.id)) }, onPlay = { vm.player.playSongs(m.songs) })
-                        }
-                    }
-                }
-            }
-        }
-
-        if (most.isNotEmpty()) {
-            item(key = "mostH") { SectionHeader(stringResource(R.string.home_most_played), Modifier.enterAnim(tracker, "mostH", 10), stringResource(R.string.home_more)) { vm.nav.push(Screen.Smart(SmartKind.MOST_PLAYED)) } }
-            itemsIndexed(most.take(5), key = { _, s -> "most${s.id}" }) { i, s ->
-                ChartRow(i, s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(most, i) }, { onMore(s) }, Modifier.enterAnim(tracker, "most${s.id}", 11 + i))
-            }
-        } else if (recent.isEmpty() && lib.songs.isNotEmpty()) {
-            // A fresh install: newest songs instead of history.
-            val fresh = mixes.firstOrNull { it.kind == Mix.Kind.FRESH }?.songs ?: lib.songs.take(8)
-            item(key = "freshH") { SectionHeader(stringResource(R.string.home_fresh), Modifier.enterAnim(tracker, "freshH", 10)) }
-            itemsIndexed(fresh.take(6), key = { _, s -> "fresh${s.id}" }) { i, s ->
-                ChartRow(i, s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(fresh, i) }, { onMore(s) }, Modifier.enterAnim(tracker, "fresh${s.id}", 11 + i))
+                // The owner's own shelves and playlists, when the catalog has them.
+                catalogOwnerSections(vm, c, currentCat, ui.isPlaying, onItemMore)
             }
         }
         item(key = "pad") { Spacer(Modifier.size(24.dp)) }
@@ -158,57 +140,53 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onLink: () -> Unit, on
     }
 }
 
-// "New": what arrived in the library lately, newest first.
+// "New": the Nava songs only (what the app itself offers), newest first.
+// Songs on the phone stay in the library.
 @Composable
-fun NewScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
-    val lib by vm.library.collectAsState()
-    val mixes by vm.mixes.collectAsState()
+fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
+    val state by com.navamusic.app.Nava.catalog.flow.collectAsState()
     val ui by vm.player.flow.collectAsState()
-    val currentId = com.navamusic.app.playback.MediaItems.songId(ui.current)
+    LaunchedEffect(Unit) { com.navamusic.app.Nava.catalog.refresh() }
+    val currentCat = com.navamusic.app.playback.MediaItems.catalogId(ui.current)
     val list = rememberLazyListState()
     val title = stringResource(R.string.new_title)
-    val albums = remember(lib.albums) { recentlyAdded(lib.albums) }
-    val fresh = remember(lib.songs) { lib.songs.sortedByDescending { it.dateAddedSec } }
+    val c = state.catalog
+    val fresh = remember(c) { c?.items.orEmpty().asReversed() }
     TabPage(title, list) { collapse ->
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }
-            if (lib.songs.isEmpty()) {
-                item(key = "empty") { EmptyState(Ic.note, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body)) }
-                return@LazyColumn
-            }
-            albums.firstOrNull()?.let { a ->
-                item(key = "hero") {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        TopPickCard(
-                            stringResource(R.string.new_latest), albumName(a.title), artistName(a.artist), ArtModel.OfSong(a.songs.first()), Brand.Accent,
-                            onClick = { vm.nav.push(Screen.AlbumDetail(a.id)) }, onPlay = { vm.player.playSongs(a.songs) },
-                            modifier = Modifier.fillMaxWidth(), width = 360.dp,
-                        )
+            when {
+                c == null && state.loading -> item(key = "load") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.nava_loading), color = muted, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-            }
-            item(key = "songsH") { SectionHeader(stringResource(R.string.new_songs), action = stringResource(R.string.home_more)) { vm.nav.push(Screen.LibSection(LibTab.SONGS)) } }
-            itemsIndexed(fresh.take(6), key = { _, s -> "n${s.id}" }) { i, s ->
-                SongRow(s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(fresh, i) }, { onMore(s) })
-            }
-            if (albums.size > 1) {
-                item(key = "albH") { SectionHeader(stringResource(R.string.home_recently_added), action = stringResource(R.string.home_more)) { vm.nav.push(Screen.LibSection(LibTab.ALBUMS)) } }
-                item(key = "alb") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(albums.drop(1).take(14), key = { _, a -> a.id }) { _, a ->
-                            AlbumTile(ArtModel.OfSong(a.songs.first()), albumName(a.title), artistName(a.artist), { vm.nav.push(Screen.AlbumDetail(a.id)) }, Modifier.width(150.dp), 150.dp)
+                c == null -> item(key = "fail") {
+                    NoteCard(Ic.offline, stringResource(R.string.nava_offline_title), stringResource(R.string.nava_offline_body), stringResource(R.string.action_retry)) { com.navamusic.app.Nava.catalog.refresh(force = true) }
+                }
+                fresh.isEmpty() -> item(key = "empty") {
+                    NoteCard(Ic.note, stringResource(R.string.nava_empty_title), stringResource(R.string.nava_empty_body), null, null)
+                }
+                else -> {
+                    if (state.offline) item(key = "off") {
+                        NoteCard(Ic.offline, stringResource(R.string.nava_cached), null, stringResource(R.string.action_retry)) { com.navamusic.app.Nava.catalog.refresh(force = true) }
+                    }
+                    fresh.firstOrNull()?.let { top ->
+                        item(key = "hero") {
+                            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                                TopPickCard(
+                                    stringResource(R.string.nava_new), top.title, top.artist, catalogArt(top), Brand.Accent,
+                                    onClick = { vm.player.playCatalog(fresh, 0) }, onPlay = { vm.player.playCatalog(fresh, 0) },
+                                    modifier = Modifier.fillMaxWidth(), width = 360.dp,
+                                )
+                            }
                         }
                     }
-                }
-            }
-            val genre = mixes.filter { it.kind == Mix.Kind.GENRE || it.kind == Mix.Kind.ARTIST }
-            if (genre.isNotEmpty()) {
-                item(key = "gH") { SectionHeader(stringResource(R.string.new_genres)) }
-                item(key = "g") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        itemsIndexed(genre, key = { _, m -> m.id }) { _, m ->
-                            MixCard(m, onClick = { vm.nav.push(Screen.MixDetail(m.id)) }, onPlay = { vm.player.playSongs(m.songs) })
-                        }
+                    item(key = "songsH") { SectionHeader(stringResource(R.string.new_songs)) }
+                    itemsIndexed(fresh, key = { _, it -> "n-" + it.id }) { i, it ->
+                        CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(fresh, i) }, { onItemMore(it) })
                     }
                 }
             }

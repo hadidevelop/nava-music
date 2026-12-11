@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.navamusic.app.ui
 
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -22,6 +24,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -140,7 +149,7 @@ fun NowPlaying(
                 label = "mode",
             ) { mode ->
                 if (mode == PlayerMode.ART) {
-                    ArtSwipeArea(now, vm, Modifier.fillMaxSize().onPlaced(onArtArea))
+                    ArtSwipeArea(now, vm, ui, state, Modifier.fillMaxSize().onPlaced(onArtArea))
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,26 +236,59 @@ fun NowPlaying(
     if (playlistSheet && now.song != null) AddToPlaylistSheet(vm, listOf(now.song)) { playlistSheet = false }
 }
 
+// The big cover's touch area. The cover follows the finger: a swipe to the
+// right goes to the next song, to the left to the previous one. Let go past
+// about a third of the cover (or with a quick flick) and it springs on to that
+// song; a short drag springs back. With no song that way it only gives a little.
 @Composable
-private fun ArtSwipeArea(now: NowItem, vm: MainViewModel, modifier: Modifier) {
+private fun ArtSwipeArea(now: NowItem, vm: MainViewModel, ui: PlayerUi, state: PlayerSheetState, modifier: Modifier) {
     val haptic = rememberHaptic()
-    val density = LocalDensity.current
-    var dx by remember { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    val motion = LocalMotion.current
+    val queue by vm.player.queue.collectAsState()
+    val uiNow by rememberUpdatedState(ui)
+    val queueSize by rememberUpdatedState(queue.size)
+    fun target(step: Int) = PlayerSheetState.neighbour(uiNow.index, queueSize, uiNow.repeat == Player.REPEAT_MODE_ALL, step)
+    val drag = rememberDraggableState { d ->
+        if (state.swipeTarget >= 0) return@rememberDraggableState
+        val cur = state.artSwipe.value
+        val way = if (cur + d >= 0f) 1 else -1
+        val limit = state.swipePitch * 0.18f
+        val next = if (target(way) >= 0) cur + d else (cur + d * 0.35f).coerceIn(-limit, limit)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { state.artSwipe.snapTo(next) }
+    }
+    suspend fun release(velocity: Float) {
+        val pitch = state.swipePitch
+        val dir = PlayerSheetState.swipeDirection(state.artSwipe.value, velocity, pitch)
+        val to = if (dir == 0) -1 else target(dir)
+        if (to < 0) {
+            if (motion.reduced) state.artSwipe.snapTo(0f)
+            else state.artSwipe.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f), velocity)
+            return
+        }
+        haptic(HapticFeedbackType.TextHandleMove)
+        state.swipeDir = dir
+        state.swipeTarget = to
+        vm.player.jumpTo(to)
+        if (motion.reduced) state.artSwipe.snapTo(dir * pitch)
+        else state.artSwipe.animateTo(dir * pitch, spring(dampingRatio = 0.9f, stiffness = 380f), velocity)
+        // The player is usually there already; give it a moment if not.
+        val reached = withTimeoutOrNull(2000) { snapshotFlow { uiNow.index }.first { it == to } } != null
+        state.swipeTarget = -1
+        state.swipeDir = 0
+        if (reached || motion.reduced) state.artSwipe.snapTo(0f)
+        else state.artSwipe.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 380f))
+    }
     Box(
-        modifier.pointerInput(now.key) {
-            detectHorizontalDragGestures(
-                onDragEnd = {
-                    if (abs(dx) > with(density) { 80.dp.toPx() }) {
-                        haptic(HapticFeedbackType.LongPress)
-                        if (dx < 0) vm.player.next() else vm.player.previous()
-                    }
-                    dx = 0f
-                },
-                onDragCancel = { dx = 0f },
-            ) { _, d -> dx += d }
-        }.pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { now.song?.let { haptic(HapticFeedbackType.LongPress); vm.toggleFavorite(it) } })
-        },
+        modifier
+            .draggable(
+                drag, Orientation.Horizontal,
+                onDragStarted = { if (state.swipeTarget < 0) state.artSwipe.stop() },
+                onDragStopped = { v -> scope.launch { release(v) } },
+            )
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { now.song?.let { haptic(HapticFeedbackType.LongPress); vm.toggleFavorite(it) } })
+            },
     )
 }
 
@@ -275,8 +317,7 @@ fun HeartButton(isFav: Boolean, onClick: () -> Unit) {
 private fun ErrorBanner(ui: PlayerUi, now: NowItem, onRetry: () -> Unit) {
     AnimatedVisibility(ui.errorCode != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         val msg = when {
-            now.isLink -> R.string.player_error_link
-            ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_link
+            ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_network
             else -> R.string.player_error
         }
         Row(

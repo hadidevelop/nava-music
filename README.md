@@ -32,7 +32,14 @@ python3 scripts/catalog/add_song.py song.mp3 --cover cover.jpg --title "اسم �
 فایل‌ها به‌طور پیش‌فرض در ریلیزِ `catalog` همین مخزن آپلود می‌شوند. با `--host repo` در پوشهٔ `catalog/media/` می‌روند و از jsDelivr خوانده می‌شوند (در ایران معمولاً بهتر باز می‌شود؛ هر فایل زیر ۲۰ مگابایت).
 ۳. `catalog/catalog.json` را کامیت و push کنید. برنامه چند دقیقه بعد (یا با باز کردن دوباره) فهرست تازه را می‌بیند. بخش‌ها (`sections`) و پلی‌لیست‌ها (`playlists`) را هم می‌شود دستی در همین فایل نوشت.
 
-**اسپاتیفای برای کاور (اختیاری)**: اسپاتیفای اولین منبع کاور است، ولی جستجو در آن کلید می‌خواهد.
+**ربات تلگرام (بدون سرور)**: آهنگ را برای ربات خودتان در تلگرام بفرستید تا چند دقیقه بعد در «آهنگ‌های نوا» بیاید. کار را یک گردش‌کار گیت‌هاب (`.github/workflows/telegram.yml`) هر ۱۰ دقیقه انجام می‌دهد.
+۱. در تلگرام به `@BotFather` پیام دهید، `/newbot` بزنید، اسم و نام کاربری بدهید و توکن را بردارید.
+۲. شناسهٔ عددی حساب خودتان را بگیرید: به `@userinfobot` پیام دهید (عددی مثل `123456789`).
+۳. در گیت‌هاب: Settings → Secrets and variables → Actions دو راز بسازید: `TELEGRAM_BOT_TOKEN` (توکن) و `TELEGRAM_ALLOWED_IDS` (شناسه‌ها، با ویرگول جدا). فقط پیام این شناسه‌ها پذیرفته می‌شود.
+۴. به ربات‌تان یک پیام بدهید، بعد فایل صوتی را بفرستید. در توضیح فایل می‌شود نوشت (هر کدام در یک خط): `عنوان: ...`، `خواننده: ...`، `آلبوم: ...`، `سبک: ...`، `بخش: new`. ربات نتیجه را جواب می‌دهد.
+محدودیت تلگرام: فایل تا ۲۰ مگابایت. فایل‌ها با `--host repo` در `catalog/media/` گذاشته و از jsDelivr خوانده می‌شوند. بدون این دو راز، گردش‌کار بی‌صدا رد می‌شود. فقط آهنگ‌هایی را بفرستید که حق انتشارشان را دارید.
+
+**اسپاتیفای برای کاور (اختیاری)**: اسپاتیفای یکی از منابع کاور است (بعد از منابع ایرانی، چون از ایران همیشه در دسترس نیست)، ولی جستجو در آن کلید می‌خواهد.
 ۱. در https://developer.spotify.com/dashboard با حساب اسپاتیفای وارد شوید و «Create app» بزنید (رایگان؛ Redirect URI هر چیزی مثل `https://example.com` باشد، Web API را تیک بزنید).
 ۲. Client ID و Client Secret را بردارید.
 ۳. در گیت‌هاب: Settings → Secrets and variables → Actions → New repository secret، دو راز `SPOTIFY_CLIENT_ID` و `SPOTIFY_CLIENT_SECRET` را بسازید. هیچ‌وقت این دو را در کد کامیت نکنید.
@@ -99,8 +106,44 @@ empty catalog; only publish songs you have the right to distribute.
 Mix, On Repeat, per-artist, per-genre, Fresh Arrivals, Rediscover. Same mixes
 all day, new ones the next day.
 
-**Links**: paste a direct audio link (or share / "open with" one) to play it,
-queue it, or save it to `Music/Nava` with the system downloader.
+**Telegram bot** (no server): `.github/workflows/telegram.yml` runs every
+10 minutes, reads new messages of your bot with `getUpdates`, takes audio
+files only from the ids in `TELEGRAM_ALLOWED_IDS`, adds them with
+`scripts/catalog/add_song.py --host repo` (caption lines `title:`, `artist:`,
+`album:`, `genre:`, `section:`), commits `catalog/` and answers in the chat.
+Setup: create a bot with @BotFather (`/newbot`), get your numeric user id
+from @userinfobot, add the repository secrets `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_ALLOWED_IDS` (comma separated), then message the bot once and send
+a song. Files over 20 MB (the Bot API limit) are refused with a message.
+Without the secrets the workflow skips. Only publish songs you have the right
+to distribute.
+
+**Works in Iran without a VPN**: the catalog, covers and songs are read from
+every mirror at once, in this order: an Iranian mirror when the app was built
+with one (`NAVA_MIRROR_BASE`, below), jsDelivr through each of its front doors
+(cdn, fastly, gcore, testingcf, quantil.jsdelivr.net), then
+raw.githubusercontent.com and github.com. For the catalog the newest copy
+answering within a moment wins (a CDN can keep an old copy for hours; the
+`serial` in catalog.json decides). Each song is pinned to the commit that
+added its files (`rev`), so every mirror serves it even while a CDN still has
+an older `main`. Songs stream from the mirror that answers first and stay in
+a 256 MB cache (one copy per song whichever mirror it came from), or are
+downloaded for offline use; the last catalog is kept and shown at once.
+jsDelivr serves files up to 20 MB from GitHub, which is also the Telegram bot
+limit. Cover lookups for phone songs try the owner's catalog, the cover index
+and Iranian music sites before Spotify, MusicBrainz, iTunes and Deezer, each
+with a short timeout, and never hold the screen.
+
+Not testable from CI: whether each host opens from a given Iranian network.
+
+**Iranian mirror (optional)**: make a public-read bucket on an S3-compatible
+service inside Iran (for example ArvanCloud object storage) and add the
+repository secrets `MIRROR_S3_ENDPOINT`, `MIRROR_S3_BUCKET`,
+`MIRROR_S3_ACCESS_KEY` and `MIRROR_S3_SECRET_KEY`. The Mirror sync workflow
+then copies `catalog/` there on every catalog change (songs first, the catalog
+file last); without the secrets it skips. Set the repository variable
+`NAVA_MIRROR_BASE` to the bucket's public https address (the folder that holds
+`catalog/`), and the next release build reads that mirror first.
 
 **Playback** (Media3 ExoPlayer + MediaSessionService): background play,
 notification and lock-screen controls, Bluetooth/headset buttons, audio focus,
@@ -121,8 +164,8 @@ liquid-glass material (AGSL edge refraction on Android 13+, gradient light below
 Floating glass tab bar (Home, New, Library) with a droplet-like selected tab, with a separate round
 search button; a floating glass mini player above it that expands into the
 full player with the cover as one shared element, drag-down to dismiss while
-the screens behind sink back like a card. Large bold titles that shrink into
-a glass top bar. Accent red-pink `#FA2D48`, true-black dark mode and a clean
+the screens behind sink back like a card. Large bold titles in the content
+(no top bar). Accent red-pink `#FA2D48`, true-black dark mode and a clean
 light mode. Full player: slowly moving mesh of the cover's colors over the
 blurred cover, cover that grows while playing and shrinks when paused, thin
 glass seek bar that swells under the finger with a cover-tinted glowing fill and haptic ticks, big transport glyphs, lyrics /

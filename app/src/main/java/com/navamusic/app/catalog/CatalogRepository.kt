@@ -41,26 +41,34 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
         lastFetch = System.currentTimeMillis()
     }
 
+    // Asked on opening Home or New and when the app comes back to the front;
+    // at most once a minute unless forced. The saved copy shows meanwhile.
     fun refresh(force: Boolean = false) {
         if (job?.isActive == true) return
-        if (!force && state.value.catalog != null && !state.value.offline && System.currentTimeMillis() - lastFetch < 15 * 60_000) return
+        if (!force && state.value.catalog != null && !state.value.offline && System.currentTimeMillis() - lastFetch < 60_000) return
         job = scope.launch {
             if (state.value.catalog == null) {
                 val cached = withContext(Dispatchers.IO) { readCache() }
                 state.value = state.value.copy(catalog = cached)
             }
             state.value = state.value.copy(loading = true, failed = false)
-            val fresh = withContext(Dispatchers.IO) {
-                Mirrors.firstWorking(Mirrors.CATALOG_URLS, { Http.text(it, 4 * 1024 * 1024, 5000, 8000) }) { text, url ->
-                    CatalogJson.parse(text, url).also { save(text, url) }
-                }
-            }
+            // Every mirror at once; a CDN can still hold an older copy, so the
+            // newest answer within a moment of the first one wins.
+            val fresh = Mirrors.raceBest(
+                Mirrors.CATALOG_URLS, 15_000, 1_500,
+                { Http.text(it, 4 * 1024 * 1024, 3000, 6000) },
+                { text, url -> CatalogJson.parse(text, url) to text },
+            ) { a, b -> newer(a.first, b.first) }
+            val current = state.value.catalog
             state.value = if (fresh != null) {
                 lastFetch = System.currentTimeMillis()
-                CatalogUi(fresh.first)
+                val (c, text) = fresh.first
+                if (current == null || !newer(current, c)) {
+                    withContext(Dispatchers.IO) { save(text, fresh.second) }
+                    CatalogUi(c)
+                } else CatalogUi(current)
             } else {
-                val c = state.value.catalog
-                CatalogUi(c, loading = false, offline = c != null, failed = c == null)
+                CatalogUi(current, loading = false, offline = current != null, failed = current == null)
             }
         }
     }
@@ -76,6 +84,15 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
             tmp.writeText(text)
             tmp.renameTo(cacheFile)
             baseFile.writeText(url)
+        }
+    }
+
+    companion object {
+        // Whether a is a newer catalog than b.
+        fun newer(a: Catalog, b: Catalog): Boolean = when {
+            a.serial != b.serial -> a.serial > b.serial
+            a.updated != b.updated -> a.updated > b.updated
+            else -> a.items.size > b.items.size
         }
     }
 

@@ -183,19 +183,6 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     private fun catalogMedia(item: CatalogItem): MediaItem = MediaItems.of(item, com.navamusic.app.Nava.downloads.file(item.id))
 
-    // A song from a link: played now, or added after the queue.
-    fun playLink(url: String, title: String, artist: String, queueOnly: Boolean) = run { c ->
-        val item = MediaItems.ofLink(url, title, artist)
-        if (queueOnly && c.mediaItemCount > 0) {
-            c.addMediaItem(item)
-            unshuffled = unshuffled?.let { it + item }
-        } else {
-            unshuffled = null
-            c.setMediaItem(item)
-            c.prepare()
-            c.play()
-        }
-    }
 
     // Puts the saved queue back, paused, when the player is empty.
     fun restore(items: List<MediaItem>, index: Int, positionMs: Long) {
@@ -215,6 +202,8 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     fun next() = run { it.seekToNext() }
     fun previous() = run { it.seekToPrevious() }
     fun seekTo(ms: Long) = run { it.seekTo(ms) }
+    // To another song in the queue, from its start, keeping play or pause.
+    fun jumpTo(index: Int) = run { c -> if (index in 0 until c.mediaItemCount) c.seekTo(index, 0) }
     fun skipTo(index: Int) = run { c ->
         if (index in 0 until c.mediaItemCount) {
             c.seekTo(index, 0)

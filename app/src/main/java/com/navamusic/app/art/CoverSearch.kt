@@ -89,11 +89,15 @@ object CoverSearchJson {
     fun wordpress(json: String, source: String): List<CoverMatch.Candidate> {
         val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
         val out = ArrayList<CoverMatch.Candidate>()
+        fun imgOf(o: org.json.JSONObject?) = o?.optJSONObject("yoast_head_json")?.optJSONArray("og_image")?.optJSONObject(0)?.optString("url").orEmpty()
+        // One picture on several different posts is the site's default image.
+        val shared = (0 until arr.length()).map { imgOf(arr.optJSONObject(it)) }.filter { it.isNotBlank() }
+            .groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val title = unescape(o.optJSONObject("title")?.optString("rendered").orEmpty()).trim()
-            val img = o.optJSONObject("yoast_head_json")?.optJSONArray("og_image")?.optJSONObject(0)?.optString("url").orEmpty()
-            if (title.isBlank() || !img.startsWith("http")) continue
+            val img = imgOf(o)
+            if (title.isBlank() || !img.startsWith("http") || img in shared) continue
             val named = Regex("^(?:دانلود\\s+)?(?:آهنگ|موزیک)\\s+(?:جدید\\s+)?(.+?)\\s+به\\s+نام\\s+(.+)$").find(title)
             if (named != null) out += CoverMatch.Candidate(named.groupValues[1].trim(), named.groupValues[2].trim(), img, source = source)
             out += CoverMatch.Candidate("", "", img, combined = title, source = source)

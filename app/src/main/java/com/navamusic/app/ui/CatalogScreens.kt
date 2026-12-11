@@ -91,6 +91,15 @@ fun LazyListScope.catalogHome(vm: MainViewModel, state: CatalogUi, currentCat: S
     }
 }
 
+// Home's part from the catalog file: the sections the owner wrote, and the
+// playlists shelf when there are playlists (no automatic shelves).
+fun LazyListScope.catalogOwnerSections(vm: MainViewModel, c: Catalog, currentCat: String?, isPlaying: Boolean, onItemMore: (CatalogItem) -> Unit) {
+    val own = if (c.sections.isNotEmpty()) c.sections
+    else if (c.playlists.isNotEmpty()) listOf(CatalogSection("auto-pl", "", kind = "playlists", playlistIds = c.playlists.map { it.id }))
+    else emptyList()
+    own.forEach { sec -> catalogSection(vm, c, sec, currentCat, isPlaying, onItemMore) }
+}
+
 private fun LazyListScope.catalogSection(vm: MainViewModel, c: Catalog, sec: CatalogSection, currentCat: String?, isPlaying: Boolean, onItemMore: (CatalogItem) -> Unit) {
     val items = c.itemsOf(sec.itemIds)
     val playlists = sec.playlistIds.mapNotNull { c.playlistById[it] }

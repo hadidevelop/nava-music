@@ -1,6 +1,8 @@
 package com.navamusic.app.catalog
 
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -49,6 +51,8 @@ data class Catalog(
     val items: List<CatalogItem>,
     val sections: List<CatalogSection> = emptyList(),
     val playlists: List<CatalogPlaylist> = emptyList(),
+    // Raised by the publishing tools on every change; a higher one is newer.
+    val serial: Int = 0,
 ) {
     val byId: Map<String, CatalogItem> by lazy { items.associateBy { it.id } }
     val playlistById: Map<String, CatalogPlaylist> by lazy { playlists.associateBy { it.id } }
@@ -72,17 +76,26 @@ object CatalogJson {
             u.startsWith("http://") || u.startsWith("https://") -> u
             else -> base + u.trimStart('/')
         }
+        // A song's files at the commit that added them: the same on every
+        // mirror and never missing from a CDN that still has an older "main".
+        fun absAt(u: String, rev: String): String {
+            if (rev.isBlank() || u.isBlank() || u.startsWith("http://") || u.startsWith("https://")) return abs(u)
+            val (_, catalogPath) = Mirrors.split(base + "catalog.json") ?: return abs(u)
+            val dir = catalogPath.substringBeforeLast('/', "")
+            return Mirrors.bases(rev).first() + (if (dir.isEmpty()) "" else "$dir/") + u.trimStart('/')
+        }
         fun ids(a: JSONArray?): List<String> = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
         val items = o.optJSONArray("items")?.let { arr ->
             (0 until arr.length()).mapNotNull { i ->
                 val it = arr.optJSONObject(i) ?: return@mapNotNull null
                 val id = it.optString("id").trim()
-                val audio = abs(it.optString("audioUrl").trim())
+                val rev = it.optString("rev").trim().takeIf { r -> Regex("^[0-9a-f]{7,40}$").matches(r) }.orEmpty()
+                val audio = absAt(it.optString("audioUrl").trim(), rev)
                 val title = it.optString("title").trim()
                 if (id.isEmpty() || audio.isEmpty() || title.isEmpty()) return@mapNotNull null
                 CatalogItem(
                     id = id, title = title, artist = it.optString("artist").trim(), album = it.optString("album").trim(),
-                    coverUrl = abs(it.optString("coverUrl").trim()), audioUrl = audio,
+                    coverUrl = absAt(it.optString("coverUrl").trim(), rev), audioUrl = audio,
                     durationSec = it.optInt("durationSec", 0).coerceAtLeast(0),
                     lyricsUrl = it.optString("lyricsUrl").trim().takeIf { s -> s.isNotEmpty() }?.let(::abs),
                     genre = it.optString("genre").trim().takeIf { s -> s.isNotEmpty() },
@@ -111,31 +124,95 @@ object CatalogJson {
                 )
             }.filter { it.itemIds.isNotEmpty() || it.playlistIds.isNotEmpty() }
         }.orEmpty()
-        return Catalog(o.optInt("version", 1), o.optString("updated"), items, sections, playlists)
+        return Catalog(o.optInt("version", 1), o.optString("updated"), items, sections, playlists, o.optInt("serial", 0))
     }
 }
 
-// The places the repo's files can be read from. jsDelivr usually works in
-// Iran without a VPN; raw.githubusercontent.com and github.com sometimes do.
+// The places the repo's files can be read from, raced (Iran-reachable first):
+// the owner's own mirror when the build has one (NAVA_MIRROR_BASE), then
+// jsDelivr through each of its CDN front doors (they open from Iran without
+// a VPN on most networks; one may be filtered while another is not), then
+// GitHub itself (raw.githubusercontent.com and github.com, filtered or slow
+// on many Iranian networks). A file can be asked for at the branch ("main",
+// cached by jsDelivr for hours) or at a fixed commit, which every mirror
+// serves the same forever.
+private class Box<T>(val value: T)
+
 object Mirrors {
     const val REPO = "hadidevelop/nava-music"
-    private const val JSD = "https://cdn.jsdelivr.net/gh/$REPO@main/"
-    private const val RAW = "https://raw.githubusercontent.com/$REPO/main/"
-    private const val GH = "https://github.com/$REPO/raw/main/"
+    private val LOCAL: String? = com.navamusic.app.BuildConfig.NAVA_MIRROR_BASE.trim().takeIf { it.startsWith("https://") }?.let { if (it.endsWith("/")) it else "$it/" }
+    private val JSD_HOSTS = listOf("cdn", "fastly", "gcore", "testingcf", "quantil")
 
-    val CATALOG_URLS = listOf(JSD + "catalog/catalog.json", RAW + "catalog/catalog.json", GH + "catalog/catalog.json")
-    val COVER_INDEX_URLS = listOf(JSD + "catalog/covers-index.json", RAW + "catalog/covers-index.json", GH + "catalog/covers-index.json")
+    fun bases(ref: String = "main"): List<String> =
+        listOfNotNull(LOCAL) +
+            JSD_HOSTS.map { "https://$it.jsdelivr.net/gh/$REPO@$ref/" } +
+            listOf("https://raw.githubusercontent.com/$REPO/$ref/", "https://github.com/$REPO/raw/$ref/")
+
+    private val BASES = bases()
+    val CATALOG_URLS = BASES.map { it + "catalog/catalog.json" }
+    val COVER_INDEX_URLS = BASES.map { it + "catalog/covers-index.json" }
+
+    private val jsd = Regex("^https://[a-z]+\\.jsdelivr\\.net/gh/${Regex.escape(REPO)}@([^/]+)/(.+)$")
+    private val raw = Regex("^https://raw\\.githubusercontent\\.com/${Regex.escape(REPO)}/([^/]+)/(.+)$")
+    private val gh = Regex("^https://github\\.com/${Regex.escape(REPO)}/raw/([^/]+)/(.+)$")
+
+    // (ref, path in the repo) of a url on any mirror, or null for other urls.
+    fun split(url: String): Pair<String, String>? {
+        LOCAL?.let { if (url.startsWith(it)) return "main" to url.removePrefix(it) }
+        for (r in listOf(jsd, raw, gh)) r.find(url)?.let { return it.groupValues[1] to it.groupValues[2] }
+        return null
+    }
 
     // Every form of a repo file url, the given one first. Other urls (a
     // release asset, another host) have only themselves.
     fun alternatives(url: String): List<String> {
-        val path = when {
-            url.startsWith(JSD) -> url.removePrefix(JSD)
-            url.startsWith(RAW) -> url.removePrefix(RAW)
-            url.startsWith(GH) -> url.removePrefix(GH)
-            else -> return listOf(url)
+        val (ref, path) = split(url) ?: return listOf(url)
+        return (listOf(url) + bases(ref).map { it + path }).distinct()
+    }
+
+    // The same name for a repo file on whichever mirror it came from (the
+    // audio cache keeps one copy of a song).
+    fun cacheKey(url: String): String = split(url)?.let { "nava:" + it.second } ?: url
+
+    // The first mirror that answers for this file (a one-byte request to all
+    // of them at once), or null when none does in time. Blocking.
+    fun fastest(urls: List<String>, limitMs: Long = 4000): String? {
+        if (urls.size <= 1) return urls.firstOrNull()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(urls.size)
+        val done = java.util.concurrent.ExecutorCompletionService<String?>(pool)
+        try {
+            urls.forEachIndexed { i, u ->
+                done.submit(
+                    java.util.concurrent.Callable<String?> {
+                        // A small head start for the earlier mirrors.
+                        Thread.sleep(i * 120L)
+                        probe(u)
+                    },
+                )
+            }
+            val end = System.currentTimeMillis() + limitMs
+            repeat(urls.size) {
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) return null
+                val f = done.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) ?: return null
+                runCatching { f.get() }.getOrNull()?.let { return it }
+            }
+            return null
+        } finally {
+            pool.shutdownNow()
         }
-        return (listOf(url) + listOf(JSD + path, RAW + path, GH + path)).distinct()
+    }
+
+    private fun probe(url: String): String? = try {
+        val c = com.navamusic.app.net.Http.open(url, 2500, 3000)
+        c.setRequestProperty("Range", "bytes=0-0")
+        try {
+            if (c.responseCode in 200..299) url else null
+        } finally {
+            c.disconnect()
+        }
+    } catch (_: Exception) {
+        null
     }
 
     // The first url that answers and parses, with the url that worked.
@@ -145,5 +222,49 @@ object Mirrors {
             if (r != null) return r to u
         }
         return null
+    }
+
+    // All mirrors at once; the first good answer wins, in at most limitMs.
+    // A filtered host (which often hangs rather than refusing) costs nothing
+    // when another mirror answers.
+    suspend fun <T> race(urls: List<String>, limitMs: Long, fetch: (String) -> String, parse: (String, String) -> T): Pair<T, String>? =
+        raceBest(urls, limitMs, 0L, fetch, parse) { _, _ -> false }
+
+    // All mirrors at once; after the first good answer the others get
+    // settleMs more, and the best answer by isBetter wins (a CDN may still
+    // hold an older copy of a file that changed).
+    suspend fun <T> raceBest(
+        urls: List<String>, limitMs: Long, settleMs: Long,
+        fetch: (String) -> String, parse: (String, String) -> T, isBetter: (T, T) -> Boolean,
+    ): Pair<T, String>? {
+        val answers = kotlinx.coroutines.channels.Channel<Pair<T, String>?>(urls.size)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        urls.forEachIndexed { i, u ->
+            scope.launch {
+                kotlinx.coroutines.delay(i * 150L)
+                answers.send(runCatching { parse(fetch(u), u) }.getOrNull()?.let { it to u })
+            }
+        }
+        var best: Pair<T, String>? = null
+        val start = System.currentTimeMillis()
+        var settleEnd = Long.MAX_VALUE
+        try {
+            repeat(urls.size) {
+                val now = System.currentTimeMillis()
+                val wait = minOf(start + limitMs, settleEnd) - now
+                if (wait <= 0) return best
+                val got = kotlinx.coroutines.withTimeoutOrNull(wait) { Box(answers.receive()) } ?: return best
+                val a = got.value ?: return@repeat
+                val b = best
+                if (b == null) {
+                    best = a
+                    if (settleMs <= 0) return a
+                    settleEnd = System.currentTimeMillis() + settleMs
+                } else if (isBetter(a.first, b.first)) best = a
+            }
+            return best
+        } finally {
+            scope.cancel()
+        }
     }
 }

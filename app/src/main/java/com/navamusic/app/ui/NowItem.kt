@@ -27,9 +27,7 @@ data class NowItem(
     val art: ArtModel,
     val song: Song? = null,
     val catalog: CatalogItem? = null,
-    val linkUrl: String? = null,
 ) {
-    val isLink get() = linkUrl != null
     val key get() = art.key
 }
 
@@ -37,22 +35,16 @@ data class NowItem(
 fun rememberNowItem(ui: PlayerUi, songById: (Long?) -> Song?): NowItem? {
     val item = ui.current ?: return null
     val unknown = stringResource(R.string.unknown_artist)
-    return remember(item.mediaId, ui.metaTitle, ui.metaArtist) {
-        val song = songById(MediaItems.songId(item))
-        val cat = MediaItems.catalogItem(item)
-        val link = MediaItems.linkUrl(item)
-        when {
-            song != null -> NowItem(song.title, if (LibraryGrouping.isUnknown(song.artist)) unknown else song.artist, ArtModel.OfSong(song), song = song)
-            cat != null -> NowItem(cat.title, cat.artist.ifBlank { unknown }, catalogArt(cat), catalog = cat)
-            link != null -> {
-                // The file's own tags (once read) beat the name guessed from the link.
-                val guess = FilenameParser.parse(link)
-                val title = ui.metaTitle ?: item.mediaMetadata.title?.toString() ?: guess.title
-                val artist = ui.metaArtist ?: item.mediaMetadata.artist?.toString() ?: guess.artist
-                NowItem(title, artist.ifBlank { unknown }, ArtModel.OfName(artist, title), linkUrl = link)
-            }
-            else -> NowItem(item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(), ArtModel.OfName("", item.mediaMetadata.title?.toString().orEmpty()))
-        }
+    return remember(item.mediaId, ui.metaTitle, ui.metaArtist) { nowItemOf(item, songById, unknown) }
+}
+
+fun nowItemOf(item: androidx.media3.common.MediaItem, songById: (Long?) -> Song?, unknown: String): NowItem {
+    val song = songById(MediaItems.songId(item))
+    val cat = MediaItems.catalogItem(item)
+    return when {
+        song != null -> NowItem(song.title, if (LibraryGrouping.isUnknown(song.artist)) unknown else song.artist, ArtModel.OfSong(song), song = song)
+        cat != null -> NowItem(cat.title, cat.artist.ifBlank { unknown }, catalogArt(cat), catalog = cat)
+        else -> NowItem(item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(), ArtModel.OfName("", item.mediaMetadata.title?.toString().orEmpty()))
     }
 }
 

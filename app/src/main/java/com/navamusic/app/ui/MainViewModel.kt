@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -144,6 +145,22 @@ class MainViewModel : ViewModel() {
 
     fun playlistSongs(id: Long): Flow<List<Song>> = combine(library, dao.playlistSongIds(id)) { lib, ids -> ids.mapNotNull { lib.byId[it] } }
         .distinctUntilChanged()
+
+    init {
+        // The covers of the songs before and after the one playing are made
+        // ready (disk, then online) so a skip or a swipe shows them at once.
+        viewModelScope.launch {
+            combine(player.flow.map { it.index to it.repeat }.distinctUntilChanged(), player.queue) { a, q -> a to q }
+                .collectLatest { (a, q) ->
+                    kotlinx.coroutines.delay(400)
+                    for (step in intArrayOf(1, -1)) {
+                        val n = PlayerSheetState.neighbour(a.first, q.size, a.second == androidx.media3.common.Player.REPEAT_MODE_ALL, step)
+                        val s = q.getOrNull(n)?.let { songById(MediaItems.songId(it)) } ?: continue
+                        runCatching { com.navamusic.app.art.Artwork.song(s, 720, online = true, priority = true) }
+                    }
+                }
+        }
+    }
 
     init {
         Nava.library.refresh()

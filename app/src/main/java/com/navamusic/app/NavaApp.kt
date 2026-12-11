@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.navamusic.app
 
 import android.app.Application
@@ -32,12 +34,19 @@ object Nava {
         this.app = app
         Settings.init(app)
         com.navamusic.app.art.Artwork.init(app)
+        // New Nava songs show up when the app comes back to the front.
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                runCatching { catalog.refresh() }
+            }
+        })
     }
 
     val db: NavaDatabase by lazy { NavaDatabase.create(app) }
     val library: Library by lazy { Library(app, scope) }
     val player: PlayerConnection by lazy { PlayerConnection(app, scope) }
     val catalog: com.navamusic.app.catalog.CatalogRepository by lazy { com.navamusic.app.catalog.CatalogRepository(app, scope) }
+    val catalogPlays: com.navamusic.app.catalog.CatalogPlays by lazy { com.navamusic.app.catalog.CatalogPlays(app, scope) }
     val downloads: com.navamusic.app.catalog.Downloads by lazy { com.navamusic.app.catalog.Downloads(app, scope) }
 
     // The streaming cache for catalog songs (least recently played goes first).

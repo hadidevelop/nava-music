@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 import com.navamusic.app.R
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
@@ -173,7 +174,16 @@ private fun SongsTab(vm: MainViewModel, songs: List<Song>, sort: LibraryGrouping
         EmptyState(Ic.note, stringResource(R.string.empty_library_title), stringResource(R.string.empty_library_body))
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+    val listState = rememberLazyListState()
+    // Covers of the next rows are read from disk before they scroll in.
+    androidx.compose.runtime.LaunchedEffect(listState, sorted) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collectLatest { last ->
+                val from = last.coerceIn(0, sorted.size)
+                com.navamusic.app.art.Artwork.prefetch(sorted.subList(from, (from + 12).coerceAtMost(sorted.size)), 150)
+            }
+    }
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = ScreenBottomPadding) {
         item(key = "play") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 GradientButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playSongs(sorted) }
@@ -194,8 +204,18 @@ private fun AlbumsTab(vm: MainViewModel, albums: List<com.navamusic.app.data.Alb
         EmptyState(Ic.album, stringResource(R.string.empty_library_title), null)
         return
     }
+    val gridState = rememberLazyGridState()
+    val tilePx = with(androidx.compose.ui.platform.LocalDensity.current) { 180.dp.roundToPx() }
+    // Covers of the next rows of tiles are read from disk before they scroll in.
+    androidx.compose.runtime.LaunchedEffect(gridState, albums) {
+        androidx.compose.runtime.snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collectLatest { last ->
+                val from = (last + 1).coerceIn(0, albums.size)
+                com.navamusic.app.art.Artwork.prefetch(albums.subList(from, (from + 8).coerceAtMost(albums.size)).map { it.songs.first() }, tilePx)
+            }
+    }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), rememberLazyGridState(),
+        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), gridState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -208,7 +228,16 @@ private fun AlbumsTab(vm: MainViewModel, albums: List<com.navamusic.app.data.Alb
 @Composable
 private fun ArtistsTab(vm: MainViewModel, artists: List<com.navamusic.app.data.Artist>) {
     val tracker = rememberEnterTracker()
-    LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
+    val listState = rememberLazyListState()
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.roundToPx() }
+    androidx.compose.runtime.LaunchedEffect(listState, artists) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collectLatest { last ->
+                val from = (last + 1).coerceIn(0, artists.size)
+                com.navamusic.app.art.Artwork.prefetch(artists.subList(from, (from + 12).coerceAtMost(artists.size)).mapNotNull { it.songs.firstOrNull() }, rowPx)
+            }
+    }
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = ScreenBottomPadding) {
         itemsIndexed(artists, key = { _, a -> a.name }) { i, a ->
             Box(Modifier.enterAnim(tracker, a.name, i)) {
                 ArtistRow(

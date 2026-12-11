@@ -1,5 +1,7 @@
 package com.navamusic.app.playback
 
+import com.navamusic.app.catalog.Mirrors
+
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.SystemClock
@@ -61,6 +63,8 @@ class PlaybackService : MediaSessionService() {
         val cached = androidx.media3.datasource.cache.CacheDataSource.Factory()
             .setCache(Nava.mediaCache)
             .setUpstreamDataSourceFactory(upstream)
+            // One cached copy per song, whichever mirror it came from.
+            .setCacheKeyFactory { spec -> spec.key ?: Mirrors.cacheKey(spec.uri.toString()) }
             .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(cached))
@@ -147,8 +151,14 @@ class PlaybackService : MediaSessionService() {
                         launch(Dispatchers.IO) { runCatching { Nava.db.dao().countPlay(songId, now) } }
                     }
                     applyFade(pos, dur)
-                } else if (player.volume != 1f) {
-                    player.volume = 1f
+                } else {
+                    // A Nava song counts for Home's most played the same way.
+                    val catId = MediaItems.catalogId(item)
+                    if (catId != null && !counted && dur > 0 && pos >= minOf(30_000L, dur / 2)) {
+                        counted = true
+                        Nava.catalogPlays.count(catId, System.currentTimeMillis())
+                    }
+                    if (player.volume != 1f) player.volume = 1f
                 }
                 delay(if (Settings.value.crossfadeSec > 0) 100 else 1000)
             }
@@ -232,7 +242,6 @@ class PlaybackService : MediaSessionService() {
         val uri = item.requestMetadata.mediaUri
             ?: MediaItems.songId(item)?.let { MediaStoreScanner.songUri(it) }
             ?: MediaItems.catalogItem(item)?.let { android.net.Uri.parse(it.audioUrl) }
-            ?: MediaItems.linkUrl(item)?.let(android.net.Uri::parse)
             ?: return item
         return item.buildUpon().setUri(uri).build()
     }

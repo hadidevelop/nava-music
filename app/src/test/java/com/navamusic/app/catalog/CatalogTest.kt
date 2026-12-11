@@ -49,12 +49,17 @@ class CatalogTest {
         assertEquals("https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3", c.byId.getValue("a1").audioUrl)
     }
 
-    @Test fun shippedCatalogIsEmptyAndValid() {
+    // The catalog in the repo (songs from the owner's bot) reads cleanly:
+    // every song has its audio and a unique id, and nothing is dropped.
+    @Test fun shippedCatalogIsValid() {
         val f = listOf(File("../catalog/catalog.json"), File("catalog/catalog.json")).first { it.exists() }
+        val raw = org.json.JSONObject(f.readText()).getJSONArray("items")
         val c = CatalogJson.parse(f.readText())
-        assertTrue(c.isEmpty)
+        assertEquals(raw.length(), c.items.size)
+        assertEquals(c.items.size, c.items.map { it.id }.toSet().size)
+        assertTrue(c.items.all { it.audioUrl.startsWith("https://") })
         val idx = listOf(File("../catalog/covers-index.json"), File("catalog/covers-index.json")).first { it.exists() }
-        assertTrue(com.navamusic.app.art.CoverSearchJson.coverIndex(idx.readText()).isEmpty())
+        com.navamusic.app.art.CoverSearchJson.coverIndex(idx.readText())
     }
 
     @Test fun mirrorFallback() {
@@ -64,7 +69,7 @@ class CatalogTest {
             if (url.contains("jsdelivr")) throw IOException("filtered")
             json
         }) { t, u -> CatalogJson.parse(t, u) }!!
-        assertEquals(2, tried.size)
+        assertEquals(6, tried.size)
         assertTrue(r.second.startsWith("https://raw.githubusercontent.com/"))
         assertEquals(2, r.first.items.size)
         // Garbage from a captive portal counts as a failure too.
@@ -75,9 +80,39 @@ class CatalogTest {
     @Test fun alternatives() {
         val jsd = "https://cdn.jsdelivr.net/gh/hadidevelop/nava-music@main/catalog/media/a1.mp3"
         val alts = Mirrors.alternatives(jsd)
-        assertEquals(3, alts.size)
+        assertEquals(7, alts.size)
         assertEquals(jsd, alts[0])
-        assertTrue(alts[1].startsWith("https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3"))
+        assertTrue(alts.any { it == "https://gcore.jsdelivr.net/gh/hadidevelop/nava-music@main/catalog/media/a1.mp3" })
+        assertTrue(alts.any { it == "https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/a1.mp3" })
         assertEquals(listOf("https://example.com/x.mp3"), Mirrors.alternatives("https://example.com/x.mp3"))
+    }
+
+    // A mirror that hangs does not hold the answer: the race takes the first
+    // mirror that answers well.
+    @Test fun raceSkipsHangingMirror() = kotlinx.coroutines.runBlocking {
+        val t0 = System.currentTimeMillis()
+        val r = Mirrors.race(Mirrors.CATALOG_URLS, 5000, { url ->
+            if (url.contains("cdn.jsdelivr")) { Thread.sleep(4000); throw IOException("timeout") }
+            if (url.contains("gcore")) "<html>login</html>" else json
+        }) { t, u -> CatalogJson.parse(t, u) }
+        assertTrue(r != null)
+        assertTrue(!r!!.second.contains("cdn.jsdelivr") && !r.second.contains("gcore"))
+        assertTrue(System.currentTimeMillis() - t0 < 3000)
+        val none = Mirrors.race(Mirrors.CATALOG_URLS, 2000, { throw IOException("down") }) { t, u -> CatalogJson.parse(t, u) }
+        assertNull(none)
+    }
+
+    // A CDN that still has yesterday's catalog does not win over a newer one.
+    @Test fun newestCatalogWins() = kotlinx.coroutines.runBlocking {
+        val old = """{"version":1,"serial":3,"items":[{"id":"a","title":"A","audioUrl":"media/a.mp3"}]}"""
+        val new = """{"version":1,"serial":4,"items":[{"id":"a","title":"A","audioUrl":"media/a.mp3"},{"id":"b","title":"B","audioUrl":"media/b.mp3","rev":"0a65c58704921fb8d5e22240b39d979dc9996da7"}]}"""
+        val r = Mirrors.raceBest(Mirrors.CATALOG_URLS, 5000, 1500, { url -> if (url.contains("raw.githubusercontent")) new else old }, { t, u -> CatalogJson.parse(t, u) }) { a, b -> a.serial > b.serial }
+        assertEquals(4, r!!.first.serial)
+        val b = r.first.byId.getValue("b")
+        // A song with a commit is read at that commit, on any mirror.
+        assertTrue(b.audioUrl, b.audioUrl.contains("@0a65c58704921fb8d5e22240b39d979dc9996da7/catalog/media/b.mp3") || b.audioUrl.contains("/0a65c58704921fb8d5e22240b39d979dc9996da7/catalog/media/b.mp3"))
+        assertTrue(Mirrors.alternatives(b.audioUrl).any { it == "https://fastly.jsdelivr.net/gh/hadidevelop/nava-music@0a65c58704921fb8d5e22240b39d979dc9996da7/catalog/media/b.mp3" })
+        assertEquals("nava:catalog/media/b.mp3", Mirrors.cacheKey(b.audioUrl))
+        assertEquals(Mirrors.cacheKey("https://raw.githubusercontent.com/hadidevelop/nava-music/main/catalog/media/b.mp3"), Mirrors.cacheKey(b.audioUrl))
     }
 }

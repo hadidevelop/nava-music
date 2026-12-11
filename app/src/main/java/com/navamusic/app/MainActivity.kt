@@ -16,7 +16,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import com.navamusic.app.library.Links
 import com.navamusic.app.library.MediaStoreScanner
 import com.navamusic.app.ui.MainScreen
 import com.navamusic.app.ui.MainViewModel
@@ -31,7 +30,6 @@ class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
     private val openPlayer = mutableIntStateOf(0)
-    private val incomingLink = mutableStateOf<String?>(null)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         Nava.library.refresh()
@@ -62,8 +60,6 @@ class MainActivity : ComponentActivity() {
                         vm,
                         onGrant = { askPermissions() },
                         openPlayer = openPlayer.intValue,
-                        incomingLink = incomingLink.value,
-                        onLinkUsed = { incomingLink.value = null },
                     )
                 }
             }
@@ -84,10 +80,6 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) openPlayer.intValue++
-        when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data?.toString()?.let { Links.clean(it) }?.let { incomingLink.value = it }
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Links.clean(it) }?.let { incomingLink.value = it }
-        }
     }
 
     private fun askPermissions() {

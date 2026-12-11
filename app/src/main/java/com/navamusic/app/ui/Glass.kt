@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +89,18 @@ fun glassBlurSupported(context: Context): Boolean {
     return am?.isLowRamDevice != true
 }
 
+// Phones like the Galaxy A04 (32-bit only, Helio P35 class GPU): no lens
+// shader, and a smaller, cheaper blur.
+fun isLowEndDevice(context: Context): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
+    if (am.isLowRamDevice) return true
+    if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return true
+    val mem = ActivityManager.MemoryInfo().also { runCatching { am.getMemoryInfo(it) } }
+    return mem.totalMem in 1 until 3_500L * 1024 * 1024
+}
+
+val LocalLowEnd = staticCompositionLocalOf { false }
+
 @Composable
 fun rememberGlassBlur(): Boolean {
     val context = LocalContext.current
@@ -109,17 +123,18 @@ fun Modifier.glass(
     val extra = LocalExtra.current
     val haze = state ?: LocalHaze.current
     val blur = LocalGlassBlur.current && haze != null
+    val lowEnd = LocalLowEnd.current
     val bg = MaterialTheme.colorScheme.background
     val t = tint ?: extra.glassTint
     val fallback = tint?.copy(alpha = (tint.alpha + 0.45f).coerceAtMost(0.96f)) ?: extra.glassFallback
     val surface = if (blur) {
         Modifier.hazeEffect(haze) {
             backgroundColor = bg
-            this.blurRadius = blurRadius
+            this.blurRadius = if (lowEnd) blurRadius * 0.7f else blurRadius
             tints = listOf(HazeTint(t))
             fallbackTint = HazeTint(fallback)
-            noiseFactor = 0.05f
-            inputScale = HazeInputScale.Fixed(0.35f)
+            noiseFactor = if (lowEnd) 0f else 0.04f
+            inputScale = HazeInputScale.Fixed(if (lowEnd) 0.25f else 0.35f)
         }
     } else Modifier.background(fallback)
     this
@@ -193,7 +208,7 @@ fun LargeTitle(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 40.dp, bottom = 2.dp),
+        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = if (LocalTitleUnderBack.current) 56.dp else 40.dp, bottom = 2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         androidx.compose.foundation.layout.Column(
@@ -211,8 +226,10 @@ fun LargeTitle(
     }
 }
 
-// The bar a large title shrinks into: clear at the top, glass with a small
-// centered title once the page has scrolled.
+// What sits at the top of a page: no bar and no small title (the large
+// title in the content is the only one). The status bar area is painted in
+// the page color so scrolled content never runs under the clock, and detail
+// pages keep a small round back button with their actions beside it.
 @Composable
 fun GlassTopBar(
     title: String,
@@ -224,12 +241,8 @@ fun GlassTopBar(
 ) {
     Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.matchParentSize().graphicsLayer { alpha = collapse() }
-                .glass(androidx.compose.ui.graphics.RectangleShape, state, edge = false, cornerFraction = 0f),
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp)
-                .graphicsLayer { alpha = collapse() }.background(LocalExtra.current.hairline),
+            Modifier.fillMaxWidth().windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.Companion.statusBars)
+                .background(MaterialTheme.colorScheme.background),
         )
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 52.dp).padding(horizontal = 6.dp),
@@ -237,17 +250,15 @@ fun GlassTopBar(
         ) {
             if (onBack != null) {
                 GlassCircle(Ic.back, stringResource(R.string.action_back), tint = MaterialTheme.colorScheme.primary, onClick = onBack)
-            } else Spacer(Modifier.width(48.dp))
-            Box(Modifier.weight(1f).graphicsLayer { alpha = collapse() }, contentAlignment = Alignment.Center) {
-                Text(
-                    title, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
-                    textAlign = TextAlign.Center, modifier = Modifier.basicMarqueeIfLong(),
-                )
             }
-            Row(Modifier.width(if (onBack != null) 96.dp else 48.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }
+
+// Large titles move down under a back button when the page has one.
+val LocalTitleUnderBack = staticCompositionLocalOf { false }
 
 // Long single-line text scrolls slowly instead of being cut.
 fun Modifier.basicMarqueeIfLong(): Modifier = composed {
@@ -263,7 +274,9 @@ fun TabPage(title: String, list: LazyListState, onBack: (() -> Unit)? = null, co
     val hz = remember { HazeState() }
     val collapse = rememberCollapse(list, 64.dp)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) { content(collapse) }
+        Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalTitleUnderBack provides (onBack != null)) { content(collapse) }
+        }
         GlassTopBar(title, collapse, hz, onBack = onBack)
     }
 }

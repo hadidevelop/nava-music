@@ -14,7 +14,6 @@
     <string name="home_mixes">Made for you</string>
     <string name="home_most_played">Most played</string>
     <string name="home_shuffle_all">Shuffle all</string>
-    <string name="home_play_link">Play a link</string>
     <string name="home_fresh">New in your library</string>
     <string name="home_see_all">See all</string>
     <string name="mix_daily">Daily Mix</string>
@@ -81,7 +80,7 @@
     <string name="player_equalizer">Equalizer</string>
     <string name="player_buffering">Loading</string>
     <string name="player_error">This song could not be played</string>
-    <string name="player_error_link">The link did not play. Is it a direct link to an audio file?</string>
+    <string name="player_error_network">Could not play. Check the internet connection.</string>
     <string name="player_queue_empty">Nothing in the queue</string>
     <string name="player_clear_upcoming">Clear upcoming</string>
     <string name="cd_play">Play</string>
@@ -170,16 +169,6 @@
     <string name="empty_playlists">No playlists yet. Make your first one.</string>
     <string name="empty_recent">Nothing played yet</string>
     <string name="empty_folder">No songs here</string>
-    <string name="link_title">Play from a link</string>
-    <string name="link_hint">https://example.com/song.mp3</string>
-    <string name="link_body">Paste a direct link to an audio file (such as MP3 or M4A). The cover is found automatically.</string>
-    <string name="link_play">Play</string>
-    <string name="link_queue">Add to queue</string>
-    <string name="link_invalid">That link does not look right</string>
-    <string name="link_recent">Recent links</string>
-    <string name="link_paste">Paste</string>
-    <string name="link_saving">Saving to Music/Nava</string>
-    <string name="link_save_failed">Could not save</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>
     <string name="lyrics_imported">Lyrics added</string>
@@ -236,4 +225,16 @@
     <string name="cover_reset">Restore the previous cover</string>
     <string name="cover_changed">Cover changed</string>
     <string name="cover_failed">Couldn’t open that image</string>
+    <string name="settings_sub_appearance">Colors, language and feel</string>
+    <string name="settings_sub_playback">Sound and moving between songs</string>
+    <string name="settings_sub_library">Songs on the phone, covers and history</string>
+    <string name="settings_haptics_sub">A short buzz when you tap buttons</string>
+    <string name="settings_equalizer_sub">Shape the sound and boost the bass</string>
+    <string name="settings_clear_history_sub">Recent and most played are cleared</string>
+    <string name="settings_nava_refresh">Refresh Nava songs</string>
+    <string name="settings_nava_refresh_sub">Gets the latest list of Nava songs</string>
+    <string name="option_on">On</string>
+    <string name="option_off">Off</string>
+    <string name="home_daily_mix">Daily Mix</string>
+    <string name="home_daily_mix_sub">New every day</string>
 </resources>
