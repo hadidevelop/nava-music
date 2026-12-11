@@ -267,20 +267,20 @@ fun EqualizerScreen(vm: MainViewModel) {
             return@Column
         }
         Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(LocalExtra.current.card)) {
-            SwitchRow(Ic.equalizer, stringResource(R.string.eq_enable), null, s.eqEnabled) { v -> Settings.update { it.copy(eqEnabled = v) } }
+            SwitchRow(Ic.equalizer, Orange, stringResource(R.string.eq_enable), null, s.eqEnabled) { v -> Settings.update { it.copy(eqEnabled = v) } }
         }
         val levels = remember(s.eqBands, s.eqPreset, info) {
             if (s.eqPreset >= 0) AudioEffects.presetLevels(s.eqPreset) else AudioEffects.parseBands(s.eqBands)
         }
-        Group(stringResource(R.string.eq_presets)) {
-            ChoiceRow(Ic.tag, stringResource(R.string.eq_presets)) {
+        Group(stringResource(R.string.eq_presets), null) {
+            ChoiceRow(Ic.tag, Orange, stringResource(R.string.eq_presets)) {
                 Chip(stringResource(R.string.eq_custom), s.eqPreset < 0) { Settings.update { it.copy(eqPreset = -1, eqEnabled = true) } }
                 info.presets.forEachIndexed { i, name ->
                     Chip(name, s.eqPreset == i) { Settings.update { it.copy(eqPreset = i, eqEnabled = true) } }
                 }
             }
         }
-        Group(stringResource(R.string.eq_custom)) {
+        Group(stringResource(R.string.eq_custom), null) {
             info.centerHz.forEachIndexed { b, hz ->
                 val v = levels.getOrNull(b) ?: 0
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +307,7 @@ fun EqualizerScreen(vm: MainViewModel) {
                 Settings.update { it.copy(eqBands = "", eqPreset = -1) }
             }
         }
-        if (info.bassBoost) Group(stringResource(R.string.eq_bass)) {
+        if (info.bassBoost) Group(stringResource(R.string.eq_bass), null) {
             Slider(
                 value = s.bassBoost.toFloat(),
                 onValueChange = { nv -> Settings.update { it.copy(bassBoost = nv.toInt(), eqEnabled = true) } },
