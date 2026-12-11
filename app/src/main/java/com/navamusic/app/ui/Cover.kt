@@ -64,13 +64,13 @@ sealed interface ArtModel {
     }
 }
 
-private fun peek(model: ArtModel, px: Int): Bitmap? = when (model) {
+fun peekArt(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px)
     is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px)
     is ArtModel.OfName -> null
 }
 
-private suspend fun load(model: ArtModel, px: Int): Bitmap? = when (model) {
+suspend fun loadArt(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.song(model.song, px)
     is ArtModel.OfUrl -> Artwork.url(model.url, px)
     is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
@@ -90,7 +90,7 @@ fun Cover(
 ) {
     val px = with(LocalDensity.current) { size.roundToPx() }
     val motion = LocalMotion.current
-    val initial = remember(model.key, px) { peek(model, px) }
+    val initial = remember(model.key, px) { peekArt(model, px) }
     var bitmap by remember(model.key, px) { mutableStateOf<ImageBitmap?>(initial?.asImageBitmap()) }
     val alpha = remember(model.key, px) { Animatable(if (initial != null) 1f else 0f) }
     val tick by Artwork.retryTick.collectAsState()
@@ -99,7 +99,7 @@ fun Cover(
             if (initial != null) onBitmap?.invoke(initial)
             return@LaunchedEffect
         }
-        val b = load(model, px)
+        val b = loadArt(model, px)
         onBitmap?.invoke(b)
         if (b != null) {
             bitmap = b.asImageBitmap()

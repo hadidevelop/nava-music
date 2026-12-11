@@ -328,7 +328,7 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
                             } else Modifier,
                         ),
                 ) {
-                    CrossfadeCover(now.art, artDp, Modifier.fillMaxSize()) { bitmap = it }
+                    TrackCover(now.art, artDp, Modifier.fillMaxSize()) { bitmap = it }
                 }
             }
         }
@@ -338,84 +338,6 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
 private fun lerpRect(a: Rect, b: Rect, t: Float) = Rect(
     lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t),
 )
-
-// The cover that fades from the last song's picture to the new one once it
-// has loaded, so a track change never flashes a placeholder.
-@Composable
-fun CrossfadeCover(model: ArtModel, size: Dp, modifier: Modifier = Modifier, onBitmap: (Bitmap?) -> Unit = {}) {
-    val motion = LocalMotion.current
-    val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(400)
-    var shown by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
-    var previous by remember { mutableStateOf<Pair<ArtModel, ImageBitmap?>?>(null) }
-    val fade = remember { Animatable(1f) }
-    val tick by Artwork.retryTick.collectAsState()
-    // Asked again while this song has no picture yet; a late cover fades in.
-    LaunchedEffect(model.key, if (shown?.first?.key == model.key && shown?.second == null) tick else -1) {
-        val b = when (model) {
-            is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px) ?: Artwork.song(model.song, px)
-            is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px) ?: Artwork.url(model.url, px)
-            is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
-        }
-        if (b == null && shown?.first?.key == model.key) return@LaunchedEffect
-        onBitmap(b)
-        previous = shown
-        shown = model to b?.asImageBitmap()
-        if (previous == null || motion.reduced) fade.snapTo(1f) else {
-            fade.snapTo(0f)
-            fade.animateTo(1f, tween(420))
-        }
-    }
-    Box(modifier) {
-        previous?.let { (m, b) -> CoverLayer(m, b, Modifier.fillMaxSize()) }
-        shown?.let { (m, b) -> CoverLayer(m, b, Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) }
-            ?: GeneratedCover(model, Modifier.fillMaxSize())
-    }
-}
-
-@Composable
-private fun CoverLayer(model: ArtModel, bitmap: ImageBitmap?, modifier: Modifier) {
-    if (bitmap != null) Image(bitmap, stringResource(R.string.cd_cover), modifier, contentScale = ContentScale.Crop)
-    else GeneratedCover(model, modifier)
-}
-
-// The full player's background: the cover blurred (a tiny copy stretched,
-// cheap on any phone) under two slowly drifting color glows and a scrim
-// that keeps white text readable.
-@Composable
-fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val motion = LocalMotion.current
-    val base = MaterialTheme.colorScheme.surfaceContainerLowest
-    val c1 by animateColorAsState(colors?.let { Color(it.vibrant) } ?: Brand.Violet, tween(900), label = "c1")
-    val c2 by animateColorAsState(colors?.let { Color(it.dominant) } ?: Brand.Pink, tween(900), label = "c2")
-    val c3 by animateColorAsState(colors?.let { Color(it.dark) } ?: Color(0xFF1A1033), tween(900), label = "c3")
-    val tiny = remember(bitmap) {
-        bitmap?.let { runCatching { Bitmap.createScaledBitmap(it, 12, 12, true).asImageBitmap() }.getOrNull() }
-    }
-    val t = rememberInfiniteTransition(label = "bg")
-    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart), label = "phase")
-    else remember { mutableStateOf(0.3f) }
-    Box(modifier.background(base)) {
-        if (tiny != null) {
-            Image(
-                tiny, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.85f },
-                contentScale = ContentScale.Crop, filterQuality = FilterQuality.Low,
-            )
-        }
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // A slow mesh: three soft color fields drifting on their own paths.
-            val a = phase * 2f * Math.PI.toFloat()
-            drawRect(Brush.verticalGradient(listOf(c3.copy(alpha = 0.50f), c3.copy(alpha = 0.80f))))
-            fun blob(c: Color, cx: Float, cy: Float, r: Float, alpha: Float) =
-                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = alpha), c.copy(alpha = alpha * 0.35f), Color.Transparent), center = Offset(cx, cy), radius = r), radius = r, center = Offset(cx, cy))
-            blob(c1, w * (0.25f + 0.35f * kotlin.math.sin(a)), h * (0.18f + 0.08f * kotlin.math.cos(a)), w * 1.0f, 0.62f)
-            blob(c2, w * (0.85f - 0.30f * kotlin.math.cos(a * 0.7f)), h * (0.62f + 0.10f * kotlin.math.sin(a)), w * 1.05f, 0.50f)
-            blob(c1, w * (0.10f + 0.25f * kotlin.math.cos(a * 1.3f)), h * (0.92f - 0.06f * kotlin.math.sin(a)), w * 0.8f, 0.35f)
-            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.50f))))
-        }
-    }
-}
 
 @Composable
 private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, now: NowItem, modifier: Modifier, onOpen: () -> Unit) {
