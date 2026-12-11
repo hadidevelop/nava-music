@@ -21,16 +21,24 @@ os.makedirs(OUT, exist_ok=True)
 failures = []
 
 
-def adb(*args, check=True, capture=True):
-    r = subprocess.run(["adb", *args], capture_output=capture, text=True)
+def adb(*args, check=True, capture=True, timeout=60):
+    try:
+        r = subprocess.run(["adb", *args], capture_output=capture, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print("adb timed out:", args)
+        return ""
     if check and r.returncode != 0:
         print("adb", args, r.stdout, r.stderr)
     return r.stdout if capture else ""
 
 
 def shot(name):
+    try:
+        png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout
+    except subprocess.TimeoutExpired:
+        return
     with open(os.path.join(OUT, name + ".png"), "wb") as f:
-        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+        f.write(png)
 
 
 def dump():
@@ -81,9 +89,13 @@ def online():
 
 def alive(step):
     if not online():
-        subprocess.run(["adb", "wait-for-device"], timeout=120)
+        try:
+            subprocess.run(["adb", "wait-for-device"], timeout=120)
+        except subprocess.TimeoutExpired:
+            pass
         if not online():
             failures.append(f"emulator went offline after: {step}")
+            finish()
             return
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:
@@ -114,7 +126,11 @@ def main():
         make_song(local, freq=300 + 60 * i)
         adb("push", local, f"/sdcard/Music/smoke/{n}.wav")
     adb("shell", "content", "call", "--method", "scan_volume", "--uri", "content://media", "--arg", "external_primary", check=False)
-    for perm in ["android.permission.READ_MEDIA_AUDIO", "android.permission.POST_NOTIFICATIONS"]:
+    for n in names:
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+            "-d", f"file:///sdcard/Music/smoke/{n}.wav", check=False)
+    time.sleep(3)
+    for perm in ["android.permission.READ_MEDIA_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.POST_NOTIFICATIONS"]:
         adb("shell", "pm", "grant", PKG, perm, check=False)
     # Past the first-run screens.
     prefs = '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<boolean name="onboarded" value="true" />\n</map>\n'
@@ -158,9 +174,23 @@ def main():
     tap("تنظیمات", "10-settings", required=False)
     back("settings")
 
-    log = adb("logcat", "-d", "-b", "crash", check=False) + adb("logcat", "-d", "*:E", check=False)
-    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
-        f.write(adb("logcat", "-d", check=False))
+    finish()
+
+
+def finish():
+    log = ""
+    if online():
+        log = adb("logcat", "-d", "-b", "crash", check=False) + adb("logcat", "-d", "*:E", check=False)
+        with open(os.path.join(OUT, "logcat.txt"), "w") as f:
+            f.write(adb("logcat", "-d", check=False))
+    else:
+        # The emulator is gone: the live log is all there is.
+        try:
+            log = open(os.path.join(OUT, "logcat-live.txt"), errors="replace").read()
+        except OSError:
+            pass
+        print("last log lines before the emulator went away:")
+        print("\n".join(log.splitlines()[-60:]))
     if re.search(r"FATAL EXCEPTION[\s\S]{0,400}" + re.escape(PKG), log) or ("ANR in " + PKG) in log:
         failures.append("crash or ANR in logcat (see logcat.txt)")
     if failures:
