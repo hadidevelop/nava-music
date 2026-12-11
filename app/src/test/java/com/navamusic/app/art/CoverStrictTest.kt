@@ -15,7 +15,7 @@ class CoverStrictTest {
     @Test fun acceptsTheSameSongInBothScripts() {
         assertEquals("u", CoverMatch.pick("محسن یگانه", "رگ خواب", listOf(c("Mohsen Yeganeh", "Rage Khab")))?.artUrl)
         assertEquals("u", CoverMatch.pick("Ebi", "Kish", listOf(c("ابی", "کیش")))?.artUrl)
-        assertEquals("u", CoverMatch.pick("Sami Beigi", "Bala Ba Tohi", listOf(c("sami beigi", "bala ba tohi"))))?.artUrl?.let { assertEquals("u", it) }
+        assertEquals("u", CoverMatch.pick("Sami Beigi", "Bala Ba Tohi", listOf(c("sami beigi", "bala ba tohi")))?.artUrl)
     }
 
     @Test fun rejectsRemixLiveAndOtherVersions() {

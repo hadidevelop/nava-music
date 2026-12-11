@@ -87,7 +87,7 @@ class ScreenshotTest {
         captureRoboImage("$out/2-home.png") {
             NavaTheme(AppSettings(reduceMotion = true)) {
                 Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
-                    HomeScreen(vm, {}, {}, {}, {})
+                    HomeScreen(vm, {}, {}, {})
                 }
             }
         }
