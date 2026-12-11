@@ -32,8 +32,17 @@ object CoverMatch {
     fun pick(artist: String, title: String, candidates: List<Candidate>, durationSec: Int = 0, album: String = ""): Candidate? =
         candidates.map { it to score(artist, title, durationSec, album, it) }.filter { it.second > 0.0 }.maxByOrNull { it.second }?.first
 
+    // Pictures that are not a song's own cover: an artist photo, a site logo,
+    // a placeholder, or a source's empty cover.
+    private val genericPicture = Regex(
+        "(?i)(/artists?/|/artist[-_]|[-_/]artist[-_.]|/images/artist/|placeholder|default[-_.]|no[-_]?image|no[-_]?cover|avatar|logo|site[-_]?icon|blank\\.|/cover//)",
+    )
+
+    fun isGenericPicture(url: String): Boolean = url.isBlank() || genericPicture.containsMatchIn(url)
+
     // 0 = rejected; above 0 = accepted, higher is better.
     fun score(artist: String, title: String, durationSec: Int, album: String, c: Candidate): Double {
+        if (isGenericPicture(c.artUrl)) return 0.0
         val t = baseTitle(title)
         if (t.isEmpty() || LibraryGrouping.isUnknown(artist) || artist.isBlank()) return 0.0
         val ours = versionsIn(TextNorm.searchKey(title))

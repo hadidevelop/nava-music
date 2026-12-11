@@ -25,7 +25,7 @@ object CoverFinder {
     private fun coverIndex(): Map<String, String> {
         val now = System.currentTimeMillis()
         index?.let { if (now - indexAt < 6 * 3600_000L) return it }
-        val got = kotlinx.coroutines.runBlocking { Mirrors.race(Mirrors.COVER_INDEX_URLS, 6000, { Http.text(it, 2 * 1024 * 1024, 3000, 5000) }) { t, _ -> CoverSearchJson.coverIndex(t) } }
+        val got = kotlinx.coroutines.runBlocking { Mirrors.race(Mirrors.COVER_INDEX_URLS, 3500, { Http.text(it, 2 * 1024 * 1024, 2000, 3000) }) { t, _ -> CoverSearchJson.coverIndex(t) } }
             ?: throw java.io.IOException("cover index unreachable")
         index = got.first
         indexAt = now
@@ -44,7 +44,7 @@ object CoverFinder {
             })
             add(Source("index") { _, _ -> CoverSearchJson.indexCandidates(coverIndex()) })
             CoverSearchJson.wordpressSites.forEach { host ->
-                add(Source(host) { a, t -> CoverSearchJson.wordpress(Http.text(CoverSearchJson.wordpressUrl(host, a, t), connectMs = 3000, readMs = 5000), host) })
+                add(Source(host) { a, t -> CoverSearchJson.wordpress(Http.text(CoverSearchJson.wordpressUrl(host, a, t), connectMs = 2000, readMs = 3000), host) })
             }
             // Spotify: the Web API when the build has credentials, otherwise
             // only Spotify links already known to the catalog or the index.
@@ -55,12 +55,12 @@ object CoverFinder {
                         .map { (k, u) -> Triple(k.substringBefore('|'), k.substringAfter('|'), u) }
                 Spotify.fromLinks(a, t, links)
             })
-            add(Source("musicbrainz") { a, t -> CoverSearchJson.musicBrainz(Http.text(CoverSearchJson.musicBrainzUrl(a, t), connectMs = 3000, readMs = 5000)) })
+            add(Source("musicbrainz") { a, t -> CoverSearchJson.musicBrainz(Http.text(CoverSearchJson.musicBrainzUrl(a, t), connectMs = 2000, readMs = 3000)) })
             add(Source("itunes") { a, t ->
-                CoverSearchJson.itunes(Http.text("https://itunes.apple.com/search?entity=song&limit=10&term=" + URLEncoder.encode("$a $t", "UTF-8"), connectMs = 3000, readMs = 5000))
+                CoverSearchJson.itunes(Http.text("https://itunes.apple.com/search?entity=song&limit=10&term=" + URLEncoder.encode("$a $t", "UTF-8"), connectMs = 2000, readMs = 3000))
             })
             add(Source("deezer") { a, t ->
-                CoverSearchJson.deezer(Http.text("https://api.deezer.com/search?limit=10&q=" + URLEncoder.encode("$a $t", "UTF-8"), connectMs = 3000, readMs = 5000))
+                CoverSearchJson.deezer(Http.text("https://api.deezer.com/search?limit=10&q=" + URLEncoder.encode("$a $t", "UTF-8"), connectMs = 2000, readMs = 3000))
             })
         }
     }
@@ -116,6 +116,6 @@ object CoverFinder {
         return Result(picks, picks.isEmpty() && (0 until n).all { finished[it] && answered[it] })
     }
 
-    private const val PER_SOURCE_MS = 6000L
-    private const val GRACE_MS = 1500L
+    private const val PER_SOURCE_MS = 3500L
+    private const val GRACE_MS = 800L
 }

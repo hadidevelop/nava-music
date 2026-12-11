@@ -70,8 +70,8 @@ fun peekArt(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfName -> null
 }
 
-suspend fun loadArt(model: ArtModel, px: Int): Bitmap? = when (model) {
-    is ArtModel.OfSong -> Artwork.song(model.song, px)
+suspend fun loadArt(model: ArtModel, px: Int, priority: Boolean = false): Bitmap? = when (model) {
+    is ArtModel.OfSong -> Artwork.song(model.song, px, priority = priority)
     is ArtModel.OfUrl -> Artwork.url(model.url, px)
     is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
 }

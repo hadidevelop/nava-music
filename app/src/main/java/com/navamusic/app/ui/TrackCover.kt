@@ -40,7 +40,7 @@ fun TrackCover(
     size: Dp,
     modifier: Modifier = Modifier,
     peek: (ArtModel, Int) -> Bitmap? = ::peekArt,
-    load: suspend (ArtModel, Int) -> Bitmap? = ::loadArt,
+    load: suspend (ArtModel, Int) -> Bitmap? = { m, px -> loadArt(m, px, priority = true) },
     onBitmap: (Bitmap?) -> Unit = {},
 ) {
     val motion = LocalMotion.current

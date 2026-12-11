@@ -55,4 +55,19 @@ class CoverStrictTest {
         assertNull(CoverMatch.pick("محسن یگانه", "رگ خواب", listOf(other)))
         assertNull(CoverMatch.pick("محسن یگانه", "رگ خواب", listOf(more)))
     }
+
+    @Test fun rejectsArtistPhotosLogosAndPlaceholders() {
+        for (u in listOf(
+            "https://e-cdns-images.dzcdn.net/images/artist/abc/500x500.jpg",
+            "https://e-cdns-images.dzcdn.net/images/cover//500x500-000000-80-0-0.jpg",
+            "https://example.ir/wp-content/uploads/logo.png",
+            "https://example.ir/wp-content/themes/x/img/default-cover.jpg",
+            "https://example.ir/img/no-image.jpg",
+            "https://example.ir/artists/ebi.jpg",
+        )) {
+            assertNull(u, CoverMatch.pick("Ebi", "Kish", listOf(c("Ebi", "Kish", url = u))))
+        }
+        val real = "https://e-cdns-images.dzcdn.net/images/cover/2c1f2e/500x500-000000-80-0-0.jpg"
+        assertEquals(real, CoverMatch.pick("Ebi", "Kish", listOf(c("Ebi", "Kish", url = real)))?.artUrl)
+    }
 }

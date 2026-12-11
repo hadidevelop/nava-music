@@ -18,10 +18,10 @@ import com.navamusic.app.data.Song
 import com.navamusic.app.data.TextNorm
 import com.navamusic.app.library.MediaStoreScanner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -64,7 +64,10 @@ object Artwork {
     private val noEmbedded: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val colors = LruCache<String, ArtColors>(64)
 
-    private val onlineLock = Mutex()
+    // Online lookups: the same song is looked up once however many places ask,
+    // and at most three songs at a time so a list cannot starve the player.
+    private val lookupSlots = kotlinx.coroutines.sync.Semaphore(3)
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<File?>>()
     @Volatile private var pausedUntil = 0L
     @Volatile private var lastRequest = 0L
 
@@ -94,7 +97,9 @@ object Artwork {
     fun peekSong(id: Long, sizePx: Int): Bitmap? = memory.get("s:$id:${if (sizePx > 256) 720 else 200}")
     fun peekUrl(url: String, sizePx: Int): Bitmap? = memory.get("u:$url:${if (sizePx > 256) 720 else 200}")
 
-    suspend fun song(song: Song, sizePx: Int, online: Boolean = true): Bitmap? {
+    // priority: the cover on screen in the player (or its neighbours); asked
+    // at once, without the small delay list rows wait.
+    suspend fun song(song: Song, sizePx: Int, online: Boolean = true, priority: Boolean = false): Bitmap? {
         val bucket = if (sizePx > 256) 720 else 200
         val key = "s:${song.id}:$bucket"
         memory.get(key)?.let { return it }
@@ -114,8 +119,8 @@ object Artwork {
         // waits a moment so rows that only flash by while scrolling ask nothing.
         val file = withContext(io) { onlineCover(song.artist, song.title, false, seconds, album) }
             ?: if (online) {
-                delay(350)
-                onlineCover(song.artist, song.title, true, seconds, album)
+                if (!priority) delay(350)
+                onlineCover(song.artist, song.title, true, seconds, album, priority)
             } else null
         file ?: return null
         val bmp = withContext(io) { decodeFile(file, bucket) } ?: return null
@@ -244,7 +249,7 @@ object Artwork {
     }
 
     // The saved cover for artist/title, looked up online when missing.
-    suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true, durationSec: Int = 0, album: String = ""): File? {
+    suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true, durationSec: Int = 0, album: String = "", priority: Boolean = false): File? {
         // Without an artist a title alone finds too many wrong covers.
         if (title.isBlank() || LibraryGrouping.isUnknown(artist)) return null
         val name = cacheName(artist, title)
@@ -254,41 +259,59 @@ object Artwork {
         val miss = CoverRetryPolicy.decode(runCatching { missFile.readText() }.getOrNull())
         if (!CoverRetryPolicy.shouldTry(miss, System.currentTimeMillis(), networkChangedAt)) return null
         if (!allowNetwork || !Settings.value.onlineCovers || !isOnline()) return null
-        return withContext(net) {
-            onlineLock.withLock {
-                if (file.exists()) return@withLock file
-                if (SystemClock.elapsedRealtime() < pausedUntil) return@withLock null
-                val found = CoverFinder.find(artist, title, durationSec, album)
-                val saved = found.candidates.firstNotNullOfOrNull { c -> runCatching { save(c.artUrl, name) }.getOrNull() }
-                if (saved != null) {
-                    missFile.delete()
-                    saved
-                } else {
-                    val allAnswered = found.allAnswered && found.candidates.isEmpty()
-                    val next = CoverRetryPolicy.Miss((miss?.attempts ?: 0) + 1, System.currentTimeMillis(), allAnswered)
-                    runCatching { missFile.writeText(CoverRetryPolicy.encode(next)) }
-                    if (!allAnswered) {
-                        // Quietly, and not more than once a minute for all songs together.
-                        pausedUntil = SystemClock.elapsedRealtime() + 20_000
-                        scheduleRetry(CoverRetryPolicy.delayMs(next))
-                    }
-                    null
-                }
+        if (!priority && SystemClock.elapsedRealtime() < pausedUntil) return null
+        val running = inFlight[name]?.takeIf { it.isActive }
+        val job = running ?: scope.async(Dispatchers.IO) {
+            try {
+                lookupSlots.withPermit { lookup(artist, title, durationSec, album, name, file, missFile, miss) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                inFlight.remove(name)
             }
+        }.also { inFlight[name] = it }
+        // The lookup goes on for other callers when this one leaves.
+        return job.await()
+    }
+
+    private suspend fun lookup(artist: String, title: String, durationSec: Int, album: String, name: String, file: File, missFile: File, miss: CoverRetryPolicy.Miss?): File? {
+        if (file.exists()) return file
+        val found = CoverFinder.find(artist, title, durationSec, album)
+        val saved = found.candidates.firstNotNullOfOrNull { c -> runCatching { save(c.artUrl, name) }.getOrNull() }
+        if (saved != null) {
+            missFile.delete()
+            return saved
         }
+        // Remembered with an expiry: a song nobody has is asked again after
+        // hours or days, an unreachable network after seconds to minutes.
+        val allAnswered = found.allAnswered && found.candidates.isEmpty()
+        val next = CoverRetryPolicy.Miss((miss?.attempts ?: 0) + 1, System.currentTimeMillis(), allAnswered)
+        runCatching { missFile.writeText(CoverRetryPolicy.encode(next)) }
+        if (!allAnswered) {
+            // List rows wait a little after a network failure; the player does not.
+            pausedUntil = SystemClock.elapsedRealtime() + 20_000
+            scheduleRetry(CoverRetryPolicy.delayMs(next))
+        }
+        return null
     }
 
     private fun save(url: String, name: String): File {
         var last: Exception? = null
         for (u in CoverSearchJson.imageUrls(url)) {
             try {
-                val bytes = Http.bytes(u, 4 * 1024 * 1024, 4000, 8000)
+                val bytes = Http.bytes(u, 4 * 1024 * 1024, 2500, 5000)
                 // Only real images are saved.
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 if (bounds.outWidth < 64 || bounds.outHeight < 64) throw IOException("not an image")
                 val tmp = File(coverDir, "$name.tmp")
-                tmp.writeBytes(bytes)
+                if (maxOf(bounds.outWidth, bounds.outHeight) > SAVED_MAX * 5 / 4) {
+                    // Kept at the largest size the app draws, so later loads decode less.
+                    val bmp = decodeBytes(bytes, SAVED_MAX) ?: throw IOException("not an image")
+                    tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                } else tmp.writeBytes(bytes)
                 val file = File(coverDir, "$name.jpg")
                 tmp.renameTo(file)
                 return file
@@ -392,23 +415,42 @@ object Artwork {
         return s
     }
 
-    private fun decodeBytes(b: ByteArray, size: Int): Bitmap? {
+    // Decoded no bigger than drawn: power-of-two sampling first, then an exact
+    // scale when that still leaves it well over the size. List sizes use
+    // 16-bit pixels (covers have no transparency), half the memory.
+    private fun options(w: Int, h: Int, size: Int) = BitmapFactory.Options().apply {
+        inSampleSize = sample(w, h, size)
+        if (size <= 256) inPreferredConfig = Bitmap.Config.RGB_565
+    }
+
+    private fun fit(b: Bitmap?, size: Int): Bitmap? {
+        b ?: return null
+        val side = minOf(b.width, b.height)
+        if (side <= size * 5 / 4) return b
+        val k = size.toFloat() / side
+        return Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+            .also { if (it !== b) b.recycle() }
+    }
+
+    private fun decodeBytes(b: ByteArray, size: Int): Bitmap? = try {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
-        if (o.outWidth <= 0) return null
-        return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply {
-            inSampleSize = sample(o.outWidth, o.outHeight, size)
-        })
+        if (o.outWidth <= 0) null
+        else fit(BitmapFactory.decodeByteArray(b, 0, b.size, options(o.outWidth, o.outHeight, size)), size)
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
     private fun decodeFile(f: File, size: Int): Bitmap? = try {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
         if (o.outWidth <= 0) null
-        else BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample(o.outWidth, o.outHeight, size) })
+        else fit(BitmapFactory.decodeFile(f.path, options(o.outWidth, o.outHeight, size)), size)
     } catch (_: OutOfMemoryError) {
         null
     }
+
+    private const val SAVED_MAX = 800
 
     // ---- colors ----
 
