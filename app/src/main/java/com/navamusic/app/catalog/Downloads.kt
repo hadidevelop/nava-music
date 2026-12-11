@@ -37,7 +37,8 @@ class Downloads(context: Context, private val scope: CoroutineScope) {
             val target = File(dir, safe(item.id) + ".audio")
             val tmp = File(dir, safe(item.id) + ".part")
             var ok = false
-            for (url in Mirrors.alternatives(item.audioUrl)) {
+            val alts = Mirrors.alternatives(item.audioUrl)
+            for (url in (listOfNotNull(Mirrors.fastest(alts)) + alts).distinct()) {
                 try {
                     val c = Http.open(url, 6000, 15000)
                     try {

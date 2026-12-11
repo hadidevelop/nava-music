@@ -34,6 +34,12 @@ object Nava {
         this.app = app
         Settings.init(app)
         com.navamusic.app.art.Artwork.init(app)
+        // New Nava songs show up when the app comes back to the front.
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                runCatching { catalog.refresh() }
+            }
+        })
     }
 
     val db: NavaDatabase by lazy { NavaDatabase.create(app) }

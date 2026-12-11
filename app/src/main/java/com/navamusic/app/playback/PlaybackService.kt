@@ -1,5 +1,7 @@
 package com.navamusic.app.playback
 
+import com.navamusic.app.catalog.Mirrors
+
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.SystemClock
@@ -61,6 +63,8 @@ class PlaybackService : MediaSessionService() {
         val cached = androidx.media3.datasource.cache.CacheDataSource.Factory()
             .setCache(Nava.mediaCache)
             .setUpstreamDataSourceFactory(upstream)
+            // One cached copy per song, whichever mirror it came from.
+            .setCacheKeyFactory { spec -> spec.key ?: Mirrors.cacheKey(spec.uri.toString()) }
             .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(cached))

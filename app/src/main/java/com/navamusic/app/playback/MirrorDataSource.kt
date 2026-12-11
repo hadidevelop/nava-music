@@ -8,8 +8,8 @@ import androidx.media3.datasource.TransferListener
 import com.navamusic.app.catalog.Mirrors
 import java.io.IOException
 
-// Opens a catalog file through the first mirror that answers (jsDelivr,
-// then raw.githubusercontent.com, then github.com). Other urls pass through.
+// Opens a catalog file through the mirror that answers first (all are asked
+// at once), then the others in order. Other urls pass through.
 @UnstableApi
 class MirrorDataSource(private val upstream: DataSource) : DataSource {
     override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
@@ -18,7 +18,10 @@ class MirrorDataSource(private val upstream: DataSource) : DataSource {
         val scheme = dataSpec.uri.scheme
         if (scheme != "http" && scheme != "https") return upstream.open(dataSpec)
         var last: IOException? = null
-        for (alt in Mirrors.alternatives(dataSpec.uri.toString())) {
+        val alts = Mirrors.alternatives(dataSpec.uri.toString())
+        // The mirror that answers first, then the rest in order.
+        val order = (listOfNotNull(Mirrors.fastest(alts)) + alts).distinct()
+        for (alt in order) {
             try {
                 return upstream.open(dataSpec.buildUpon().setUri(Uri.parse(alt)).build())
             } catch (e: IOException) {
