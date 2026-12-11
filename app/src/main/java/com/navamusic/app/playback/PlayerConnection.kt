@@ -202,6 +202,8 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     fun next() = run { it.seekToNext() }
     fun previous() = run { it.seekToPrevious() }
     fun seekTo(ms: Long) = run { it.seekTo(ms) }
+    // To another song in the queue, from its start, keeping play or pause.
+    fun jumpTo(index: Int) = run { c -> if (index in 0 until c.mediaItemCount) c.seekTo(index, 0) }
     fun skipTo(index: Int) = run { c ->
         if (index in 0 until c.mediaItemCount) {
             c.seekTo(index, 0)

@@ -43,6 +43,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,6 +104,20 @@ class PlayerSheetState {
     var dragging by mutableStateOf(false)
     val expanded get() = progress.targetValue > 0.5f
 
+    // The big cover's sideways swipe in px (finger to the right is positive).
+    // While the player moves to the song the swipe chose, swipeTarget is that
+    // song's queue index and swipeDir the direction (1 next, -1 previous).
+    val artSwipe = Animatable(0f)
+    var swipeTarget by mutableIntStateOf(-1)
+    var swipeDir by mutableIntStateOf(0)
+    // One cover width plus the gap between covers.
+    var swipePitch by mutableFloatStateOf(1f)
+
+    // Where the playing song's cover sits. Once the player is on the chosen
+    // song the offset counts from that song, so the picture never jumps.
+    fun coverOffset(index: Int): Float =
+        if (swipeTarget >= 0 && index == swipeTarget) artSwipe.value - swipeDir * swipePitch else artSwipe.value
+
     suspend fun expand(reduced: Boolean, velocity: Float = 0f) {
         if (reduced) progress.snapTo(1f) else progress.animateTo(1f, SheetSpring, velocity)
     }
@@ -118,6 +135,25 @@ class PlayerSheetState {
 
     companion object {
         val SheetSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 340f)
+
+        // The queue index one step away (1 next, -1 previous), or -1 for none.
+        fun neighbour(index: Int, size: Int, repeatAll: Boolean, step: Int): Int {
+            if (index !in 0 until size) return -1
+            val n = index + step
+            return when {
+                n in 0 until size -> n
+                repeatAll && size > 1 -> (n + size) % size
+                else -> -1
+            }
+        }
+
+        // Which way a released cover goes: 1 next, -1 previous, 0 back.
+        // A swipe to the right means the next song.
+        fun swipeDirection(offset: Float, velocityPx: Float, pitch: Float): Int = when {
+            offset > pitch * 0.3f || (velocityPx > 800f && offset > 0f) -> 1
+            offset < -pitch * 0.3f || (velocityPx < -800f && offset < 0f) -> -1
+            else -> 0
+        }
 
         fun settleTarget(progress: Float, velocityPx: Float): Float = when {
             velocityPx < -700f -> 1f
@@ -300,28 +336,58 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
             val small = smallRect ?: Rect(Offset(if (rtl) fullW - miniSide - marginPx * 2 else marginPx * 2, big.top), Size(miniSide, miniSide))
             val artBox = big.size.width
             val artDp = with(density) { artBox.toDp() }
+            val gapPx = with(density) { 24.dp.toPx() }
+            SideEffect { state.swipePitch = big.width + gapPx }
+            // Places a cover: between the mini, big and corner spots, moved
+            // sideways by shift while the big cover is swiped.
+            val place: GraphicsLayerScope.(Float, Boolean) -> Unit = { shift, main ->
+                val pp = state.progress.value.coerceIn(0f, 1f)
+                val mp = modeP.value
+                val fullRect = lerpRect(big, small, mp)
+                val r = lerpRect(miniRect, fullRect, pp)
+                val breathe = lerp(1f, playScale, pp * (1f - mp))
+                val s = r.width / artBox * breathe
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = s
+                scaleY = s
+                translationX = r.left + (r.width - r.width * breathe) / 2 + shift * pp * (1f - mp)
+                translationY = r.top + (r.width - r.width * breathe) / 2
+                // Corners: 9dp in the mini player, 14dp big, 8dp beside lyrics/queue.
+                val wantDp = lerp(lerp(9f, 14f, pp), 8f, mp * pp)
+                shape = RoundedCornerShape((wantDp * this.density / s).coerceAtLeast(0f))
+                clip = true
+                shadowElevation = if (main) lerp(0f, 24f, pp * (1f - mp)) * this.density else 0f
+            }
+            // The songs a swipe brings in: the next one from the left (a swipe
+            // to the right), the previous one from the right. Composed while the
+            // big cover shows, so their pictures are ready before a finger moves.
+            val queue by vm.player.queue.collectAsState()
+            val repeatAll = ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ALL
+            val unknown = stringResource(R.string.unknown_artist)
+            val nextIdx = PlayerSheetState.neighbour(ui.index, queue.size, repeatAll, 1)
+            val prevIdx = PlayerSheetState.neighbour(ui.index, queue.size, repeatAll, -1)
+            val nextNow = remember(queue, nextIdx) { queue.getOrNull(nextIdx)?.let { nowItemOf(it, { id -> vm.songById(id) }, unknown) } }
+            val prevNow = remember(queue, prevIdx) { queue.getOrNull(prevIdx)?.let { nowItemOf(it, { id -> vm.songById(id) }, unknown) } }
+            val index = ui.index
             Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+                if (showFull && state.mode == PlayerMode.ART) {
+                    nextNow?.let { n ->
+                        Box(Modifier.size(artDp).graphicsLayer {
+                            place(state.coverOffset(index) - state.swipePitch, false)
+                            alpha = if (state.artSwipe.value != 0f || state.swipeTarget >= 0) 1f else 0f
+                        }) { TrackCover(n.art, artDp, Modifier.fillMaxSize()) }
+                    }
+                    prevNow?.let { p ->
+                        Box(Modifier.size(artDp).graphicsLayer {
+                            place(state.coverOffset(index) + state.swipePitch, false)
+                            alpha = if (state.artSwipe.value != 0f || state.swipeTarget >= 0) 1f else 0f
+                        }) { TrackCover(p.art, artDp, Modifier.fillMaxSize()) }
+                    }
+                }
                 Box(
                     Modifier
                         .size(artDp)
-                        .graphicsLayer {
-                            val pp = state.progress.value.coerceIn(0f, 1f)
-                            val mp = modeP.value
-                            val fullRect = lerpRect(big, small, mp)
-                            val r = lerpRect(miniRect, fullRect, pp)
-                            val breathe = lerp(1f, playScale, pp * (1f - mp))
-                            val s = r.width / artBox * breathe
-                            transformOrigin = TransformOrigin(0f, 0f)
-                            scaleX = s
-                            scaleY = s
-                            translationX = r.left + (r.width - r.width * breathe) / 2
-                            translationY = r.top + (r.width - r.width * breathe) / 2
-                            // Corners: 9dp in the mini player, 14dp big, 8dp beside lyrics/queue.
-                            val wantDp = lerp(lerp(9f, 14f, pp), 8f, mp * pp)
-                            shape = RoundedCornerShape((wantDp * this.density / s).coerceAtLeast(0f))
-                            clip = true
-                            shadowElevation = lerp(0f, 24f, pp * (1f - mp)) * this.density
-                        }
+                        .graphicsLayer { place(state.coverOffset(index), true) }
                         .then(
                             if (showMini) Modifier.clickable(remember { MutableInteractionSource() }, null) {
                                 scope.launch { state.expand(motion.reduced) }
@@ -359,8 +425,13 @@ private fun MiniBar(vm: MainViewModel, ui: com.navamusic.app.playback.PlayerUi, 
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         if (abs(dx) > swipe) {
-                            haptic(HapticFeedbackType.LongPress)
-                            if (dx < 0) vm.player.next() else vm.player.previous()
+                            // Same as the big cover: to the right is the next song.
+                            val u = vm.player.flow.value
+                            val to = PlayerSheetState.neighbour(u.index, vm.player.queue.value.size, u.repeat == androidx.media3.common.Player.REPEAT_MODE_ALL, if (dx > 0) 1 else -1)
+                            if (to >= 0) {
+                                haptic(HapticFeedbackType.LongPress)
+                                vm.player.jumpTo(to)
+                            }
                         }
                         dx = 0f
                     },

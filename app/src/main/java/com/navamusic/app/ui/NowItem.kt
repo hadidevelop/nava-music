@@ -35,14 +35,16 @@ data class NowItem(
 fun rememberNowItem(ui: PlayerUi, songById: (Long?) -> Song?): NowItem? {
     val item = ui.current ?: return null
     val unknown = stringResource(R.string.unknown_artist)
-    return remember(item.mediaId, ui.metaTitle, ui.metaArtist) {
-        val song = songById(MediaItems.songId(item))
-        val cat = MediaItems.catalogItem(item)
-        when {
-            song != null -> NowItem(song.title, if (LibraryGrouping.isUnknown(song.artist)) unknown else song.artist, ArtModel.OfSong(song), song = song)
-            cat != null -> NowItem(cat.title, cat.artist.ifBlank { unknown }, catalogArt(cat), catalog = cat)
-            else -> NowItem(item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(), ArtModel.OfName("", item.mediaMetadata.title?.toString().orEmpty()))
-        }
+    return remember(item.mediaId, ui.metaTitle, ui.metaArtist) { nowItemOf(item, songById, unknown) }
+}
+
+fun nowItemOf(item: androidx.media3.common.MediaItem, songById: (Long?) -> Song?, unknown: String): NowItem {
+    val song = songById(MediaItems.songId(item))
+    val cat = MediaItems.catalogItem(item)
+    return when {
+        song != null -> NowItem(song.title, if (LibraryGrouping.isUnknown(song.artist)) unknown else song.artist, ArtModel.OfSong(song), song = song)
+        cat != null -> NowItem(cat.title, cat.artist.ifBlank { unknown }, catalogArt(cat), catalog = cat)
+        else -> NowItem(item.mediaMetadata.title?.toString().orEmpty(), item.mediaMetadata.artist?.toString().orEmpty(), ArtModel.OfName("", item.mediaMetadata.title?.toString().orEmpty()))
     }
 }
 
