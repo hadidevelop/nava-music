@@ -117,10 +117,10 @@ object Artwork {
         val seconds = (song.durationMs / 1000).toInt()
         // A cover already found online comes from disk at once; a new search
         // waits a moment so rows that only flash by while scrolling ask nothing.
-        val file = withContext(io) { onlineCover(song.artist, song.title, false, seconds, album) }
+        val file = withContext(io) { onlineCover(song.artist, song.title, false, seconds, album, songId = song.id) }
             ?: if (online) {
                 if (!priority) delay(350)
-                onlineCover(song.artist, song.title, true, seconds, album, priority)
+                onlineCover(song.artist, song.title, true, seconds, album, priority, song.id)
             } else null
         file ?: return null
         val bmp = withContext(io) { decodeFile(file, bucket) } ?: return null
@@ -248,78 +248,90 @@ object Artwork {
         }
     }
 
-    // The saved cover for artist/title, looked up online when missing.
-    suspend fun onlineCover(artist: String, title: String, allowNetwork: Boolean = true, durationSec: Int = 0, album: String = "", priority: Boolean = false): File? {
+    // Online covers on disk: one record per track (the source url, or a miss
+    // with when to ask again) and one picture per source url.
+    private val store by lazy { CoverStore(coverDir) }
+
+    private fun trackKey(songId: Long, artist: String, title: String) =
+        if (songId >= 0) "id:$songId" else "name:" + cacheName(artist, title)
+
+    // The saved cover of a track, looked up online when missing. Disk is
+    // always read first: the track's own record, then a cover saved for the
+    // same artist and title by an earlier version.
+    suspend fun onlineCover(
+        artist: String, title: String, allowNetwork: Boolean = true, durationSec: Int = 0, album: String = "",
+        priority: Boolean = false, songId: Long = -1,
+    ): File? {
         // Without an artist a title alone finds too many wrong covers.
         if (title.isBlank() || LibraryGrouping.isUnknown(artist)) return null
+        val track = trackKey(songId, artist, title)
         val name = cacheName(artist, title)
-        val file = File(coverDir, "$name.jpg")
-        val missFile = File(coverDir, "$name.miss")
-        if (file.exists()) return file
-        val miss = CoverRetryPolicy.decode(runCatching { missFile.readText() }.getOrNull())
-        if (!CoverRetryPolicy.shouldTry(miss, System.currentTimeMillis(), networkChangedAt)) return null
+        val legacy = File(coverDir, "$name.jpg")
+        store.cached(track)?.let { return it }
+        if (legacy.exists()) return legacy
+        if (!CoverRetryPolicy.shouldTry(store.miss(track), System.currentTimeMillis(), networkChangedAt)) return null
         if (!allowNetwork || !Settings.value.onlineCovers || !isOnline()) return null
         if (!priority && SystemClock.elapsedRealtime() < pausedUntil) return null
-        val running = inFlight[name]?.takeIf { it.isActive }
+        val running = inFlight[track]?.takeIf { it.isActive }
         val job = running ?: scope.async(Dispatchers.IO) {
             try {
-                lookupSlots.withPermit { lookup(artist, title, durationSec, album, name, file, missFile, miss) }
+                lookupSlots.withPermit { lookup(track, artist, title, durationSec, album) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
                 null
             } finally {
-                inFlight.remove(name)
+                inFlight.remove(track)
             }
-        }.also { inFlight[name] = it }
+        }.also { inFlight[track] = it }
         // The lookup goes on for other callers when this one leaves.
         return job.await()
     }
 
-    private suspend fun lookup(artist: String, title: String, durationSec: Int, album: String, name: String, file: File, missFile: File, miss: CoverRetryPolicy.Miss?): File? {
-        if (file.exists()) return file
-        val found = CoverFinder.find(artist, title, durationSec, album)
-        val saved = found.candidates.firstNotNullOfOrNull { c -> runCatching { save(c.artUrl, name) }.getOrNull() }
-        if (saved != null) {
-            missFile.delete()
-            return saved
-        }
-        // Remembered with an expiry: a song nobody has is asked again after
-        // hours or days, an unreachable network after seconds to minutes.
-        val allAnswered = found.allAnswered && found.candidates.isEmpty()
-        val next = CoverRetryPolicy.Miss((miss?.attempts ?: 0) + 1, System.currentTimeMillis(), allAnswered)
-        runCatching { missFile.writeText(CoverRetryPolicy.encode(next)) }
-        if (!allAnswered) {
+    private suspend fun lookup(track: String, artist: String, title: String, durationSec: Int, album: String): File? {
+        val r = store.resolve(
+            track, System.currentTimeMillis(), networkChangedAt,
+            find = {
+                val found = CoverFinder.find(artist, title, durationSec, album)
+                CoverStore.Found(found.candidates.map { it.artUrl }, found.allAnswered)
+            },
+            fetch = ::fetchImage,
+            encode = ::shrinkForDisk,
+        )
+        val miss = r.miss
+        if (r.file == null && miss != null && !miss.allAnswered) {
             // List rows wait a little after a network failure; the player does not.
             pausedUntil = SystemClock.elapsedRealtime() + 20_000
-            scheduleRetry(CoverRetryPolicy.delayMs(next))
+            scheduleRetry(CoverRetryPolicy.delayMs(miss))
         }
-        return null
+        return r.file
     }
 
-    private fun save(url: String, name: String): File {
+    // The bytes of a picture, through the mirrors that open from Iran first.
+    private fun fetchImage(url: String): ByteArray {
         var last: Exception? = null
         for (u in CoverSearchJson.imageUrls(url)) {
             try {
                 val bytes = Http.bytes(u, 4 * 1024 * 1024, 2500, 5000)
-                // Only real images are saved.
+                // Only real images are kept.
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 if (bounds.outWidth < 64 || bounds.outHeight < 64) throw IOException("not an image")
-                val tmp = File(coverDir, "$name.tmp")
-                if (maxOf(bounds.outWidth, bounds.outHeight) > SAVED_MAX * 5 / 4) {
-                    // Kept at the largest size the app draws, so later loads decode less.
-                    val bmp = decodeBytes(bytes, SAVED_MAX) ?: throw IOException("not an image")
-                    tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                } else tmp.writeBytes(bytes)
-                val file = File(coverDir, "$name.jpg")
-                tmp.renameTo(file)
-                return file
+                return bytes
             } catch (e: Exception) {
                 last = e
             }
         }
         throw last ?: IOException("no image")
+    }
+
+    // Kept at the largest size the app draws, so later loads decode less.
+    private fun shrinkForDisk(bytes: ByteArray): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (maxOf(bounds.outWidth, bounds.outHeight) <= SAVED_MAX * 5 / 4) return bytes
+        val bmp = decodeBytes(bytes, SAVED_MAX) ?: return bytes
+        return java.io.ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
     }
 
     // ---- covers the user picked ----
@@ -405,6 +417,7 @@ object Artwork {
     fun cachedCoverFile(artist: String, title: String, songId: Long = -1): File? =
         if (!::appContext.isInitialized) null
         else (if (songId >= 0) manualFile(songId).takeIf { it.exists() } else null)
+            ?: store.cached(trackKey(songId, artist, title))
             ?: File(coverDir, cacheName(artist, title) + ".jpg").takeIf { it.exists() }
 
     // ---- decoding ----
