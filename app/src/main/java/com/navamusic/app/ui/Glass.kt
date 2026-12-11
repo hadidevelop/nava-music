@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -193,7 +194,7 @@ fun LargeTitle(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 40.dp, bottom = 2.dp),
+        modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = if (LocalTitleUnderBack.current) 56.dp else 40.dp, bottom = 2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         androidx.compose.foundation.layout.Column(
@@ -211,8 +212,10 @@ fun LargeTitle(
     }
 }
 
-// The bar a large title shrinks into: clear at the top, glass with a small
-// centered title once the page has scrolled.
+// What sits at the top of a page: no bar and no small title (the large
+// title in the content is the only one). The status bar area is painted in
+// the page color so scrolled content never runs under the clock, and detail
+// pages keep a small round back button with their actions beside it.
 @Composable
 fun GlassTopBar(
     title: String,
@@ -224,12 +227,8 @@ fun GlassTopBar(
 ) {
     Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.matchParentSize().graphicsLayer { alpha = collapse() }
-                .glass(androidx.compose.ui.graphics.RectangleShape, state, edge = false, cornerFraction = 0f),
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp)
-                .graphicsLayer { alpha = collapse() }.background(LocalExtra.current.hairline),
+            Modifier.fillMaxWidth().windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.background),
         )
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 52.dp).padding(horizontal = 6.dp),
@@ -237,17 +236,15 @@ fun GlassTopBar(
         ) {
             if (onBack != null) {
                 GlassCircle(Ic.back, stringResource(R.string.action_back), tint = MaterialTheme.colorScheme.primary, onClick = onBack)
-            } else Spacer(Modifier.width(48.dp))
-            Box(Modifier.weight(1f).graphicsLayer { alpha = collapse() }, contentAlignment = Alignment.Center) {
-                Text(
-                    title, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
-                    textAlign = TextAlign.Center, modifier = Modifier.basicMarqueeIfLong(),
-                )
             }
-            Row(Modifier.width(if (onBack != null) 96.dp else 48.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }
+
+// Large titles move down under a back button when the page has one.
+val LocalTitleUnderBack = staticCompositionLocalOf { false }
 
 // Long single-line text scrolls slowly instead of being cut.
 fun Modifier.basicMarqueeIfLong(): Modifier = composed {
@@ -263,7 +260,9 @@ fun TabPage(title: String, list: LazyListState, onBack: (() -> Unit)? = null, co
     val hz = remember { HazeState() }
     val collapse = rememberCollapse(list, 64.dp)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) { content(collapse) }
+        Box(Modifier.fillMaxSize().hazeSource(hz).backdropSource(LocalBackdrop.current)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalTitleUnderBack provides (onBack != null)) { content(collapse) }
+        }
         GlassTopBar(title, collapse, hz, onBack = onBack)
     }
 }

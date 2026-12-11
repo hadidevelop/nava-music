@@ -16,8 +16,21 @@ object LibraryGrouping {
         strength = Collator.PRIMARY
     }
 
+    // Collation keys are made once per distinct string: comparing two keys
+    // is a byte compare, while collator.compare on normalized text (regex,
+    // NFD) for every comparison made sorting a few thousand songs slow.
+    private val keys = java.util.concurrent.ConcurrentHashMap<String, java.text.CollationKey>()
+
+    fun collationKey(s: String): java.text.CollationKey {
+        keys[s]?.let { return it }
+        if (keys.size > 50_000) keys.clear()
+        val k = synchronized(collator) { collator.getCollationKey(TextNorm.sortKey(s)) }
+        keys[s] = k
+        return k
+    }
+
     // Sort key that ignores case, Arabic/Persian letter variants and diacritics.
-    val byTitle: Comparator<String> = Comparator { a, b -> collator.compare(TextNorm.sortKey(a), TextNorm.sortKey(b)) }
+    val byTitle: Comparator<String> = Comparator { a, b -> collationKey(a).compareTo(collationKey(b)) }
 
     fun albums(songs: List<Song>): List<Album> =
         songs.groupBy { it.albumId }
@@ -147,8 +160,16 @@ object TextNorm {
         return sb.toString()
     }
 
-    fun searchKey(s: String): String =
-        fold(s).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    private val nonWord = Regex("[^\\p{L}\\p{N}]+")
+    private val searchKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun searchKey(s: String): String {
+        searchKeys[s]?.let { return it }
+        val k = fold(s).replace(nonWord, " ").trim()
+        if (searchKeys.size > 50_000) searchKeys.clear()
+        searchKeys[s] = k
+        return k
+    }
 
     // Leading "the " and punctuation do not decide the order.
     fun sortKey(s: String): String {

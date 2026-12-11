@@ -52,7 +52,7 @@ data class ArtColors(
 @OptIn(ExperimentalCoroutinesApi::class)
 object Artwork {
     private lateinit var appContext: Context
-    private val io = Dispatchers.IO.limitedParallelism(3)
+    private val io = Dispatchers.IO.limitedParallelism(4)
     private val net = Dispatchers.IO.limitedParallelism(2)
 
     private val memory: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(
@@ -99,39 +99,93 @@ object Artwork {
         val key = "s:${song.id}:$bucket"
         memory.get(key)?.let { return it }
         // A cover the user chose wins; then the one inside the file.
-        if (hasManual(song.id)) {
-            withContext(io) { decodeFile(manualFile(song.id), bucket) }?.let { memory.put(key, it); return it }
+        val embedded = withContext(io) {
+            if (hasManual(song.id)) decodeFile(manualFile(song.id), bucket)?.let { return@withContext it }
+            if (knownWithoutArt(song)) null
+            else embedded(song, bucket) ?: run { markWithoutArt(song); null }
         }
-        val embedded = if (song.id in noEmbedded) null else withContext(io) { embedded(song, bucket) }
         if (embedded != null) {
             memory.put(key, embedded)
             return embedded
         }
-        noEmbedded += song.id
-        val file = onlineCover(song.artist, song.title, online, (song.durationMs / 1000).toInt(), song.album.takeIf { !LibraryGrouping.isUnknown(it) }.orEmpty()) ?: return null
+        val album = song.album.takeIf { !LibraryGrouping.isUnknown(it) }.orEmpty()
+        val seconds = (song.durationMs / 1000).toInt()
+        // A cover already found online comes from disk at once; a new search
+        // waits a moment so rows that only flash by while scrolling ask nothing.
+        val file = withContext(io) { onlineCover(song.artist, song.title, false, seconds, album) }
+            ?: if (online) {
+                delay(350)
+                onlineCover(song.artist, song.title, true, seconds, album)
+            } else null
+        file ?: return null
         val bmp = withContext(io) { decodeFile(file, bucket) } ?: return null
         memory.put(key, bmp)
         return bmp
     }
 
+    // Loads covers of rows about to scroll in (memory and disk only).
+    suspend fun prefetch(songs: List<Song>, sizePx: Int) {
+        for (s in songs) {
+            if (peekSong(s.id, sizePx) == null) song(s, sizePx, online = false)
+        }
+    }
+
+    // Songs known to have no picture inside, kept across starts so their
+    // files are not opened again on every launch. Keyed by id, date and size,
+    // so a replaced file is looked at again.
+    private val noArtFile by lazy { File(coverDir, "noart.txt") }
+    @Volatile private var noArtLoaded = false
+
+    private fun artKey(song: Song) = "${song.id}:${song.dateAddedSec}:${song.sizeBytes}"
+
+    private fun knownWithoutArt(song: Song): Boolean {
+        if (!noArtLoaded) synchronized(this) {
+            if (!noArtLoaded) {
+                runCatching { if (noArtFile.exists()) noArtFile.readLines().forEach { if (it.isNotBlank()) noEmbeddedKeys += it.trim() } }
+                noArtLoaded = true
+            }
+        }
+        return song.id in noEmbedded || artKey(song) in noEmbeddedKeys
+    }
+
+    private fun markWithoutArt(song: Song) {
+        noEmbedded += song.id
+        val k = artKey(song)
+        if (noEmbeddedKeys.add(k)) runCatching { synchronized(this) { noArtFile.appendText(k + "\n") } }
+    }
+
+    private val noEmbeddedKeys: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     private fun embedded(song: Song, size: Int): Bitmap? = try {
         if (Build.VERSION.SDK_INT >= 29) {
             val b = appContext.contentResolver.loadThumbnail(MediaStoreScanner.songUri(song.id), Size(size, size), null)
-            // Palette and scaling need pixels in memory, not a hardware bitmap.
-            if (Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+            // The player reads pixels (colors, the blurred backdrop); list rows only draw.
+            if (size > 256 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
         } else {
-            val r = MediaMetadataRetriever()
-            try {
-                r.setDataSource(appContext, MediaStoreScanner.songUri(song.id))
-                r.embeddedPicture?.let { decodeBytes(it, size) }
-            } finally {
-                runCatching { r.release() }
+            albumArt(song.albumId, size) ?: run {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(appContext, MediaStoreScanner.songUri(song.id))
+                    r.embeddedPicture?.let { decodeBytes(it, size) }
+                } finally {
+                    runCatching { r.release() }
+                }
             }
         }
     } catch (_: Exception) {
         null
     } catch (_: OutOfMemoryError) {
         null
+    }
+
+    // Before Android 10 MediaStore keeps a decoded copy of each album's
+    // picture; reading it is much cheaper than opening the audio file.
+    private fun albumArt(albumId: Long, size: Int): Bitmap? {
+        if (albumId < 0) return null
+        val uri = android.content.ContentUris.withAppendedId(android.net.Uri.parse("content://media/external/audio/albumart"), albumId)
+        return runCatching {
+            appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { decodeBytes(it, size) }
+        }.getOrNull()
     }
 
     // ---- online covers ----
@@ -280,6 +334,7 @@ object Artwork {
         memory.remove("s:$songId:720")
         memory.remove("s:$songId:200")
         noEmbedded -= songId
+        noEmbeddedKeys.removeAll { it.startsWith("$songId:") }
         tick.value++
     }
 

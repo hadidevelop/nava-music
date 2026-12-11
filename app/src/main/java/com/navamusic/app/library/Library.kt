@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class LibraryState(
@@ -149,14 +150,61 @@ object MediaStoreScanner {
     }
 }
 
+// The last scan, kept on disk so the library shows at once on the next
+// start while MediaStore is read again in the background.
+object LibraryCache {
+    private const val VERSION = 1
+
+    fun write(file: java.io.File, songs: List<Song>) {
+        val tmp = java.io.File(file.path + ".tmp")
+        java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(tmp), 64 * 1024)).use { o ->
+            o.writeInt(VERSION)
+            o.writeInt(songs.size)
+            for (s in songs) {
+                o.writeLong(s.id); o.writeUTF(s.title); o.writeUTF(s.artist); o.writeUTF(s.album); o.writeLong(s.albumId)
+                o.writeUTF(s.albumArtist); o.writeLong(s.durationMs); o.writeInt(s.track); o.writeInt(s.year); o.writeUTF(s.genre)
+                o.writeUTF(s.path); o.writeLong(s.dateAddedSec); o.writeLong(s.sizeBytes); o.writeUTF(s.mimeType)
+            }
+        }
+        if (!tmp.renameTo(file)) tmp.delete()
+    }
+
+    fun read(file: java.io.File): List<Song>? {
+        if (!file.exists()) return null
+        return try {
+            java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(file), 64 * 1024)).use { i ->
+                if (i.readInt() != VERSION) return null
+                val n = i.readInt()
+                if (n < 0 || n > 200_000) return null
+                ArrayList<Song>(n).apply {
+                    repeat(n) {
+                        add(
+                            Song(
+                                id = i.readLong(), title = i.readUTF(), artist = i.readUTF(), album = i.readUTF(), albumId = i.readLong(),
+                                albumArtist = i.readUTF(), durationMs = i.readLong(), track = i.readInt(), year = i.readInt(), genre = i.readUTF(),
+                                path = i.readUTF(), dateAddedSec = i.readLong(), sizeBytes = i.readLong(), mimeType = i.readUTF(),
+                            ),
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 // The device's music, scanned from MediaStore and grouped, rescanned when
-// MediaStore changes.
+// MediaStore changes. On a cold start the last scan is shown first (from
+// disk), then replaced only if MediaStore says something changed.
 class Library(private val context: Context, private val scope: CoroutineScope) {
     private val state = MutableStateFlow(LibraryState())
     val flow: StateFlow<LibraryState> = state.asStateFlow()
     val value: LibraryState get() = state.value
     private var job: Job? = null
     private var observing = false
+    private val cacheFile by lazy { java.io.File(context.filesDir, "library.bin") }
+    @Volatile private var shownCache = false
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
@@ -167,13 +215,15 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
     // Screenshot tests show a made-up library through this.
     @androidx.annotation.VisibleForTesting
     fun publish(songs: List<Song>) {
-        state.value = LibraryState(
-            hasPermission = true, loading = false,
-            songs = LibraryGrouping.sortSongs(songs, LibraryGrouping.SongSort.TITLE),
-            albums = LibraryGrouping.albums(songs), artists = LibraryGrouping.artists(songs),
-            folders = LibraryGrouping.folders(songs), byId = songs.associateBy { it.id },
-        )
+        state.value = grouped(songs)
     }
+
+    private fun grouped(songs: List<Song>) = LibraryState(
+        hasPermission = true, loading = false,
+        songs = LibraryGrouping.sortSongs(songs, LibraryGrouping.SongSort.TITLE),
+        albums = LibraryGrouping.albums(songs), artists = LibraryGrouping.artists(songs),
+        folders = LibraryGrouping.folders(songs), byId = songs.associateBy { it.id },
+    )
 
     fun refresh(debounceMs: Long = 0) {
         val granted = MediaStoreScanner.hasPermission(context)
@@ -186,27 +236,34 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
             runCatching { context.contentResolver.registerContentObserver(MediaStoreScanner.collection, true, observer) }
         }
         job?.cancel()
-        job = scope.launch(Dispatchers.IO) {
+        job = scope.launch(Dispatchers.Default) {
+            var cached: List<Song>? = null
+            if (!shownCache && state.value.songs.isEmpty()) {
+                shownCache = true
+                cached = withContext(Dispatchers.IO) { LibraryCache.read(cacheFile) }
+                state.value = if (!cached.isNullOrEmpty()) grouped(cached) else state.value.copy(hasPermission = true, loading = true)
+            }
             if (debounceMs > 0) delay(debounceMs)
             if (state.value.songs.isEmpty()) state.value = state.value.copy(hasPermission = true, loading = true)
             val songs = try {
-                MediaStoreScanner.scan(context, Settings.value.minDurationSec * 1000L)
+                withContext(Dispatchers.IO) { MediaStoreScanner.scan(context, Settings.value.minDurationSec * 1000L) }
             } catch (_: SecurityException) {
                 state.value = LibraryState(hasPermission = false, loading = false)
                 return@launch
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
-                emptyList()
+                null
             }
-            val sorted = LibraryGrouping.sortSongs(songs, LibraryGrouping.SongSort.TITLE)
-            state.value = LibraryState(
-                hasPermission = true,
-                loading = false,
-                songs = sorted,
-                albums = LibraryGrouping.albums(songs),
-                artists = LibraryGrouping.artists(songs),
-                folders = LibraryGrouping.folders(songs),
-                byId = songs.associateBy { it.id },
-            )
+            if (songs == null) {
+                // A failed scan keeps what is on screen.
+                state.value = state.value.copy(hasPermission = true, loading = false)
+                return@launch
+            }
+            val current = state.value
+            val same = !current.loading && current.byId.size == songs.size && songs.all { current.byId[it.id] == it }
+            if (!same) state.value = grouped(songs)
+            if (!same) withContext(Dispatchers.IO) { runCatching { LibraryCache.write(cacheFile, songs) } }
         }
     }
 }

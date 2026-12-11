@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -96,16 +97,67 @@ class PlayerSheetState {
     // 0 = mini player, 1 = full player.
     val progress = Animatable(0f)
     var mode by mutableStateOf(PlayerMode.ART)
+    // True while a finger moves the sheet; nothing settles it meanwhile.
+    var dragging by mutableStateOf(false)
     val expanded get() = progress.targetValue > 0.5f
 
-    suspend fun expand(reduced: Boolean) {
-        if (reduced) progress.snapTo(1f) else progress.animateTo(1f, spring(0.86f, 420f))
+    suspend fun expand(reduced: Boolean, velocity: Float = 0f) {
+        if (reduced) progress.snapTo(1f) else progress.animateTo(1f, SheetSpring, velocity)
     }
 
     suspend fun collapse(reduced: Boolean, velocity: Float = 0f) {
-        if (reduced) progress.snapTo(0f) else progress.animateTo(0f, spring(0.9f, 420f), velocity)
+        if (reduced) progress.snapTo(0f) else progress.animateTo(0f, SheetSpring, velocity)
+    }
+
+    // Where a released sheet goes: a fling decides, otherwise the nearer end.
+    // velocityPx is the finger's speed (down is positive).
+    suspend fun settle(reduced: Boolean, velocityPx: Float, travelPx: Float) {
+        val v = -velocityPx / travelPx.coerceAtLeast(1f)
+        if (settleTarget(progress.value, velocityPx) == 1f) expand(reduced, v) else collapse(reduced, v)
+    }
+
+    companion object {
+        val SheetSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 340f)
+
+        fun settleTarget(progress: Float, velocityPx: Float): Float = when {
+            velocityPx < -700f -> 1f
+            velocityPx > 700f -> 0f
+            progress >= 0.5f -> 1f
+            else -> 0f
+        }
     }
 }
+
+// Drags the sheet with the finger and always lets go at one end. Each move
+// is applied at once (not queued on the main loop), so a move that arrives
+// late can never stop the settle animation and leave the sheet halfway.
+fun Modifier.sheetDrag(state: PlayerSheetState, travelPx: () -> Float, reduced: Boolean, scope: kotlinx.coroutines.CoroutineScope): Modifier =
+    composed {
+        val drag = rememberDraggableState { delta ->
+            if (!state.dragging) return@rememberDraggableState
+            val next = (state.progress.value - delta / travelPx().coerceAtLeast(1f)).coerceIn(0f, 1f)
+            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { state.progress.snapTo(next) }
+        }
+        // Safety net: whatever stopped the motion (a cancelled gesture, a
+        // new screen), a sheet left between the ends goes to the nearer one.
+        LaunchedEffect(state) {
+            androidx.compose.runtime.snapshotFlow { Triple(state.dragging, state.progress.isRunning, state.progress.value) }
+                .collect { (dragging, running, value) ->
+                    if (!dragging && !running && value > 0.0005f && value < 0.9995f) state.settle(reduced, 0f, travelPx())
+                }
+        }
+        draggable(
+            drag, Orientation.Vertical,
+            onDragStarted = {
+                state.dragging = true
+                state.progress.stop()
+            },
+            onDragStopped = { v ->
+                state.dragging = false
+                state.settle(reduced, v, travelPx())
+            },
+        )
+    }
 
 private val MiniHeight = 60.dp
 private val MiniArt = 44.dp
@@ -150,18 +202,7 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
         val showFull by remember { derivedStateOf { state.progress.value > 0.02f } }
         val settled by remember { derivedStateOf { state.progress.value > 0.98f } }
 
-        val drag = rememberDraggableState { delta ->
-            scope.launch { state.progress.snapTo((state.progress.value - delta / travel).coerceIn(0f, 1f)) }
-        }
-        val settle: suspend (Float) -> Unit = { v ->
-            val target = when {
-                v < -900f -> 1f
-                v > 900f -> 0f
-                state.progress.value > 0.5f -> 1f
-                else -> 0f
-            }
-            if (target == 1f) state.expand(motion.reduced) else state.collapse(motion.reduced, -v / travel)
-        }
+        val travelNow by androidx.compose.runtime.rememberUpdatedState(travel)
 
         // Where the cover sits: measured from the full player's layout.
         var sheetCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -197,7 +238,7 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
                     clip = true
                 }
                 .onPlaced { sheetCoords = it }
-                .draggable(drag, Orientation.Vertical, onDragStopped = { v -> settle(v) }),
+                .sheetDrag(state, { travelNow }, motion.reduced, scope),
         ) {
             // Backgrounds: the mini player's glass capsule, then the full
             // player's moving cover colors over it.
@@ -207,7 +248,11 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
                     .glass(RoundedCornerShape(30.dp)),
             )
             if (showBg) {
-                ArtBackground(colors, bitmap, Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress.value * 1.6f).coerceIn(0f, 1f) }, animate = settled)
+                // An opaque base first, so the screens never show through a
+                // half-open player; the cover colors fade in over it.
+                val base = MaterialTheme.colorScheme.background
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress.value * 6f).coerceIn(0f, 1f) }.background(lerp(base, Color.Black, 0.55f)))
+                ArtBackground(colors, bitmap, Modifier.fillMaxSize().graphicsLayer { alpha = (state.progress.value * 3f).coerceIn(0f, 1f) }, animate = settled)
             }
 
             // Mini bar contents.
@@ -222,7 +267,7 @@ fun PlayerSheet(vm: MainViewModel, state: PlayerSheetState, bottomBarHeight: Dp,
             if (showFull) androidx.compose.runtime.CompositionLocalProvider(LocalArtColors provides colors) {
                 NowPlaying(
                     vm, ui, now, state,
-                    Modifier.fillMaxSize().graphicsLayer { alpha = ((state.progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+                    Modifier.fillMaxSize().graphicsLayer { alpha = ((state.progress.value - 0.25f) / 0.5f).coerceIn(0f, 1f) },
                     onArtArea = { coords ->
                         val sc = sheetCoords ?: return@NowPlaying
                         if (!coords.isAttached || !sc.isAttached) return@NowPlaying
