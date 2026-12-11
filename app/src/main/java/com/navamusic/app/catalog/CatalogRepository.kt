@@ -28,8 +28,27 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
     private val dir = File(context.filesDir, "catalog").apply { mkdirs() }
     private val cacheFile = File(dir, "catalog.json")
     private val baseFile = File(dir, "catalog.base")
-    private val state = MutableStateFlow(CatalogUi())
-    val flow: StateFlow<CatalogUi> = state.asStateFlow()
+    // What arrived, and what the screens get (without explicit songs when
+    // the remote config hides them).
+    private val raw = MutableStateFlow(CatalogUi())
+    private val shown = MutableStateFlow(CatalogUi())
+    val flow: StateFlow<CatalogUi> = shown.asStateFlow()
+    private val state = object {
+        var value: CatalogUi
+            get() = raw.value
+            set(v) {
+                raw.value = v
+                shown.value = filtered(v)
+            }
+    }
+
+    private fun filtered(v: CatalogUi): CatalogUi =
+        if (hideExplicit && v.catalog != null) v.copy(catalog = v.catalog.withoutExplicit()) else v
+
+    // The remote config changed what is shown.
+    fun reapply() {
+        shown.value = filtered(raw.value)
+    }
     private var job: Job? = null
     private var lastFetch = 0L
 
@@ -88,6 +107,8 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
     }
 
     companion object {
+        @Volatile var hideExplicit = false
+
         // Whether a is a newer catalog than b.
         fun newer(a: Catalog, b: Catalog): Boolean = when {
             a.serial != b.serial -> a.serial > b.serial

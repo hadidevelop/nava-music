@@ -56,11 +56,13 @@ class MainActivity : ComponentActivity() {
                         askPermissions()
                     }
                 } else {
-                    MainScreen(
-                        vm,
-                        onGrant = { askPermissions() },
-                        openPlayer = openPlayer.intValue,
-                    )
+                    com.navamusic.app.ui.RemoteGate(vm) {
+                        MainScreen(
+                            vm,
+                            onGrant = { askPermissions() },
+                            openPlayer = openPlayer.intValue,
+                        )
+                    }
                 }
             }
         }

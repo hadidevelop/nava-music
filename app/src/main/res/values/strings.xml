@@ -237,4 +237,22 @@
     <string name="option_off">خاموش</string>
     <string name="home_daily_mix">میکس روزانه</string>
     <string name="home_daily_mix_sub">هر روز تازه</string>
+    <string name="home_today_pick">پیشنهاد امروز</string>
+    <string name="home_artist_of_day">خوانندهٔ روز</string>
+    <string name="home_pinned">پیشنهاد نوا</string>
+    <string name="update_available_title">نسخهٔ تازهٔ نوا آماده است</string>
+    <string name="update_available_body">نسخهٔ %1$s</string>
+    <string name="update_required_title">برای ادامه، نوا را به‌روز کن</string>
+    <string name="update_required_body">این نسخه دیگر پشتیبانی نمی‌شود. نسخهٔ تازه را از صفحهٔ انتشار نوا دریافت کن.</string>
+    <string name="action_update">دریافت نسخهٔ تازه</string>
+    <string name="action_later">بعداً</string>
+    <string name="action_got_it">باشه</string>
+    <string name="action_open">باز کردن</string>
+    <string name="action_dismiss">بستن</string>
+    <string name="maintenance_title">آهنگ‌های نوا کمی بعد برمی‌گردند</string>
+    <string name="maintenance_body">آهنگ‌های گوشی‌ات همچنان پخش می‌شوند.</string>
+    <string name="stopped_title">نوا موقتاً در دسترس نیست</string>
+    <string name="whats_new_title">تازه‌های نسخهٔ %1$s</string>
+    <string name="artist_songs">آهنگ‌ها</string>
+    <string name="explicit_label">محتوای بزرگسال</string>
 </resources>

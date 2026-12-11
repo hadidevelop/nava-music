@@ -173,6 +173,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
                     Screen.Library -> LibraryScreen(vm, onMore, onGrant)
                     is Screen.LibSection -> LibrarySectionScreen(vm, screen.tab, onMore, onGrant)
                     is Screen.CatalogPlaylist -> CatalogPlaylistScreen(vm, screen.id) { catMenu = it }
+                    is Screen.CatalogArtist -> CatalogArtistScreen(vm, screen.name) { catMenu = it }
                     Screen.Search -> SearchScreen(vm, onMore)
                     is Screen.AlbumDetail -> AlbumScreen(vm, screen.id, onMore)
                     is Screen.ArtistDetail -> ArtistScreen(vm, screen.name, onMore)

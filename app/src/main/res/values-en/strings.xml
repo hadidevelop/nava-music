@@ -237,4 +237,22 @@
     <string name="option_off">Off</string>
     <string name="home_daily_mix">Daily Mix</string>
     <string name="home_daily_mix_sub">New every day</string>
+    <string name="home_today_pick">Today\'s pick</string>
+    <string name="home_artist_of_day">Artist of the day</string>
+    <string name="home_pinned">Nava picks</string>
+    <string name="update_available_title">A new version of Nava is ready</string>
+    <string name="update_available_body">Version %1$s</string>
+    <string name="update_required_title">Update Nava to continue</string>
+    <string name="update_required_body">This version is no longer supported. Get the new one from Nava\'s release page.</string>
+    <string name="action_update">Get the new version</string>
+    <string name="action_later">Later</string>
+    <string name="action_got_it">OK</string>
+    <string name="action_open">Open</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="maintenance_title">Nava songs will be back soon</string>
+    <string name="maintenance_body">Songs on your phone still play.</string>
+    <string name="stopped_title">Nava is unavailable for now</string>
+    <string name="whats_new_title">What\'s new in %1$s</string>
+    <string name="artist_songs">Songs</string>
+    <string name="explicit_label">Explicit</string>
 </resources>

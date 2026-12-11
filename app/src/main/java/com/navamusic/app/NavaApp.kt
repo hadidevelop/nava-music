@@ -37,6 +37,7 @@ object Nava {
         // New Nava songs show up when the app comes back to the front.
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                runCatching { remote.refresh() }
                 runCatching { catalog.refresh() }
             }
         })
@@ -45,6 +46,11 @@ object Nava {
     val db: NavaDatabase by lazy { NavaDatabase.create(app) }
     val library: Library by lazy { Library(app, scope) }
     val player: PlayerConnection by lazy { PlayerConnection(app, scope) }
+    // The owner's remote config (catalog/app-config.json).
+    val remote: com.navamusic.app.catalog.RemoteConfigRepository by lazy { com.navamusic.app.catalog.RemoteConfigRepository(app, scope) }
+    // The config now, or the defaults where the app is not set up (plain unit tests).
+    val config: com.navamusic.app.catalog.RemoteConfig
+        get() = if (::app.isInitialized) remote.value else com.navamusic.app.catalog.RemoteConfig.Default
     val catalog: com.navamusic.app.catalog.CatalogRepository by lazy { com.navamusic.app.catalog.CatalogRepository(app, scope) }
     val catalogPlays: com.navamusic.app.catalog.CatalogPlays by lazy { com.navamusic.app.catalog.CatalogPlays(app, scope) }
     val downloads: com.navamusic.app.catalog.Downloads by lazy { com.navamusic.app.catalog.Downloads(app, scope) }

@@ -53,7 +53,7 @@ fun localized(fa: String, en: String): String {
 // The sections the catalog defines, or, when it defines none, "new" and
 // one shelf per genre.
 fun catalogSections(c: Catalog): List<CatalogSection> {
-    if (c.sections.isNotEmpty()) return c.sections
+    if (c.ownSections.isNotEmpty()) return c.ownSections
     val out = ArrayList<CatalogSection>()
     out += CatalogSection("auto-new", "", kind = "featured-new", itemIds = c.items.asReversed().take(12).map { it.id })
     if (c.playlists.isNotEmpty()) out += CatalogSection("auto-pl", "", kind = "playlists", playlistIds = c.playlists.map { it.id })
@@ -94,7 +94,7 @@ fun LazyListScope.catalogHome(vm: MainViewModel, state: CatalogUi, currentCat: S
 // Home's part from the catalog file: the sections the owner wrote, and the
 // playlists shelf when there are playlists (no automatic shelves).
 fun LazyListScope.catalogOwnerSections(vm: MainViewModel, c: Catalog, currentCat: String?, isPlaying: Boolean, onItemMore: (CatalogItem) -> Unit) {
-    val own = if (c.sections.isNotEmpty()) c.sections
+    val own = if (c.ownSections.isNotEmpty()) c.ownSections
     else if (c.playlists.isNotEmpty()) listOf(CatalogSection("auto-pl", "", kind = "playlists", playlistIds = c.playlists.map { it.id }))
     else emptyList()
     own.forEach { sec -> catalogSection(vm, c, sec, currentCat, isPlaying, onItemMore) }
@@ -226,7 +226,10 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
         MenuRow(Ic.queue, stringResource(R.string.action_add_queue)) {
             vm.player.queueCatalog(listOf(item), next = false); vm.toast(res.getString(R.string.queue_added)); onDismiss()
         }
-        when {
+        if (Nava.config.flag("artistPages") && item.artist.isNotBlank()) {
+            MenuRow(Ic.artist, stringResource(R.string.action_go_artist)) { vm.nav.push(Screen.CatalogArtist(item.artist)); onDismiss() }
+        }
+        if (Nava.config.flag("downloads")) when {
             item.id in downloaded -> MenuRow(Ic.delete, stringResource(R.string.nava_remove_download)) { Nava.downloads.remove(item.id); onDismiss() }
             item.id in progress -> MenuRow(Ic.download, stringResource(R.string.nava_downloading)) { onDismiss() }
             else -> MenuRow(Ic.download, stringResource(R.string.nava_download)) {

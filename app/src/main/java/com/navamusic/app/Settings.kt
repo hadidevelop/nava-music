@@ -67,7 +67,49 @@ object Settings {
         enumValues<E>().firstOrNull { it.name == name } ?: default
 
     fun update(change: (AppSettings) -> AppSettings) {
-        val next = change(state.value)
+        val prev = state.value
+        val next = change(prev)
+        // Settings the person chose keep their value over remote defaults.
+        val chosen = changedKeys(prev, next)
+        if (chosen.isNotEmpty()) prefs.edit().putStringSet("userSet", prefs.getStringSet("userSet", emptySet()).orEmpty() + chosen).apply()
+        write(next)
+    }
+
+    // Defaults from the remote config, for the settings this person never
+    // changed. Values were checked by RemoteConfigJson.
+    fun applyRemoteDefaults(d: Map<String, Any>) {
+        if (!::prefs.isInitialized || d.isEmpty()) return
+        val mine = prefs.getStringSet("userSet", emptySet()).orEmpty()
+        var s = state.value
+        for ((k, v) in d) {
+            if (k in mine) continue
+            s = when (k) {
+                "theme" -> s.copy(theme = enumOr(v as? String, s.theme))
+                "language" -> s.copy(language = enumOr(v as? String, s.language))
+                "artColors" -> (v as? Boolean)?.let { s.copy(artColors = it) } ?: s
+                "haptics" -> (v as? Boolean)?.let { s.copy(haptics = it) } ?: s
+                "onlineCovers" -> (v as? Boolean)?.let { s.copy(onlineCovers = it) } ?: s
+                "reduceMotion" -> (v as? Boolean)?.let { s.copy(reduceMotion = it) } ?: s
+                "crossfadeSec" -> (v as? Int)?.let { s.copy(crossfadeSec = it) } ?: s
+                "minDurationSec" -> (v as? Int)?.let { s.copy(minDurationSec = it) } ?: s
+                else -> s
+            }
+        }
+        if (s != state.value) write(s)
+    }
+
+    fun changedKeys(a: AppSettings, b: AppSettings): Set<String> = buildSet {
+        if (a.theme != b.theme) add("theme")
+        if (a.language != b.language) add("language")
+        if (a.artColors != b.artColors) add("artColors")
+        if (a.haptics != b.haptics) add("haptics")
+        if (a.onlineCovers != b.onlineCovers) add("onlineCovers")
+        if (a.reduceMotion != b.reduceMotion) add("reduceMotion")
+        if (a.crossfadeSec != b.crossfadeSec) add("crossfadeSec")
+        if (a.minDurationSec != b.minDurationSec) add("minDurationSec")
+    }
+
+    private fun write(next: AppSettings) {
         state.value = next
         prefs.edit()
             .putString("theme", next.theme.name)

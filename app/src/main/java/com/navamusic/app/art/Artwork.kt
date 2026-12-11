@@ -270,7 +270,7 @@ object Artwork {
         store.cached(track)?.let { return it }
         if (legacy.exists()) return legacy
         if (!CoverRetryPolicy.shouldTry(store.miss(track), System.currentTimeMillis(), networkChangedAt)) return null
-        if (!allowNetwork || !Settings.value.onlineCovers || !isOnline()) return null
+        if (!allowNetwork || !Settings.value.onlineCovers || !com.navamusic.app.Nava.config.flag("onlineCovers") || !isOnline()) return null
         if (!priority && SystemClock.elapsedRealtime() < pausedUntil) return null
         val running = inFlight[track]?.takeIf { it.isActive }
         val job = running ?: scope.async(Dispatchers.IO) {
@@ -310,7 +310,7 @@ object Artwork {
     // The bytes of a picture, through the mirrors that open from Iran first.
     private fun fetchImage(url: String): ByteArray {
         var last: Exception? = null
-        for (u in CoverSearchJson.imageUrls(url)) {
+        for (u in CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv"))) {
             try {
                 val bytes = Http.bytes(u, 4 * 1024 * 1024, 2500, 5000)
                 // Only real images are kept.
@@ -391,7 +391,7 @@ object Artwork {
             try {
                 if (!file.exists()) {
                     if (!isOnline()) return@withContext null
-                    val bytes = CoverSearchJson.imageUrls(url).firstNotNullOfOrNull { u -> runCatching { Http.bytes(u, 4 * 1024 * 1024) }.getOrNull() }
+                    val bytes = CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv")).firstNotNullOfOrNull { u -> runCatching { Http.bytes(u, 4 * 1024 * 1024) }.getOrNull() }
                         ?: return@withContext null
                     val tmp = File(file.path + ".tmp")
                     tmp.writeBytes(bytes)

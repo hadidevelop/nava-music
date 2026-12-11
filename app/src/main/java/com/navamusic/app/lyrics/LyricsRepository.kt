@@ -78,6 +78,36 @@ class LyricsRepository(private val context: Context) {
         true
     }
 
+    // ---- lyrics the owner publishes with a Nava song ----
+
+    private val catalogCache = LruCache<String, Result>(20)
+
+    // From the phone's copy when there is one, otherwise through the mirrors
+    // (raced; a filtered host costs nothing when another answers). Saved for
+    // offline use. Null when there are none or no mirror answered.
+    suspend fun loadCatalog(item: com.navamusic.app.catalog.CatalogItem): Lyrics? {
+        val url = item.lyricsUrl ?: return null
+        val key = item.id + "|" + url
+        catalogCache.get(key)?.let { return it.lyrics }
+        val dir = File(context.filesDir, "catalog/lyrics").apply { mkdirs() }
+        val file = File(dir, item.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + "-" + Integer.toHexString(url.hashCode()) + ".lrc")
+        val text = withContext(Dispatchers.IO) {
+            runCatching { if (file.exists()) file.readText() else null }.getOrNull()
+                ?: com.navamusic.app.catalog.Mirrors.race(
+                    com.navamusic.app.catalog.Mirrors.alternatives(url), 10_000,
+                    { com.navamusic.app.net.Http.text(it, 512 * 1024, 3000, 6000) },
+                ) { t, _ -> t.takeIf { LrcParser.parse(it) != null } ?: error("empty") }?.first?.also { t ->
+                    runCatching {
+                        dir.listFiles { f -> f.name.startsWith(file.name.substringBeforeLast('-')) }?.forEach { it.delete() }
+                        file.writeText(t)
+                    }
+                }
+        } ?: return null
+        val l = LrcParser.parse(text)
+        catalogCache.put(key, Result(l))
+        return l
+    }
+
     suspend fun removeImported(song: Song) {
         withContext(Dispatchers.IO) { Nava.db.dao().removeLyrics(song.id) }
         cache.remove(song.id)
