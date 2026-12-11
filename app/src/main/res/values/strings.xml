@@ -233,4 +233,6 @@
     <string name="settings_clear_history_sub">پخش‌های اخیر و پرپخش‌ها پاک می‌شوند</string>
     <string name="settings_nava_refresh">به‌روزرسانی آهنگ‌های نوا</string>
     <string name="settings_nava_refresh_sub">فهرست تازهٔ آهنگ‌های نوا گرفته می‌شود</string>
+    <string name="option_on">روشن</string>
+    <string name="option_off">خاموش</string>
 </resources>

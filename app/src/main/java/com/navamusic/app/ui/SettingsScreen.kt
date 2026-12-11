@@ -2,15 +2,16 @@ package com.navamusic.app.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.navigationBarsPadding
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -87,11 +87,18 @@ private fun RowText(title: String, subtitle: String?, modifier: Modifier) {
     }
 }
 
+// One choice of a setting: what is saved and what the user reads.
+private class Option<T>(val value: T, val label: String, @androidx.annotation.DrawableRes val icon: Int? = null)
+
+// A setting that picks a value: the row shows the current one, and a tap
+// slides up a sheet with every choice. On/off settings work the same way.
 @Composable
-private fun SwitchRow(icon: Int, color: Color, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun <T> PickRow(icon: Int, color: Color, title: String, subtitle: String?, options: List<Option<T>>, selected: T, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val current = options.firstOrNull { it.value == selected }?.label.orEmpty()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+            .clickable(onClickLabel = title, role = androidx.compose.ui.semantics.Role.DropdownList) { open = true }
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -99,21 +106,64 @@ private fun SwitchRow(icon: Int, color: Color, title: String, subtitle: String?,
         Spacer(Modifier.width(16.dp))
         RowText(title, subtitle, Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Switch(checked, null)
+        Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        NIcon(Ic.chevron, null, tint = muted)
     }
+    if (open) PickSheet(title, options, selected, onDismiss = { open = false }, onPick = onPick)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChoiceRow(icon: Int, color: Color, title: String, subtitle: String? = null, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, color)
-            Spacer(Modifier.width(16.dp))
-            RowText(title, subtitle, Modifier.weight(1f))
+private fun OnOffRow(icon: Int, color: Color, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    PickRow(
+        icon, color, title, subtitle,
+        listOf(Option(true, stringResource(R.string.option_on)), Option(false, stringResource(R.string.option_off))),
+        checked, onChange,
+    )
+}
+
+// The sheet of choices. Picking one saves it at once and the sheet slides away.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> PickSheet(title: String, options: List<Option<T>>, selected: T, onDismiss: () -> Unit, onPick: (T) -> Unit) {
+    val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptic = rememberHaptic()
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(bottom = 12.dp).selectableGroup(),
+        ) {
+            Text(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+            options.forEach { o ->
+                val isOn = o.value == selected
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .selectable(isOn, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                            haptic(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            if (!isOn) onPick(o.value)
+                            scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                        }
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (o.icon != null) {
+                        NIcon(o.icon, null, tint = if (isOn) MaterialTheme.colorScheme.primary else muted)
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    FitText(
+                        o.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                        color = if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 2,
+                    )
+                    androidx.compose.material3.RadioButton(isOn, null)
+                }
+            }
         }
-        Spacer(Modifier.size(8.dp))
-        FlowRow(Modifier.padding(start = 50.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 
@@ -169,38 +219,40 @@ fun SettingsScreen(vm: MainViewModel) {
         }
 
         Group(stringResource(R.string.settings_appearance), stringResource(R.string.settings_sub_appearance)) {
-            ChoiceRow(Ic.contrast, Violet, stringResource(R.string.settings_theme)) {
-                Chip(stringResource(R.string.theme_dark), s.theme == ThemeMode.DARK, icon = Ic.dark) { Settings.update { it.copy(theme = ThemeMode.DARK) } }
-                Chip(stringResource(R.string.theme_light), s.theme == ThemeMode.LIGHT, icon = Ic.light) { Settings.update { it.copy(theme = ThemeMode.LIGHT) } }
-                Chip(stringResource(R.string.theme_system), s.theme == ThemeMode.SYSTEM) { Settings.update { it.copy(theme = ThemeMode.SYSTEM) } }
-            }
+            PickRow(
+                Ic.contrast, Violet, stringResource(R.string.settings_theme), null,
+                listOf(
+                    Option(ThemeMode.DARK, stringResource(R.string.theme_dark), Ic.dark),
+                    Option(ThemeMode.LIGHT, stringResource(R.string.theme_light), Ic.light),
+                    Option(ThemeMode.SYSTEM, stringResource(R.string.theme_system)),
+                ),
+                s.theme,
+            ) { v -> Settings.update { it.copy(theme = v) } }
             Divider()
-            ChoiceRow(Ic.language, Blue, stringResource(R.string.settings_language)) {
-                listOf(Language.FA to R.string.lang_fa, Language.EN to R.string.lang_en, Language.SYSTEM to R.string.lang_system).forEach { (l, label) ->
-                    Chip(stringResource(label), s.language == l) {
-                        if (s.language != l) {
-                            Settings.update { it.copy(language = l) }
-                            (context as? Activity)?.recreate()
-                        }
-                    }
+            PickRow(
+                Ic.language, Blue, stringResource(R.string.settings_language), null,
+                listOf(Language.FA to R.string.lang_fa, Language.EN to R.string.lang_en, Language.SYSTEM to R.string.lang_system).map { (l, label) -> Option(l, stringResource(label)) },
+                s.language,
+            ) { l ->
+                if (s.language != l) {
+                    Settings.update { it.copy(language = l) }
+                    (context as? Activity)?.recreate()
                 }
             }
             Divider()
-            SwitchRow(Ic.image, Pink, stringResource(R.string.settings_art_colors), stringResource(R.string.settings_art_colors_sub), s.artColors) { v -> Settings.update { it.copy(artColors = v) } }
+            OnOffRow(Ic.image, Pink, stringResource(R.string.settings_art_colors), stringResource(R.string.settings_art_colors_sub), s.artColors) { v -> Settings.update { it.copy(artColors = v) } }
             Divider()
-            SwitchRow(Ic.motion, Gray, stringResource(R.string.settings_reduce_motion), stringResource(R.string.settings_reduce_motion_sub), s.reduceMotion) { v -> Settings.update { it.copy(reduceMotion = v) } }
+            OnOffRow(Ic.motion, Gray, stringResource(R.string.settings_reduce_motion), stringResource(R.string.settings_reduce_motion_sub), s.reduceMotion) { v -> Settings.update { it.copy(reduceMotion = v) } }
             Divider()
-            SwitchRow(Ic.vibration, Gray, stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_sub), s.haptics) { v -> Settings.update { it.copy(haptics = v) } }
+            OnOffRow(Ic.vibration, Gray, stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_sub), s.haptics) { v -> Settings.update { it.copy(haptics = v) } }
         }
 
         Group(stringResource(R.string.settings_playback), stringResource(R.string.settings_sub_playback)) {
-            ChoiceRow(Ic.wave, Orange, stringResource(R.string.settings_crossfade)) {
-                listOf(0, 2, 4, 6, 8).forEach { sec ->
-                    Chip(if (sec == 0) stringResource(R.string.crossfade_off) else stringResource(R.string.crossfade_sec, num(sec)), s.crossfadeSec == sec) {
-                        Settings.update { it.copy(crossfadeSec = sec) }
-                    }
-                }
-            }
+            PickRow(
+                Ic.wave, Orange, stringResource(R.string.settings_crossfade), null,
+                listOf(0, 2, 4, 6, 8).map { sec -> Option(sec, if (sec == 0) stringResource(R.string.crossfade_off) else stringResource(R.string.crossfade_sec, num(sec))) },
+                s.crossfadeSec,
+            ) { sec -> Settings.update { it.copy(crossfadeSec = sec) } }
             Divider()
             ActionRow(Ic.equalizer, Orange, stringResource(R.string.player_equalizer), stringResource(R.string.settings_equalizer_sub)) { vm.nav.push(Screen.Equalizer) }
         }
@@ -210,16 +262,16 @@ fun SettingsScreen(vm: MainViewModel) {
                 Nava.library.refresh()
             }
             Divider()
-            ChoiceRow(Ic.timer, Green, stringResource(R.string.settings_min_duration), stringResource(R.string.settings_min_duration_sub, num(s.minDurationSec))) {
-                listOf(0, 15, 30, 60).forEach { sec ->
-                    Chip(stringResource(R.string.crossfade_sec, num(sec)), s.minDurationSec == sec) {
-                        Settings.update { it.copy(minDurationSec = sec) }
-                        Nava.library.refresh()
-                    }
-                }
+            PickRow(
+                Ic.timer, Green, stringResource(R.string.settings_min_duration), stringResource(R.string.settings_min_duration_sub, num(s.minDurationSec)),
+                listOf(0, 15, 30, 60).map { sec -> Option(sec, stringResource(R.string.crossfade_sec, num(sec))) },
+                s.minDurationSec,
+            ) { sec ->
+                Settings.update { it.copy(minDurationSec = sec) }
+                Nava.library.refresh()
             }
             Divider()
-            SwitchRow(Ic.globe, Blue, stringResource(R.string.settings_online_covers), stringResource(R.string.settings_online_covers_sub), s.onlineCovers) { v -> Settings.update { it.copy(onlineCovers = v) } }
+            OnOffRow(Ic.globe, Blue, stringResource(R.string.settings_online_covers), stringResource(R.string.settings_online_covers_sub), s.onlineCovers) { v -> Settings.update { it.copy(onlineCovers = v) } }
             Divider()
             ActionRow(Ic.history, Pink, stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_sub)) { clearAsk = true }
         }
@@ -267,18 +319,17 @@ fun EqualizerScreen(vm: MainViewModel) {
             return@Column
         }
         Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(LocalExtra.current.card)) {
-            SwitchRow(Ic.equalizer, Orange, stringResource(R.string.eq_enable), null, s.eqEnabled) { v -> Settings.update { it.copy(eqEnabled = v) } }
+            OnOffRow(Ic.equalizer, Orange, stringResource(R.string.eq_title), null, s.eqEnabled) { v -> Settings.update { it.copy(eqEnabled = v) } }
         }
         val levels = remember(s.eqBands, s.eqPreset, info) {
             if (s.eqPreset >= 0) AudioEffects.presetLevels(s.eqPreset) else AudioEffects.parseBands(s.eqBands)
         }
         Group(stringResource(R.string.eq_presets), null) {
-            ChoiceRow(Ic.tag, Orange, stringResource(R.string.eq_presets)) {
-                Chip(stringResource(R.string.eq_custom), s.eqPreset < 0) { Settings.update { it.copy(eqPreset = -1, eqEnabled = true) } }
-                info.presets.forEachIndexed { i, name ->
-                    Chip(name, s.eqPreset == i) { Settings.update { it.copy(eqPreset = i, eqEnabled = true) } }
-                }
-            }
+            PickRow(
+                Ic.tag, Orange, stringResource(R.string.eq_presets), null,
+                listOf(Option(-1, stringResource(R.string.eq_custom))) + info.presets.mapIndexed { i, name -> Option(i, name) },
+                s.eqPreset.coerceAtLeast(-1),
+            ) { i -> Settings.update { it.copy(eqPreset = i, eqEnabled = true) } }
         }
         Group(stringResource(R.string.eq_custom), null) {
             info.centerHz.forEachIndexed { b, hz ->
