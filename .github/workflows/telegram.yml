@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: telegram-songs
@@ -56,3 +57,12 @@ jobs:
         run: |
           pip install --quiet --retries 5 mutagen
           python3 scripts/catalog/telegram_bot.py
+      # The next listener is started as this one ends, so the bot is heard
+      # all the time even when GitHub starts scheduled runs late or not at
+      # all. Set the repository variable TELEGRAM_CONTINUOUS to false to stop
+      # this; the 10-minute schedule then remains.
+      - name: Start the next listener
+        if: always() && steps.check.outputs.run == 'yes' && vars.TELEGRAM_CONTINUOUS != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run telegram.yml --ref main
