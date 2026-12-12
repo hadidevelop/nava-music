@@ -41,6 +41,16 @@ fun MacrobenchmarkScope.flingDownAndUp(times: Int = 3) {
     }
 }
 
+// Library and back to Home, through the tab bar.
+fun MacrobenchmarkScope.switchTabs() {
+    repeat(2) {
+        device.findObject(By.text(LIBRARY))?.click()
+        device.waitForIdle()
+        device.findObject(By.text(HOME))?.click()
+        device.waitForIdle()
+    }
+}
+
 // Library tab, then the list of every song on the phone.
 fun MacrobenchmarkScope.openAllSongs(): Boolean {
     device.findObject(By.text(LIBRARY))?.click() ?: return false

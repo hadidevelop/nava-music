@@ -48,6 +48,9 @@ class StartupBenchmark {
         },
     ) {
         flingDownAndUp()
+        // Home can be short (a maintenance note, few songs) and then does not
+        // scroll; switching tabs always draws frames.
+        switchTabs()
     }
 
     @Test
