@@ -3,7 +3,7 @@ except `mutagen` for reading audio tags)."""
 import json, os, re, sys, unicodedata, urllib.request, urllib.parse, mimetypes
 
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.environ.get("NAVA_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CATALOG = os.path.join(ROOT, "catalog", "catalog.json")
 COVERS = os.path.join(ROOT, "catalog", "covers-index.json")
 JSD = f"https://cdn.jsdelivr.net/gh/{REPO}@main/"

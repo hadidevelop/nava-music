@@ -16,6 +16,17 @@ The caption may set fields, one per line:
     album: ...      (or  آلبوم: ...)
     genre: ...      (or  سبک: ...)
     section: new    (or  بخش: new)
+    year: 2024      (or  سال: 2024)
+    schedule: 2026-12-20 18:30   (or  زمان: ...; Tehran time, published then)
+    explicit: yes   (or  بزرگسال: بله)
+    hidden: yes     (or  پنهان: بله)
+
+Files sent together (a Telegram album) share the caption of the first one.
+A Spotify link (alone, or in the caption) fills the details, cover and
+lyrics; see spotimport.py and docs/bot-admin.md.
+Commands, buttons and answers to the bot's questions go to admin.py (the
+admin panel). Owners are the ids in TELEGRAM_ALLOWED_IDS; more owners and
+editors are listed in bot/roles.json (see roles.py).
 
 Environment: TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_IDS (comma separated
 numeric ids), optional TELEGRAM_HOST (repo or release, default repo),
@@ -41,6 +52,15 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import navacat as nc  # noqa: E402
+import tg  # noqa: E402
+import admin  # noqa: E402
+import catalogops as co  # noqa: E402
+import ghops as gh  # noqa: E402
+import lyrics as ly  # noqa: E402
+import repo  # noqa: E402
+import roles  # noqa: E402
+import spotify as sp  # noqa: E402
+import spotimport as si  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
 LIMIT = 20 * 1024 * 1024  # Bot API download limit
@@ -56,7 +76,13 @@ KEYS = {
     "album": "album", "آلبوم": "album",
     "genre": "genre", "سبک": "genre",
     "section": "section", "بخش": "section",
+    "year": "year", "سال": "year",
+    "schedule": "schedule", "زمان": "schedule", "زمان انتشار": "schedule",
+    "explicit": "explicit", "بزرگسال": "explicit",
+    "hidden": "hidden", "پنهان": "hidden",
 }
+YES = {"yes", "y", "true", "1", "بله", "آره", "اره"}
+GROUP_CAPTIONS = {}
 
 
 def clean(text):
@@ -119,29 +145,16 @@ def git(*args, check=True):
     return r
 
 
-def publish(message):
-    """Commits catalog changes and pushes them to main; True when pushed."""
-    git("add", "catalog")
-    if git("diff", "--cached", "--quiet", check=False).returncode == 0:
-        return False
-    git("commit", "-m", message)
-    last = None
-    for attempt in range(4):
-        try:
-            git("pull", "--rebase", "--autostash", "origin", "main")
-            git("push", "origin", "HEAD:main")
-            purge()
-            return True
-        except RuntimeError as e:
-            last = e
-            time.sleep(3 + attempt * 3)
-    # Leave the tree as main has it, so the next song starts clean.
-    git("rebase", "--abort", check=False)
-    git("reset", "--hard", "origin/main", check=False)
-    raise last
+def publish(message, change=None):
+    """Commits catalog changes and pushes them to main; True when pushed.
+    The commit is one change for /undo."""
+    sha = repo.commit(["catalog"], message, change or repo.new_change_id())
+    if sha:
+        purge()
+    return bool(sha)
 
 
-def pin(song_id):
+def pin(song_id, change=None):
     """Points the song at the commit that holds its files, so every mirror
     serves it even while a CDN still has an older "main". Best effort."""
     try:
@@ -152,7 +165,7 @@ def pin(song_id):
                 i["rev"] = sha
         cat["serial"] = int(cat.get("serial", 0)) + 1
         nc.save(nc.CATALOG, cat)
-        publish(f"catalog: pin {song_id}")
+        publish(f"catalog: pin {song_id}", change)
     except Exception as e:
         print(clean(e))
         undo_local()
@@ -264,19 +277,121 @@ class Retry(Exception):
     """Publishing failed on our side; the message is read again next time."""
 
 
-def handle(msg):
+def role_of(user):
+    return roles.role_of(user, TOKEN, ALLOWED)
+
+
+def spotify_draft(msg, sender):
+    """A Spotify link sent alone: its details wait for the audio file."""
+    chat, mid = msg["chat"]["id"], msg["message_id"]
+    text = msg.get("text") or ""
+    reply(chat, mid, "در حال خواندن از اسپاتیفای…")
+    kind, data, lyr = si.read(text)
+    if kind is None:
+        reply(chat, mid, data)
+        return False
+    admin.sync()
+    d = si.load_drafts()
+    d, did = si.add_draft(d, roles.key_of(sender, TOKEN), kind, data)
+    si.save_drafts(d)
+    try:
+        si.commit_drafts("bot: Spotify draft")
+    except Exception as e:
+        print(clean(e))
+        repo.reset_to_main()
+        reply(chat, mid, "پیش‌نویس ذخیره نشد. چند دقیقهٔ دیگر لینک را دوباره بفرست.")
+        return False
+    if data.get("cover_url"):
+        tg.send_photo(chat, data["cover_url"])
+    if kind == "album":
+        body = (si.album_preview(data) + "\n\nحالا فایل‌های صوتی آهنگ‌های همین آلبوم را بفرست (تا ۲۴ ساعت). "
+                "هر فایل از روی نامش به آهنگ آلبوم وصل می‌شود؛ اگر نشد، در توضیح فایل بنویس: شماره: 3")
+    else:
+        body = si.preview(data, lyr) + "\n\nحالا فایل صوتی همین آهنگ را بفرست (تا ۲۴ ساعت). با این مشخصات، کاور و متن منتشر می‌شود."
+    tg.send(chat, f"{body}\n\n#ref spd.{did}", tg.kb([[("لغو پیش‌نویس", f"spdx:{did}")]]), reply_to=mid)
+    return False
+
+
+def number_of(caption):
+    import re
+    m = re.search(r"(?:شماره|track|no)\s*[:：]\s*([0-9۰-۹]+)", caption or "", re.I)
+    return co.to_ascii(m.group(1)) if m else None
+
+
+def spotify_for(msg, sender, bot_id, names):
+    """(info, lyrics, draft id or None, album track id or None, problem) for an
+    audio file: from a link in its caption, from the draft it answers, or
+    from the sender's latest draft. All None when there is no Spotify part."""
+    cap = msg.get("caption") or ""
+    if sp.find_link(cap):
+        kind, data, lyr = si.read(cap)
+        if kind is None:
+            return None, None, None, None, data
+        if kind == "track":
+            return data, lyr, None, None, None
+        t = si.match_album_track(data, [], names, number_of(cap))
+        if not t:
+            return None, None, None, None, "این فایل با هیچ آهنگ این آلبوم جور نشد. دوباره بفرست و در توضیح بنویس: شماره: 3"
+        info = sp.track(t["id"])
+        return info, ly.find(info), None, None, None
+    d = si.load_drafts()
+    key = roles.key_of(sender, TOKEN)
+    ref = admin.ref_of(msg, bot_id) or ""
+    did = ref.split(".", 1)[1] if ref.startswith("spd.") else None
+    if did and (did not in d["drafts"] or d["drafts"][did].get("user") != key):
+        return None, None, None, None, "این پیش‌نویس دیگر نیست (بیش از ۲۴ ساعت گذشته یا لغو شده). لینک اسپاتیفای را دوباره بفرست."
+    did = did or si.latest_draft(d, key)
+    if not did:
+        return None, None, None, None, None
+    dr = d["drafts"][did]
+    if dr["kind"] == "track":
+        return dr["info"], ly.find(dr["info"]), did, None, None
+    t = si.match_album_track(dr["info"], dr.get("used", []), names, number_of(cap))
+    if not t:
+        return None, None, None, None, "این فایل با هیچ آهنگ باقی‌ماندهٔ آلبوم جور نشد. دوباره بفرست و در توضیح بنویس: شماره: 3"
+    info = sp.track(t["id"])
+    return info, ly.find(info), did, t["id"], None
+
+
+def draft_used(did, track_id):
+    try:
+        admin.sync()
+        d = si.load_drafts()
+        dr = d["drafts"].get(did)
+        if not dr:
+            return
+        if dr["kind"] == "album" and track_id:
+            dr["used"] = dr.get("used", []) + [track_id]
+            if len(dr["used"]) < len(dr["info"].get("tracks", [])):
+                si.save_drafts(d)
+                si.commit_drafts("bot: Spotify album draft progress")
+                return
+        d["drafts"].pop(did, None)
+        si.save_drafts(d)
+        si.commit_drafts("bot: Spotify draft used")
+    except Exception as e:
+        print(clean(e))
+        repo.reset_to_main()
+
+
+def handle(msg, bot_id=None):
     chat = msg["chat"]["id"]
     mid = msg["message_id"]
     sender = (msg.get("from") or {}).get("id")
-    if sender not in ALLOWED:
-        print(f"ignored a message from a user who is not allowed ({sender})")
+    role = role_of(sender)
+    if role is None:
+        print("ignored a message from a user who is not allowed")
+        return False
+    if admin.handle_update_message(msg, role, bot_id):
         return False
     media = audio_of(msg)
     if media is None:
         if msg.get("document") or msg.get("voice") or msg.get("video") or msg.get("video_note"):
             reply(chat, mid, "فقط فایل صوتی (MP3، M4A، FLAC یا OGG) پذیرفته می‌شود.")
+        elif sp.find_link(msg.get("text") or ""):
+            return spotify_draft(msg, sender)
         elif msg.get("text", "").strip():
-            reply(chat, mid, "یک فایل صوتی بفرست تا به آهنگ‌های نوا اضافه شود. در توضیح می‌توانی بنویسی:\nعنوان: ...\nخواننده: ...")
+            reply(chat, mid, "برای افزودن آهنگ، فایل صوتی یا لینک اسپاتیفای آهنگ را بفرست. بقیهٔ کارها با دکمهٔ «منو» پایین صفحه است.")
         return False
     size = media.get("file_size") or 0
     if size > LIMIT:
@@ -285,11 +400,21 @@ def handle(msg):
     name = media.get("file_name") or "song.mp3"
     ext = os.path.splitext(name)[1].lower() or ".mp3"
     fields = parse_caption(msg.get("caption"))
-    if "title" not in fields and media.get("title"):
-        fields["title"] = media["title"]
-    if "artist" not in fields and media.get("performer"):
-        fields["artist"] = media["performer"]
-    reply(chat, mid, "فایل رسید؛ در حال انتشار در نوا…")
+    group = msg.get("media_group_id")
+    if group:
+        # Files sent together share the first caption; a title is per file.
+        if fields:
+            GROUP_CAPTIONS[group] = {k: v for k, v in fields.items() if k != "title"}
+        for k, v in GROUP_CAPTIONS.get(group, {}).items():
+            fields.setdefault(k, v)
+    when = None
+    if fields.get("schedule"):
+        try:
+            when = co.parse_time(fields["schedule"])
+        except ValueError as e:
+            reply(chat, mid, "منتشر نشد: " + str(e))
+            return False
+    reply(chat, mid, "فایل رسید؛ در حال انتشار در بیتو موزیک…")
     tmp = tempfile.mkdtemp()
     path = os.path.join(tmp, "upload" + ext)
     try:
@@ -298,17 +423,39 @@ def handle(msg):
         print(clean(e))
         reply(chat, mid, "منتشر نشد: دانلود فایل از تلگرام ممکن نشد. دوباره بفرست.")
         return False
-    # The cover: the one inside the file, else Telegram's picture of the
-    # audio, else the exact song's cover online; none when unsure.
-    cover_from = None
-    cover_path = None
     try:
         import add_song
         tags, _, embedded = add_song.read_tags(path)
     except BaseException as e:
         tags, embedded = {}, None
         print(f"tags: {e}")
-    if embedded:
+    # Spotify: a link in the caption, or a draft made from a link sent before.
+    names = [fields.get("title"), media.get("title"), tags.get("title"), os.path.splitext(name)[0]]
+    admin.sync()
+    spot, lyr, draft_id, album_track, problem = spotify_for(msg, sender, bot_id, names)
+    if problem:
+        reply(chat, mid, "منتشر نشد: " + problem)
+        return False
+    if spot:
+        # Spotify's details win over the file's own tags; the caption wins over both.
+        for k, v in si.catalog_fields(spot).items():
+            fields.setdefault(k, v)
+    if "title" not in fields and media.get("title"):
+        fields["title"] = media["title"]
+    if "artist" not in fields and media.get("performer"):
+        fields["artist"] = media["performer"]
+    # The cover: Spotify's when a link was given, else the one inside the
+    # file, else Telegram's picture of the audio, else the exact song's cover
+    # online; none when unsure.
+    cover_from = None
+    cover_path = None
+    if spot:
+        cover_path = sp.download_cover(spot, os.path.join(tmp, "spotify.jpg"))
+        if cover_path:
+            cover_from = "spotify"
+    if cover_path:
+        pass
+    elif embedded:
         cover_from = "file"
     else:
         cover_path = telegram_thumb(media, os.path.join(tmp, "thumb.jpg"))
@@ -325,6 +472,11 @@ def handle(msg):
     cmd = [sys.executable, os.path.join(HERE, "add_song.py"), path, "--host", HOST]
     if cover_path:
         cmd += ["--cover", cover_path]
+    if lyr and lyr.get("kind"):
+        lp = os.path.join(tmp, "lyrics.lrc")
+        with open(lp, "w", encoding="utf-8") as f:
+            f.write(lyr["text"])
+        cmd += ["--lyrics", lp]
     for k in ("title", "artist", "album", "genre", "section"):
         if k in fields:
             cmd += ["--" + k, fields[k]]
@@ -338,6 +490,8 @@ def handle(msg):
             why = "نام خواننده در فایل نیست. دوباره بفرست و در توضیح بنویس:  خواننده: نام خواننده"
         elif "not an audio file" in why:
             why = "این فایل صوتی خوانا نیست."
+        else:
+            why = "مشکلی پیش آمد. چند دقیقهٔ دیگر فایل را دوباره بفرست."
         reply(chat, mid, "منتشر نشد: " + why)
         return False
     item = {}
@@ -350,24 +504,75 @@ def handle(msg):
                 pass
     title = item.get("title") or fields.get("title") or ""
     artist = item.get("artist") or fields.get("artist") or ""
+    extra = []
+    if item.get("id"):
+        try:
+            cat = nc.load(nc.CATALOG)
+            if fields.get("year"):
+                cat = co.edit_field(cat, item["id"], "year", fields["year"])
+            if spot:
+                mask = sum(1 << i for i, (p, _) in enumerate(si.PARTS) if p in ("info",) or (p == "explicit" and "explicit" not in fields))
+                cat = si.apply_info(cat, item["id"], spot, mask)
+                if lyr and lyr.get("kind") == "synced":
+                    cat = co.set_flag(cat, item["id"], "lyricsSynced", True)
+                if co.find(cat, item["id"])[0].get("explicit"):
+                    extra.append("محتوای بزرگسال")
+            if fields.get("explicit", "").strip().lower() in YES:
+                cat = co.set_flag(cat, item["id"], "explicit", True)
+                extra.append("محتوای بزرگسال")
+            if when is not None:
+                cat = co.schedule(cat, item["id"], when)
+                extra.append("زمان انتشار: " + when.strftime("%Y-%m-%d %H:%M") + " تهران")
+            elif fields.get("hidden", "").strip().lower() in YES:
+                cat = co.hide(cat, item["id"], True)
+                extra.append("پنهان (از «آهنگ‌های من» آشکار می‌شود)")
+            nc.save(nc.CATALOG, cat)
+        except ValueError as e:
+            undo_local()
+            reply(chat, mid, "منتشر نشد: " + str(e))
+            return False
+    change = repo.new_change_id()
     try:
-        pushed = publish(f"catalog: {artist} - {title} (Telegram)")
+        pushed = publish(f"catalog: {artist} - {title} (Telegram)", change)
     except Exception as e:
         print(clean(e))
         undo_local()
         reply(chat, mid, "هنوز منتشر نشد (ذخیره در مخزن ممکن نشد)؛ چند دقیقهٔ دیگر خودکار دوباره امتحان می‌شود و نیازی به فرستادن دوباره نیست.")
         raise Retry() from None
     if not pushed:
-        reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
+        reply(chat, mid, f"این آهنگ از قبل در بیتو موزیک بود: {title} - {artist}")
         return False
     if item.get("id"):
-        pin(item["id"])
+        pin(item["id"], change)
+    if spot:
+        if draft_id:
+            draft_used(draft_id, album_track)
+        try:
+            gh.audit(f"[{role} {roles.key_of(sender, TOKEN)[:8]}] Spotify import: published {item.get('id')} from {spot.get('id')}")
+        except Exception as e:
+            print(clean(e))
     cover_note = {
+        "spotify": "کاور: از اسپاتیفای",
         "file": "کاور: از خود فایل",
         "telegram": "کاور: تصویر تلگرامِ همین فایل",
         "online": "کاور: کاور همین آهنگ از اینترنت",
     }.get(cover_from if item.get("coverUrl") else None, "بدون کاور (کاور مطمئنی پیدا نشد)")
-    reply(chat, mid, f"منتشر شد: {title} - {artist}\n{cover_note}\nچند دقیقهٔ دیگر در برنامه دیده می‌شود.")
+    notes = [cover_note]
+    if spot:
+        notes.insert(0, "مشخصات: از اسپاتیفای")
+        notes.append("متن آهنگ: " + si.lyrics_label(lyr))
+        miss = [sp.FIELDS[k] for k in spot.get("missing", []) if k in sp.FIELDS]
+        if miss:
+            notes.append("خوانده نشد: " + "، ".join(miss))
+        if spot.get("duration_ms") and item.get("durationSec") and abs(item["durationSec"] - spot["duration_ms"] / 1000) > 3:
+            notes.append(f"هشدار: مدت فایل ({sp.duration_text(item['durationSec'] * 1000)}) با اسپاتیفای "
+                         f"({sp.duration_text(spot['duration_ms'])}) فرق دارد؛ شاید نسخهٔ دیگری باشد.")
+    head = "ذخیره شد" if extra else "منتشر شد"
+    tail = "\n".join(extra) if extra else "چند دقیقهٔ دیگر در برنامه دیده می‌شود."
+    ref = ""
+    if item.get("id"):
+        ref = f"\n\nبرای گرفتن مشخصات از اسپاتیفای، لینک آهنگ را در جواب همین پیام بفرست.\n#ref sp.{co.short(item['id'])}"
+    tg.send(chat, f"{head}: {title} - {artist}\n" + "\n".join(notes) + f"\n{tail}{ref}", reply_to=mid)
     return True
 
 
@@ -377,6 +582,10 @@ def main():
         return
     me = call("getMe")
     print(f"bot: @{me.get('username')}")
+    bot_id = me.get("id")
+    admin.SECRET = TOKEN
+    admin.ALLOWED = set(ALLOWED)
+    tg.set_commands(admin.COMMANDS)
     # getUpdates is refused while a webhook is set on the bot.
     hook = call("getWebhookInfo")
     if hook.get("url"):
@@ -392,7 +601,11 @@ def main():
     while True:
         wait = int(max(0, min(50, end - time.time())))
         try:
-            updates = call("getUpdates", http_timeout=wait + 15, offset=offset, timeout=wait, allowed_updates=json.dumps(["message"]))
+            admin.run_schedule(sorted(ALLOWED))
+        except Exception as e:
+            print(clean(e))
+        try:
+            updates = call("getUpdates", http_timeout=wait + 15, offset=offset, timeout=wait, allowed_updates=json.dumps(["message", "callback_query"]))
         except RuntimeError as e:
             print(e)
             if time.time() >= end:
@@ -403,9 +616,16 @@ def main():
         for u in updates:
             seen += 1
             msg = u.get("message")
+            cq = u.get("callback_query")
+            if cq:
+                role = role_of((cq.get("from") or {}).get("id"))
+                if role is None:
+                    tg.answer(cq["id"])
+                else:
+                    admin.handle_callback_query(cq, role)
             if msg:
                 try:
-                    added += 1 if handle(msg) else 0
+                    added += 1 if handle(msg, bot_id) else 0
                 except Retry:
                     # Not past this message: the next run reads it again.
                     retry = True

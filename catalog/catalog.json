@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "items": [
     {
       "id": "amir-tataloo-reza-pishro-marg",
@@ -10,7 +10,8 @@
       "audioUrl": "media/amir-tataloo-reza-pishro-marg.mp3",
       "durationSec": 385,
       "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg",
-      "rev": "0a65c58704921fb8d5e22240b39d979dc9996da7"
+      "rev": "cd224a364a25bc9fc42ff523958c9475ac222e03",
+      "lyricsUrl": "media/amir-tataloo-reza-pishro-marg-261212065803.lrc"
     },
     {
       "id": "mehrad-hidden-nakhla",
@@ -21,9 +22,34 @@
       "durationSec": 283,
       "coverUrl": "media/mehrad-hidden-nakhla.jpg",
       "rev": "6263d44d53ceeaa8e780d9c7056b0b99bc9a734f"
+    },
+    {
+      "id": "hoomaan-bashe-boro",
+      "title": "Bashe Boro",
+      "artist": "Hoomaan",
+      "album": "Bashe Boro @RapRelease",
+      "audioUrl": "media/hoomaan-bashe-boro.mp3",
+      "durationSec": 164,
+      "coverUrl": "media/hoomaan-bashe-boro.jpg",
+      "genre": "Rap & Hip-Hop",
+      "rev": "dd5dc6f591fea61e31f58c8abc551818076a82ee"
     }
   ],
   "playlists": [],
-  "sections": [],
-  "serial": 5
+  "sections": [
+    {
+      "id": "today",
+      "title": "پیشنهاد امروز",
+      "titleEn": "Today's pick",
+      "kind": "featured",
+      "items": [
+        "amir-tataloo-reza-pishro-marg"
+      ]
+    }
+  ],
+  "serial": 11,
+  "featured": {
+    "songId": "amir-tataloo-reza-pishro-marg",
+    "date": "2026-12-12"
+  }
 }

@@ -1,6 +1,8 @@
 name: Telegram songs
 
-# Songs the owner sends to the Telegram bot are added to the Nava catalog.
+# Songs the owner sends to the Telegram bot are added to the Nava catalog,
+# and the bot's admin panel (/admin) edits the catalog and the app's remote
+# config (catalog/app-config.json); see docs/bot-admin.md.
 # Every 10 minutes (GitHub may start scheduled runs late) a run listens to
 # the bot for about nine minutes and publishes each song as it arrives.
 # Needs the repository secrets TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_IDS;
@@ -18,6 +20,8 @@ on:
 permissions:
   contents: write
   actions: write
+  # The admin panel writes an audit log to one pinned issue.
+  issues: write
 
 concurrency:
   group: telegram-songs
@@ -39,7 +43,8 @@ jobs:
         if: steps.check.outputs.run == 'yes'
         with:
           ref: main
-          fetch-depth: 20
+          # History for /undo (the bot fetches more when it needs it).
+          fetch-depth: 100
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: steps.check.outputs.run == 'yes'
         with:
@@ -53,9 +58,12 @@ jobs:
           TELEGRAM_ALLOWED_IDS: ${{ secrets.TELEGRAM_ALLOWED_IDS }}
           TELEGRAM_LISTEN_SECONDS: ${{ inputs.listen_seconds || '540' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional Iranian mirror, also checked by /status.
+          NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
           pip install --quiet --retries 5 mutagen
+          python3 scripts/catalog/check.py || echo "::warning::catalog or app config has problems; the bot keeps running"
           python3 scripts/catalog/telegram_bot.py
       # The next listener is started as this one ends, so the bot is heard
       # all the time even when GitHub starts scheduled runs late or not at
