@@ -13,6 +13,14 @@ on:
   push:
     branches: [ main ]
     paths: [ 'catalog/**' ]
+  # Songs added by the Telegram bot are pushed with the workflow token, and
+  # such pushes start no other workflow; so the sync also runs after each
+  # bot run and once a day. Both triggers act from the default branch only.
+  workflow_run:
+    workflows: [ 'Telegram songs' ]
+    types: [ completed ]
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,6 +47,8 @@ jobs:
           else echo "No mirror configured; skipping."; echo "run=no" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.check.outputs.run == 'yes'
+        with:
+          ref: main
       - name: Sync catalog/ to the mirror
         if: steps.check.outputs.run == 'yes'
         env:

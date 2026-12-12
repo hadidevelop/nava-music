@@ -65,6 +65,20 @@ jobs:
             echo "::warning::No NAVA_KEYSTORE_BASE64 secret: APKs will be unsigned (artifacts only)."
           fi
 
+      - name: Iranian mirror setting
+        env:
+          NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
+        run: |
+          if [ -z "$NAVA_MIRROR_BASE" ]; then
+            echo "No NAVA_MIRROR_BASE: the app reads jsDelivr and GitHub only."
+          elif [[ "$NAVA_MIRROR_BASE" != https://* ]]; then
+            echo "::error::NAVA_MIRROR_BASE must be an https address (the app ignores anything else)"; exit 1
+          elif curl -fsS --max-time 20 -o /dev/null "${NAVA_MIRROR_BASE%/}/catalog/catalog.json"; then
+            echo "Mirror answers: ${NAVA_MIRROR_BASE%/}/catalog/catalog.json"
+          else
+            echo "::warning::The mirror did not answer from this runner; the app still falls back to the other sources."
+          fi
+
       - name: Unit tests
         run: scripts/ci/gradle-retry.sh :app:testDebugUnitTest
 

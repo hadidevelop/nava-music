@@ -140,13 +140,22 @@ private class Box<T>(val value: T)
 
 object Mirrors {
     const val REPO = "hadidevelop/nava-music"
-    private val LOCAL: String? = com.navamusic.app.BuildConfig.NAVA_MIRROR_BASE.trim().takeIf { it.startsWith("https://") }?.let { if (it.endsWith("/")) it else "$it/" }
+    private val LOCAL: String? = localBase(com.navamusic.app.BuildConfig.NAVA_MIRROR_BASE)
     private val JSD_HOSTS = listOf("cdn", "fastly", "gcore", "testingcf", "quantil")
 
-    fun bases(ref: String = "main"): List<String> =
-        listOfNotNull(LOCAL) +
+    // The build's mirror address as a base url ending in "/", or null when
+    // it is unset or not https (plain http is never used).
+    fun localBase(raw: String): String? =
+        raw.trim().takeIf { it.startsWith("https://") && it.length > "https://".length }?.let { if (it.endsWith("/")) it else "$it/" }
+
+    // The mirror holds a copy of catalog/ as it is on main; a song pinned to
+    // a commit has the same files there, since songs never change.
+    fun basesFor(local: String?, ref: String): List<String> =
+        listOfNotNull(local) +
             JSD_HOSTS.map { "https://$it.jsdelivr.net/gh/$REPO@$ref/" } +
             listOf("https://raw.githubusercontent.com/$REPO/$ref/", "https://github.com/$REPO/raw/$ref/")
+
+    fun bases(ref: String = "main"): List<String> = basesFor(LOCAL, ref)
 
     private val BASES = bases()
     val CATALOG_URLS = BASES.map { it + "catalog/catalog.json" }
