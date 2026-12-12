@@ -36,6 +36,20 @@
     }
   ],
   "playlists": [],
-  "sections": [],
-  "serial": 10
+  "sections": [
+    {
+      "id": "today",
+      "title": "پیشنهاد امروز",
+      "titleEn": "Today's pick",
+      "kind": "featured",
+      "items": [
+        "amir-tataloo-reza-pishro-marg"
+      ]
+    }
+  ],
+  "serial": 11,
+  "featured": {
+    "songId": "amir-tataloo-reza-pishro-marg",
+    "date": "2026-12-12"
+  }
 }
