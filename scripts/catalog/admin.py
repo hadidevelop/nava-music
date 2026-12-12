@@ -21,7 +21,10 @@ import catalogops as co
 import ghops as gh
 import navacat as nc
 import repo
+import lyrics as ly
 import roles as rl
+import spotify as sp
+import spotimport as si
 import tg
 
 ROOT = repo.ROOT
@@ -191,7 +194,13 @@ def help_text(role):
               "عنوان: ...", "خواننده: ...", "آلبوم: ...", "سبک: ...", "سال: 2024",
               "زمان: 2026-12-20 18:30   (انتشار زمان‌بندی‌شده، به وقت تهران)",
               "بزرگسال: بله", "پنهان: بله",
-              "چند فایل که با هم فرستاده شوند (آلبوم تلگرام) توضیح اولی را می‌گیرند."]
+              "چند فایل که با هم فرستاده شوند (آلبوم تلگرام) توضیح اولی را می‌گیرند.",
+              "", "از اسپاتیفای:",
+              "- لینک آهنگ را تنها بفرست، بعد فایل صوتی را؛ مشخصات، کاور و متن آهنگ از روی لینک پر می‌شود.",
+              "- یا لینک را در توضیح همان فایل صوتی بنویس.",
+              "- برای آهنگی که منتشر شده: لینک را در جواب پیام «منتشر شد» بفرست، یا در کارت آهنگ «از اسپاتیفای» را بزن.",
+              "- لینک آلبوم: فایل‌های آن آلبوم را بفرست؛ هر فایل با نامش به آهنگ آلبوم وصل می‌شود.",
+              "فقط مشخصات و کاور از اسپاتیفای گرفته می‌شود، نه خود آهنگ. پیش‌نویس‌ها ۲۴ ساعت می‌مانند."]
     return "\n".join(lines)
 
 
@@ -254,6 +263,7 @@ def song_card(ctx, key, note=""):
         [("سبک", f"se:{k}:genre"), ("سال", f"se:{k}:year")],
         [("کاور تازه", f"scr:{k}"), ("کاور آنلاین", f"sco:{k}"), ("حذف کاور", f"scx:{k}") if s.get("coverUrl") else None],
         [("متن آهنگ", f"sly:{k}"), ("حذف متن", f"slx:{k}") if s.get("lyricsUrl") else None],
+        [("از اسپاتیفای", f"spq:{k}")],
         [("آشکار کردن" if where != "items" else "پنهان کردن", f"sh:{k}"), ("زمان انتشار", f"ss:{k}")],
         [("بزرگسال: " + ("برداشتن" if s.get("explicit") else "علامت"), f"sx:{k}"),
          ("برداشتن سنجاق" if pinned else "سنجاق در خانه", f"sp:{k}")],
@@ -337,6 +347,98 @@ def online_cover(ctx, key):
     save_media(ctx, key, "coverUrl", p, ".jpg", "online cover")
 
 
+# ---- Spotify import into a song that is already published ----
+
+def spotify_preview(ctx, key, text):
+    cat = load_cat()
+    s, _ = co.find(cat, key)
+    if s is None:
+        return ctx.say("این آهنگ دیگر در فهرست نیست.")
+    ctx.say("در حال خواندن از اسپاتیفای…")
+    kind, data, lyr = si.read(text)
+    if kind is None:
+        return ctx.say(data)
+    if kind == "album":
+        return ctx.say("این لینک یک آلبوم است. برای این آهنگ، لینک خود آهنگ را بفرست.")
+    k = co.short(s["id"])
+    if data.get("cover_url"):
+        tg.send_photo(ctx.chat, data["cover_url"])
+    ctx.cb_msg = None
+    ctx.show(si.preview(data, lyr, f"برای «{s.get('title')} - {s.get('artist')}» از اسپاتیفای:") + "\n\nهمه اعمال شود؟",
+             tg.kb([[("اعمال همه", f"spy:{k}:{data['id']}:{si.mask_hex(si.ALL)}")],
+                    [("انتخاب بخش‌ها", f"spf:{k}:{data['id']}:{si.mask_hex(si.ALL)}")],
+                    [("لغو", f"s:{k}")]]))
+
+
+def spotify_choose(ctx, k, tid, mask):
+    rows = []
+    for i, (part, label) in enumerate(si.PARTS):
+        on = bool(mask >> i & 1)
+        rows.append([(("✓ " if on else "") + label, f"spf:{k}:{tid}:{si.mask_hex(mask ^ (1 << i))}")])
+    rows.append([("اعمال انتخاب‌شده‌ها", f"spy:{k}:{tid}:{si.mask_hex(mask)}")])
+    rows.append([("لغو", f"s:{k}")])
+    ctx.show("کدام بخش‌ها از اسپاتیفای گرفته شود؟ (زدن هر کدام انتخاب یا برداشتنش است)", tg.kb(rows))
+
+
+def spotify_apply(ctx, key, tid, mask):
+    cat = load_cat()
+    s, _ = co.find(cat, key)
+    if s is None:
+        return ctx.show("این آهنگ دیگر در فهرست نیست.")
+    if not mask:
+        return tg.answer(ctx.cb_id, "هیچ بخشی انتخاب نشده.")
+    ctx.show("در حال گرفتن اطلاعات، کاور و متن…")
+    info = sp.track(tid)
+    if not info.get("title"):
+        return ctx.show("اطلاعات این آهنگ از اسپاتیفای خوانده نشد. چند دقیقهٔ دیگر دوباره امتحان کن.", tg.kb([[("بازگشت", f"s:{key}")]]))
+    sid = s["id"]
+    tmp = tempfile.mkdtemp()
+    cover = sp.download_cover(info, os.path.join(tmp, "cover.jpg")) if si.has(mask, "cover") else None
+    lyr = ly.find(info) if si.has(mask, "lyrics") else None
+    lyr_path = None
+    if lyr and lyr.get("kind"):
+        lyr_path = os.path.join(tmp, "l.lrc")
+        with open(lyr_path, "w", encoding="utf-8") as h:
+            h.write(lyr["text"])
+    files = []
+
+    def fn(c):
+        import shutil
+        cur, _ = co.find(c, sid)
+        rels = {}
+        for field, src, ext in (("coverUrl", cover, ".jpg"), ("lyricsUrl", lyr_path, ".lrc")):
+            if not src:
+                continue
+            rel = co.media_name(sid, ext)
+            dst = co.media_path(ROOT, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
+            old = (cur or {}).get(field, "")
+            if str(old).startswith("media/") and old != rel:
+                others = [x for x in co.all_songs(c) if x["id"] != sid and x.get(field) == old]
+                if not others and os.path.exists(co.media_path(ROOT, old)):
+                    os.remove(co.media_path(ROOT, old))
+            rels[field] = rel
+            files.append(rel)
+        if "coverUrl" in rels:
+            idx = nc.load(nc.COVERS)
+            idx["covers"].pop(nc.key((cur or {}).get("artist", ""), (cur or {}).get("title", "")), None)
+            nc.save(nc.COVERS, idx)
+        return si.apply_info(c, sid, info, mask, rels.get("coverUrl"), rels.get("lyricsUrl"), (lyr or {}).get("kind"))
+    if safe(ctx, apply_cat, ctx, f"Spotify import {tid} into {sid}", fn, [sid]) is None:
+        return None
+    done = []
+    if si.has(mask, "cover"):
+        done.append("کاور: " + ("از اسپاتیفای" if cover else "گرفته نشد"))
+    if si.has(mask, "lyrics"):
+        done.append("متن آهنگ: " + si.lyrics_label(lyr))
+    miss = [sp.FIELDS[k] for k in info.get("missing", []) if k in sp.FIELDS]
+    if miss:
+        done.append("خوانده نشد: " + "، ".join(miss))
+    ctx.cb_msg = None
+    song_card(ctx, key, "از اسپاتیفای ذخیره شد.\n" + "\n".join(done))
+
+
 def song_lists(ctx, key):
     cat = load_cat()
     s, _ = co.find(cat, key)
@@ -352,6 +454,22 @@ def song_lists(ctx, key):
             rows.append([(("✓ " if on else "") + f"{LIST_FA[kind]}: {x.get('title')}"[:50], f"smt:{kind}:{co.short(x['id'])}:{k}")])
     rows.append([("قفسهٔ تازه", "ln:s"), ("پلی‌لیست تازه", "ln:p"), ("بازگشت", f"s:{k}")])
     ctx.show(f"«{s.get('title')}» در کدام قفسه یا پلی‌لیست باشد؟", tg.kb(rows))
+
+
+def spotify_draft_cancel(ctx, did):
+    sync()
+    d = si.load_drafts()
+    if did not in d["drafts"] or d["drafts"][did].get("user") != rl.key_of(ctx.user, SECRET):
+        return ctx.show("این پیش‌نویس دیگر نیست.")
+    d["drafts"].pop(did)
+    si.save_drafts(d)
+    try:
+        si.commit_drafts("bot: Spotify draft cancelled")
+    except Exception as e:
+        print(tg.clean(e))
+        repo.reset_to_main()
+        return ctx.show("لغو ذخیره نشد. دوباره بزن.")
+    ctx.show("پیش‌نویس لغو شد.")
 
 
 # ---- album grouping (a checklist kept in the message itself) ----
@@ -1053,6 +1171,14 @@ def handle_callback(ctx, data):
         if safe(ctx, apply_cat, ctx, f"delete {s['id']}", fn) is not None:
             ctx.show(f"پاک شد: {s.get('title')} - {s.get('artist')}", tg.kb([[("آهنگ‌ها", "sl:0")]]))
         return None
+    if h == "spq":
+        return ctx.ask("لینک اسپاتیفای همین آهنگ را بفرست (از Share > Copy link).", f"sp.{p[1]}")
+    if h == "spf":
+        return spotify_choose(ctx, p[1], p[2], int(p[3], 16))
+    if h == "spy":
+        return spotify_apply(ctx, p[1], p[2], int(p[3], 16))
+    if h == "spdx":
+        return spotify_draft_cancel(ctx, p[1])
     if h == "sm":
         return song_lists(ctx, p[1])
     if h == "smt":
@@ -1323,6 +1449,8 @@ def handle_reply(ctx, ref, msg):
     h = parts[0]
     if h == "q":
         return song_list(ctx, 0, text)
+    if h == "sp":
+        return spotify_preview(ctx, parts[1], text)
     if h == "e":
         return song_edit_reply(ctx, parts[2], parts[1], text)
     if h in ("cover", "aph"):
@@ -1461,6 +1589,9 @@ def handle_update_message(msg, role, bot_id):
     user = (msg.get("from") or {}).get("id")
     ctx = Ctx(chat, user, role, msg_id=msg["message_id"])
     ref = ref_of(msg, bot_id)
+    if ref and ref.split(".")[0] in ("sp", "spd") and (msg.get("audio") or msg.get("document")):
+        # An audio file sent as a reply to a draft or a published song is an upload.
+        return False
     if ref:
         safe_run(ctx, handle_reply, ctx, ref, msg)
         return True

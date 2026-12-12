@@ -43,6 +43,39 @@ Uploads: send audio files (up to 20 MB each). The caption may hold
 `عنوان:`, `خواننده:`, `آلبوم:`, `سبک:`, `سال:`, `زمان:` (publish time, Tehran),
 `بزرگسال: بله`, `پنهان: بله`. Files sent together share the first caption.
 
+## Import from Spotify
+
+The bot reads a public Spotify link (open.spotify.com/track/..., a
+`spotify:track:` URI or a spotify.link short link) without any Spotify
+account or key: title, all artists, album, release date and year, track
+number, duration, explicit mark and the largest cover. Three public pages
+are read and merged (the track page's meta tags and embedded JSON, the
+embed page's JSON, oEmbed), so when one fails the others still count; the
+answer lists any field none of them had. ISRC is not on Spotify's public
+pages; it is taken from Deezer's public API only for the exact same
+recording. Audio is never taken from Spotify.
+
+Lyrics come from LRCLIB (lrclib.net) for the same song only: same title,
+same version (never a remix, live or other version), a shared artist and
+a duration within 2 seconds. Synced LRC is preferred, plain text is the
+fallback, and when nothing matches for sure the bot says so.
+
+- Link alone: a draft is saved (bot/spotify-drafts.json, sender stored as a
+  keyed hash, gone after 24 hours) and the bot asks for the audio. The next
+  audio from the same person, or one sent as a reply to the draft message,
+  is published with the Spotify details, cover and lyrics (they win over
+  the file's tags; the caption wins over both).
+- Audio with the link in its caption: both at once.
+- A published song: send the link as a reply to the bot's "published"
+  message, or press "از اسپاتیفای" on the song's card. A preview shows the
+  fields, cover and first lyric lines with Apply, Choose fields and Cancel.
+- Album link: a draft of the whole album; each audio sent next is matched
+  to its track by title (or `شماره: 3` in the caption).
+
+The Spotify cover is used before the one inside the file. Every import is
+in the audit log and can be undone with /undo. The app shows synced lyrics
+from 1.4.0; 1.3.0 shows the details and covers.
+
 ## Release
 
 `/release` then "انتشار نسخه از main" checks: the version in

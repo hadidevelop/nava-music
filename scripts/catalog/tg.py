@@ -83,6 +83,15 @@ def send(chat, text, keyboard=None, reply_to=None, force_reply=False, placeholde
         return None
 
 
+def send_photo(chat, url, caption=""):
+    """Sends a picture by its https url (Telegram fetches it)."""
+    try:
+        return call("sendPhoto", chat_id=chat, photo=url, caption=caption[:1000] or None)
+    except Exception as e:
+        print(clean(e))
+        return None
+
+
 def edit(chat, msg_id, text, keyboard=None):
     try:
         return call("editMessageText", chat_id=chat, message_id=msg_id, text=text[:4096], reply_markup=keyboard,

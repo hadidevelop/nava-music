@@ -48,11 +48,15 @@ def reset_to_main():
 
 def commit(paths, message, change, push=True):
     """Commits paths with the change trailer and pushes to main. Returns the
-    commit sha, or None when nothing changed."""
+    commit sha, or None when nothing changed. With change None the commit
+    has no trailer, so /undo passes over it (bot state such as drafts)."""
     git("add", "-A", "--", *paths)
     if git("diff", "--cached", "--quiet", check=False).returncode == 0:
         return None
-    git("commit", "-q", "-m", message, "-m", f"Nava-Change: {change}")
+    if change:
+        git("commit", "-q", "-m", message, "-m", f"Nava-Change: {change}")
+    else:
+        git("commit", "-q", "-m", message)
     if push:
         push_main()
     return head()
@@ -132,8 +136,14 @@ def _strip(data):
 
 
 def _show(ref, path):
-    r = git("show", f"{ref}:{path}", check=False)
-    return r.stdout if r.returncode == 0 else None
+    """The file at ref as text (bytes for a binary file such as a cover), or None."""
+    r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=ROOT, capture_output=True)
+    if r.returncode != 0:
+        return None
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return r.stdout
 
 
 def plan_undo():
@@ -154,7 +164,7 @@ def plan_undo():
         files.update(x for x in r.stdout.split("\n") if x)
     for f in sorted(files):
         a, b = _show(newest, f), _show("HEAD", f)
-        if f.endswith(".json"):
+        if f.endswith(".json") and isinstance(a, str) and isinstance(b, str):
             same = (a is None and b is None) or (a is not None and b is not None and _strip(a) == _strip(b))
         else:
             same = a == b
@@ -186,7 +196,8 @@ def apply_undo(cid, subject, files, base):
             with open(p, "w", encoding="utf-8") as h:
                 json.dump(d, h, ensure_ascii=False, indent=2)
                 h.write("\n")
-    git("add", "-A", "--", *files, *[f for f in SERIAL_FILES if os.path.exists(os.path.join(ROOT, f))])
+    # Files the change added are already removed from the index by git rm.
+    git("add", "-A", "--", *[f for f in [*files, *SERIAL_FILES] if os.path.exists(os.path.join(ROOT, f))])
     git("commit", "-q", "-m", f"admin: undo \"{subject}\"", "-m", f"Nava-Undone: {cid}")
     push_main()
     return head()
