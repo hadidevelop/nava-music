@@ -166,7 +166,8 @@
       "audioUrl": "media/amir-tataloo-amir-dva-marg.mp3",
       "durationSec": 385,
       "coverUrl": "media/amir-tataloo-amir-dva-marg.jpg",
-      "genre": "Pop"
+      "genre": "Pop",
+      "rev": "3ebf90d797882d684d6a6e33189e163a1eb68390"
     }
   ],
   "playlists": [],
@@ -181,7 +182,7 @@
       ]
     }
   ],
-  "serial": 69,
+  "serial": 70,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
