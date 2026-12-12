@@ -124,6 +124,21 @@
       "releaseDate": "2021-03-12",
       "lyricsSynced": true,
       "rev": "a54fa7ee5435f41bcc71252b77163e6abff98479"
+    },
+    {
+      "id": "amir-tataloo-too-koocheye-ma-ham-aroosi-mishe",
+      "title": "Too Koocheye Ma Ham Aroosi Mishe",
+      "artist": "Amir Tataloo",
+      "album": "Too Koocheye Ma Ham Aroosi Mishe",
+      "audioUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.m4a",
+      "durationSec": 220,
+      "coverUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.jpg",
+      "lyricsUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.lrc",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/6I0tr69Mw2jQO65uvURuVx",
+      "trackNumber": 1,
+      "releaseDate": "2015-01-17",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -138,7 +153,7 @@
       ]
     }
   ],
-  "serial": 52,
+  "serial": 56,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
