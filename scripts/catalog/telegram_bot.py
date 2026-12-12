@@ -21,6 +21,12 @@ The caption may set fields, one per line:
     explicit: yes   (or  بزرگسال: بله)
     hidden: yes     (or  پنهان: بله)
 
+Hashtags anywhere in the caption put the song in a mix of that name in the
+app, one mix per tag: #شاد  #میکس_رانندگی  (an underscore is a space). They
+are saved as the song's "tags" and never become part of a title or name.
+Only new songs get tags this way: edited messages are not read, and the
+bot keeps no captions to read them again later.
+
 Files sent together (a Telegram album) share the caption of the first one.
 A Spotify link (alone, or in the caption) fills the details, cover and
 lyrics; see spotimport.py and docs/bot-admin.md.
@@ -131,14 +137,21 @@ def download(file_id, dest):
 
 
 def parse_caption(caption):
+    """Fields from "key: value" lines, and the caption's hashtags as
+    fields["tags"] (a list; each tag is a mix in the app). Hashtags never end
+    up inside a title, artist or other value."""
     fields = {}
     for line in (caption or "").splitlines():
         if ":" not in line:
             continue
         k, v = line.split(":", 1)
         key = KEYS.get(k.strip().lower())
-        if key and v.strip():
-            fields[key] = v.strip()
+        v = co.strip_hashtags(v)
+        if key and v:
+            fields[key] = v
+    tags = co.hashtags(caption)
+    if tags:
+        fields["tags"] = tags
     return fields
 
 
@@ -570,6 +583,9 @@ def handle(msg, bot_id=None):
             cat = nc.load(nc.CATALOG)
             if fields.get("year"):
                 cat = co.edit_field(cat, item["id"], "year", fields["year"])
+            if fields.get("tags"):
+                cat = co.set_tags(cat, item["id"], fields["tags"])
+                extra.append("میکس: " + "، ".join(fields["tags"]))
             if fields.get("mood"):
                 if co.mood_key(fields["mood"]):
                     cat = co.set_mood(cat, item["id"], fields["mood"])

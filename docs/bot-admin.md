@@ -68,7 +68,7 @@ Rules every screen follows:
 - Errors are short Persian sentences saying what to do next.
 
 A song's card has a button for each field: name, artist, album, genre,
-year, cover (send a photo, find it online, remove), lyrics (paste the text
+year, mixes (hashtags), cover (send a photo, find it online, remove), lyrics (paste the text
 or send a .lrc/.txt file; timed lines become synced lyrics), import from
 Spotify, publish time, hide/show, explicit mark, pin on the home page,
 song of the day, shelves and playlists, delete (owners).
@@ -76,6 +76,16 @@ song of the day, shelves and playlists, delete (owners).
 Uploads: send audio files (up to 20 MB each). The caption may still hold
 `عنوان:`, `خواننده:`, `آلبوم:`, `سبک:`, `سال:`, `زمان:` (publish time, Tehran),
 `بزرگسال: بله`, `پنهان: بله`. Files sent together share the first caption.
+
+Mixes: a hashtag anywhere in the caption puts the song in the app's mix of
+that name, one mix per tag, newest song first: `#شاد`, `#میکس_رانندگی` (an
+underscore is a space; Persian and Latin letters and digits; no spaces
+inside a tag). Saved as the song's `tags`; never part of the title or the
+artist. A tag with the name of a built-in mix (`#شاد`, `#غمگین`,
+`#عاشقانه`, `#آرام`, `#پرانرژی`, or `#میکس_روزانه`) fills that mix instead
+of making a new one. Edited captions are not read; for a song already
+published use its card, "میکس‌ها", and send the hashtags (or "-" / "خالی
+کردن" to clear).
 
 Commands are shortcuts only: /admin, /songs [text], /album [name], /curate,
 /messages, /config, /status, /mirrors, /stats, /ci, /release, /backup,

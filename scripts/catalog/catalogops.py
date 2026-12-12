@@ -14,7 +14,7 @@ import os
 import re
 
 TEHRAN = datetime.timezone(datetime.timedelta(hours=3, minutes=30))
-EDITABLE = {"title": "عنوان", "artist": "خواننده", "album": "آلبوم", "genre": "سبک", "year": "سال"}
+EDITABLE = {"title": "عنوان", "artist": "خواننده", "album": "آلبوم", "genre": "سبک", "year": "سال", "tags": "میکس‌ها"}
 RESERVED_SECTIONS = {"today", "pinned"}
 LRC_TIME = re.compile(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 
@@ -54,6 +54,48 @@ def set_mood(cat, key, mood):
     if m is None:
         raise ValueError("حال‌وهوا یکی از این‌هاست: " + "، ".join(MOOD_FA.values()))
     s["mood"] = m
+    return c
+
+
+# Hashtags in a song's caption put it in a mix of that name in the app:
+# "#شاد" or "#میکس_رانندگی" (underscores are spaces). Letters of any script,
+# digits, "_" and the zero-width non-joiner make up a tag.
+HASHTAG = re.compile(r"#([^\W_][\w\u200c]*|_[\w\u200c]*[^\W_][\w\u200c]*)")
+
+
+def hashtags(text):
+    """The mix names in a caption, in order, each once (case and Arabic
+    yeh/kaf ignored when comparing)."""
+    out, seen = [], set()
+    for m in HASHTAG.finditer(text or ""):
+        name = " ".join(m.group(1).replace("_", " ").replace("ي", "ی").replace("ك", "ک").split()).strip("\u200c ")
+        key = tag_key(name)
+        if name and key not in seen:
+            seen.add(key)
+            out.append(name)
+    return out
+
+
+def tag_key(name):
+    return " ".join((name or "").replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ").lower().split())
+
+
+def strip_hashtags(text):
+    """Text without its hashtags (they never belong in a title or name)."""
+    return " ".join(HASHTAG.sub(" ", text or "").split())
+
+
+def set_tags(cat, key, tags):
+    """Sets a song's mix tags; an empty list removes the field."""
+    c = copy.deepcopy(cat)
+    s, _ = find(c, key)
+    if s is None:
+        raise ValueError("آهنگ پیدا نشد")
+    clean = hashtags(" ".join("#" + t.replace(" ", "_") for t in tags))
+    if clean:
+        s["tags"] = clean
+    else:
+        s.pop("tags", None)
     return c
 
 
@@ -98,6 +140,11 @@ def edit_field(cat, sid, field, value):
             s["year"] = int(value)
         else:
             s.pop("year", None)
+    elif field == "tags":
+        # "#شاد #میکس_رانندگی", or names one per line or between commas.
+        names = hashtags(value) if "#" in value else [x.strip() for x in re.split(r"[,،\n]", value) if x.strip()]
+        c = set_tags(c, sid, names)
+        return bump(c)
     elif field in ("title", "artist") and not value:
         raise ValueError("خالی نمی‌شود")
     elif field == "genre" and not value:

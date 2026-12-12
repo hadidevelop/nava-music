@@ -373,12 +373,13 @@ def song_card(ctx, key, note=""):
         f"سبک: {s.get('genre') or '-'}", f"سال: {s.get('year') or '-'}", f"وضعیت: {song_state(s, where)}",
         f"کاور: {'دارد' if s.get('coverUrl') else 'ندارد'}", f"متن آهنگ: {lyr}",
         f"بزرگسال: {'بله' if s.get('explicit') else 'نه'}",
+        f"میکس‌ها: {'، '.join(s.get('tags') or []) or '-'}",
         f"در صفحهٔ اول سنجاق شده: {'بله' if pinned else 'نه'}" + ("، پیشنهاد امروز" if featured else ""),
         "", "برای عوض کردن هر مورد، دکمه‌اش را بزن.",
     ]
     rows = [
         [("اسم آهنگ", f"se:{k}:title"), ("خواننده", f"se:{k}:artist"), ("آلبوم", f"se:{k}:album")],
-        [("سبک", f"se:{k}:genre"), ("سال", f"sy:{k}")],
+        [("سبک", f"se:{k}:genre"), ("سال", f"sy:{k}"), ("میکس‌ها", f"se:{k}:tags")],
         [("کاور", f"scm:{k}"), ("متن آهنگ", f"sly:{k}")],
         [("از اسپاتیفای", f"spq:{k}"), ("زمان انتشار", f"ss:{k}")],
         [("آشکار کردن" if where != "items" else "پنهان کردن", f"sh:{k}"),
@@ -410,6 +411,11 @@ def ask_field(ctx, k, field):
     s, _ = co.find(cat, k)
     if s is None:
         return song_card(ctx, k)
+    if field == "tags":
+        now_t = " ".join("#" + t.replace(" ", "_") for t in s.get("tags") or []) or "-"
+        extra = tg.kb([[("خالی کردن", f"sev:{k}:tags")]])
+        return ctx.ask("میکس‌های این آهنگ را با هشتگ بفرست، مثلاً:  #شاد #میکس_رانندگی\n"
+                       f"الان: {now_t}", f"e.tags.{k}", back=f"s:{k}", keyboard=extra)
     label = {"title": "اسم آهنگ", "artist": "نام خواننده", "album": "نام آلبوم", "genre": "سبک"}[field]
     now_v = s.get(field) or "-"
     extra = tg.kb([[("خالی کردن", f"sev:{k}:{field}")]]) if field in ("album", "genre") else None
@@ -440,6 +446,8 @@ def song_edit_reply(ctx, key, field, text):
         return ctx.ask("این مورد نمی‌تواند خالی باشد. لطفاً یک نام بفرست.", f"e.{field}.{key}", back=f"s:{key}")
     label = co.EDITABLE[field]
     old = s.get(field) or "-"
+    if field == "tags":
+        old = "، ".join(s.get("tags") or []) or "-"
 
     def run(c2):
         if safe(c2, apply_cat, c2, f"{label} of {s['id']}", lambda c: co.edit_field(c, s["id"], field, value)) is not None:
