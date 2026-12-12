@@ -4,6 +4,8 @@ Repo hadidevelop/nava-music (the repo keeps its name). App name: Aviko Beat (ا�
 Nava, then Beato Music. applicationId com.navamusic.app and the release key (cert SHA-256
 53018395...ef36) are unchanged on purpose, so every version installs over the last.
 Work branch: `wip-1.5.0` (from main 19266bf); `wip-1.3.0` was fast-forwarded to the same commit.
+Second branch `mood-tuning` (from the last wip-1.5.0 commit): mood thresholds and the bot mood button,
+to be pushed only after v1.5.0 is released.
 v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("admin: ...",
 "catalog: ..."), so merge main into the branch before fast-forwarding main for a release.
 
@@ -49,37 +51,99 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
   "حال‌وهوا" in both song menus (corrections win; "خودکار" resets). Catalog `mood` field; bot caption
   `mood:` / `حال:`. Tests: MoodScoringTest, AudioAnalysisTest, scripts/catalog/tests/test_mood.py.
 - a24b48d CI smoke also screenshots the end of Settings (11-settings-end).
+- b8cc56c Sort of the phone songs list kept in DataStore (plain datastore-core 1.3.0 with a small
+  key=value text file, filesDir/datastore/list_sorts.txt, not Preferences DataStore: that one brings a
+  shaded protobuf library and the release-size job wants the armeabi-v7a APK smaller than 1.3.0).
+  Read on IO from Nava.init; the songs list is not drawn until the read finished (state null), so no
+  flash of the default order; Robolectric reads it synchronously. The Library songs list is the only
+  list with a sort menu today; new ones add a key in ListSorts. ListSortsTest (restart = second store
+  on the same file).
+- cb7b2fb "Wrong cover" (کاور اشتباه است): never on catalog songs (song menu, player menu, catalog
+  menu); on phone songs only when Artwork.songCoverOrigin says ONLINE (no manual cover, the file has
+  no picture of its own or it was blocked, an online cover is saved). Rule in art/CoverReport.kt,
+  CoverReportRuleTest. Artwork.reportWrongCover(item/url) are no longer called from the UI.
+- e7edce4 Covers with a VPN (user report: VPN exit abroad, no covers). Findings from reading the code
+  (not reproduced on a device): (1) no "in Iran" detection exists, all sources were already raced,
+  but a picture found for a song was downloaded one way after another (host, mirrors, wsrv proxy),
+  2.5 s connect + 5 s read each, so an Iranian image host that hangs from abroad (or a Western CDN
+  filtered in Iran) held every picture back and kept one of the three lookup slots busy; (2) an
+  Iranian WordPress site that answers 200 with an HTML block page, and the Spotify search in builds
+  without credentials (returns nothing without asking), counted as "answered, not found", which could
+  turn a network failure into a "not found" miss kept 6 h to 7 days and never retried on a network
+  change; (3) Android marks VPNs as metered by default, so CoverFillJob (NETWORK_TYPE_UNMETERED)
+  never ran while a VPN was on; (4) goodHost (the mirror that answered last) survived network
+  changes. Fix: picture downloads raced (Mirrors.raceBest, 9 s cap); WordPress answers must be a JSON
+  array (CoverSearchJson.wordpressAnswer); Spotify search not a source without credentials
+  (CoverFinder.activeSources); a VPN going on or off (routeChangedAt) retries not-found misses older
+  than 2 min and schedules a one-off fill (CoverFillJob.scheduleSoon); the fill job asks for any
+  network and checks Wi-Fi itself, a VPN over Wi-Fi allowed (FillNetwork); goodHost reset on network
+  change; a miss that changes kind restarts its backoff. Strict matching unchanged. CoverNetworkTest.
+- 95c479d Player cover of catalog songs (user report: "Nakhla" has a cover on Home, none in the
+  player). Cause found: the player read a catalog song only from MediaItems.catalogItems, an in-memory
+  map filled when this run queued it; for any other item (a queue the session kept, an item built
+  before the catalog loaded) it fell back to ArtModel.OfName("", title), and a name lookup without an
+  artist never finds a cover. Now MediaItems.catalogItem looks in the catalog, then the downloads,
+  then rebuilds the item from its queued metadata (artworkUri = coverUrl), which gives the same cover
+  key as Home (id + repo path, any mirror). Artwork.arrived / retryTick bump (debounced 600 ms) when a
+  picture is saved, so covers still on the placeholder (player, mini bar) load it. CatalogFallbackTest.
+- a537895 Notification / Now Bar (user report from a Galaxy A04: only Previous and Play, no cover).
+  The session now wraps the player in SessionPlayer: COMMAND_SEEK_TO_NEXT(_MEDIA_ITEM) always
+  available; Next at the end of the queue adds the rest of the song's list (catalog order, or the
+  library in its saved sort, QueueLogic.continuation, at most 20, already-queued skipped) or starts the
+  queue over. Cover: PlaybackService.fillArtwork puts the current item's cover into artworkData (JPEG,
+  at most 512 px, NotificationArt) from Artwork (same source as Home), on every track change and when
+  a cover arrives later (Artwork.arrived), via replaceMediaItem (same uri, no re-prepare; the extra
+  PLAYLIST_CHANGED transition is ignored for play counting); the bytes are dropped from an item when
+  playback leaves it. SessionNextTest; SessionCommandsTest (Robolectric).
+- 9e34673 Merge of origin/main (0da74be: bot Spotify draft add and remove, catalog Jang Setiz and its
+  pin). No conflicts: main only touched catalog/catalog.json and bot/spotify-drafts.json (net no
+  change). versionName 1.5.0, versionCode 6 (v1.4.0 was 5).
+- Release notes v1.5.0 (fa and en) list the four fixes above.
 
 ## Remaining
-- Release 1.5.0: when CI (build, release-size, emulator; macrobenchmark is continue-on-error) is green
-  on one commit after merging main, fast-forward main and push tag v1.5.0.
-- Mood: thresholds are untested on real music; check the mixes on a real library and tune
-  MoodScoring.fromAudio. A small TFLite model (under 3 MB, armeabi-v7a) was not added. Catalog songs
-  are classified only by tag and words (their audio is not measured). Measuring needs the phone to
-  charge; until then phone songs use words only. The bot admin panel has no mood button yet (caption only).
-- Real-device checks on a Galaxy A04 (never done): 60 fps, cover speed on Iran networks without VPN,
-  Downloads after restart, offline covers of downloads, footer fit at 720 px, MoodJob cost.
+- Release 1.5.0: push wip-1.5.0, wait until every CI job is green on its last commit (ci.yml build,
+  release-size, emulator, macrobenchmark (continue-on-error); bot-tests.yml), then fast-forward main
+  to it (merge main again first if the bot committed meanwhile, and wait for CI again) and push tag
+  v1.5.0; release.yml publishes the signed APKs (universal, armeabi-v7a, arm64-v8a, myket) and
+  SHA256SUMS with NAVA_KEYSTORE_*. Never with a debug key; if CI is red, do not tag.
+- Then push branch `mood-tuning` (mood thresholds, bot mood button; see its own HANDOFF section).
+- Not verified here (no Gradle/AGP in the sandbox): the Gradle build itself (the new datastore-core
+  dependency resolving, R8 with it), lint, Robolectric tests (SmokeTest, screenshots,
+  SessionCommandsTest), the emulator smoke test, the release-size check (DataStore adds a little code;
+  1.4.0 was about 65 KB under 1.3.0), and anything on a real phone.
+- Real-device checks on a Galaxy A04 (never done): 60 fps, covers on Iran networks without VPN and
+  with a VPN abroad, the Now Bar Next button and cover, the sort surviving a kill, Downloads after
+  restart, footer fit at 720 px, MoodJob cost.
+- Mood: thresholds still untested on real music (tuned on the mood-tuning branch from reasoning and
+  synthetic tests only). A small TFLite model (under 3 MB, armeabi-v7a) was not added. Catalog songs
+  are classified only by tag and words.
 - Older release notes (v1.2.0 to v1.4.0) keep the names of their time on purpose.
 
 ## Known issues
 - A download made before 1.5.0 whose song has left the catalog has no details and is not listed.
 - Mood screen plays phone songs and catalog songs as separate queues (catalog first).
+- The VPN cover causes above come from reading the code; the user's exact case was not reproduced.
+- Next at the end of a queue adds up to 20 songs to the queue (visible in the queue pane).
+- A cover arriving bumps every placeholder cover on screen to load again (debounced); on a long list
+  with many lookups this is some extra disk reads.
+- Media3 may still show a phone song's embedded picture from the file before fillArtwork replaces it
+  with the same picture at 512 px; harmless.
 
-## Continuation prompt
-Continue work on github.com/hadidevelop/nava-music (Android music player "Aviko Beat" / اویکو بیت,
-Kotlin, Jetpack Compose, package and applicationId com.navamusic.app (never change it or the signing
-key), minSdk 24, targetSdk 37, Persian RTL first). Use the GitHub connector (provider github) with the
-github-cli skill; fetch first and read HANDOFF.md. Branch wip-1.5.0 holds 1.5.0 (rebrand, Telegram
-long-poll listener, no bot reply keyboard, Spotify /search, Settings without Licenses, Library Downloads
-instead of Folders, Iran map footer, heuristic mood mixes); earlier work (swipe direction, own-song
-covers, Spotify link drafts, smoke CI on API 30) is already on main. Next: (1) merge origin/main into
-wip-1.5.0, wait until every CI job is green on that commit (ci.yml build, release-size, emulator; bot-tests),
-then fast-forward main and push tag v1.5.0 so release.yml publishes signed APKs (universal,
-armeabi-v7a, arm64-v8a, myket) and SHA256SUMS with NAVA_KEYSTORE_*; never sign with a debug key; if CI
-is red, do not tag. (2) Tune mood thresholds, add a mood button to the bot admin panel, optionally a
-small on-device model under 3 MB. Rules: commit as `Aviko Beat <dev@avikobeat.local>`, small buildable
-commits pushed after each, pin action SHAs, no emoji, plain comments, never the names Hadi, Arman or
-Hark in app-visible text; never download audio from Spotify, YouTube or elsewhere; the app must work in
-Iran without VPN (Iran-reachable sources first, short timeouts, offline cache); target Samsung A04
-(720x1600, armeabi-v7a, Android 13/14) at 60 fps. Stop and report if the same failure repeats more
-than twice. Keep HANDOFF.md updated (done items with SHAs, remaining work, known bugs, this prompt).
+## Brief (the user's full prompt for this round)
+"""
+Continue work on github.com/hadidevelop/nava-music, an Android music player named "Aviko Beat" (Persian: اویکو بیت). Kotlin, Jetpack Compose, package and applicationId com.navamusic.app (never change it or the signing key), minSdk 24, targetSdk 37, Persian RTL first. Fetch first and read HANDOFF.md.
+
+State: branch wip-1.5.0 (6a0de97) holds 1.5.0: rebrand, Telegram long-poll listener that re-dispatches itself, no bot reply keyboard, Spotify /search with confirm, Settings without the Licenses section, Library Downloads instead of Folders, Iran map footer at the end of Settings, heuristic on-device mood mixes. main (ffef0fa) has newer bot commits. v1.3.0 and v1.4.0 are already released.
+
+Do, as small buildable commits pushed after each:
+1. Persist the "sort by" choice for the user's phone songs (and every list with a sort menu) in DataStore so it survives leaving or killing the app; restore it before the first list render. Add a test.
+2. The "wrong cover" action must not appear on Aviko Beat catalog songs (published by the owner via the bot); show it only for phone songs whose cover came from an online lookup.
+3. Merge origin/main into wip-1.5.0. Wait until every CI job is green on that same commit (ci.yml build, release-size, emulator, macrobenchmark; bot tests). Then fast-forward main and push tag v1.5.0 so release.yml publishes signed APKs (universal, armeabi-v7a, arm64-v8a, myket) and SHA256SUMS using the NAVA_KEYSTORE_* secrets. Never sign with a debug key. If CI is red, do not tag; fix or report.
+4. Tune mood thresholds, add a mood button to the bot admin flow; optionally a small on-device model under 3 MB that runs on armeabi-v7a.
+
+Rules: commit as Aviko Beat <dev@avikobeat.local>; pin action SHAs; no emoji; plain comments; never the names Hadi, Arman or Hark in app-visible text. Never download audio from Spotify, YouTube or anywhere else; Spotify is metadata and covers only. The app must work in Iran without a VPN: Iran-reachable sources first, short timeouts, parallel races, offline cache. Covers must be the exact song's own cover (strict matching, placeholder when unsure). Target Samsung A04 (720x1600, armeabi-v7a, Android 13/14) at 60 fps. Stop and report if the same failure repeats more than twice. Keep HANDOFF.md updated (done items with SHAs, remaining work, known bugs, this prompt). Report the release link, APK links and sizes, CI run URLs, and anything untested.
+"""
+
+Added during the round (user reports, done above): covers must load with a VPN too (e7edce4); the
+player must show the same cover as Home for catalog songs such as "Nakhla" (95c479d); the
+notification must always have Next and a cover (a537895).
