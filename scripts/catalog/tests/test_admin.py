@@ -119,13 +119,25 @@ class AdminTest(unittest.TestCase):
         msg.update(extra)
         return admin.handle_update_message(msg, role, 777)
 
+    def ok(self, user=OWNER, role="owner"):
+        """Presses "save" on the confirmation the bot just showed."""
+        tok = [b for b in self.buttons_all() if b.startswith("ok:")][-1]
+        self.press(tok, role=role, user=user)
+
+    def buttons_all(self):
+        out = []
+        for o in self.tg.out:
+            kb = o[3] or {}
+            out += [b.get("callback_data") for row in kb.get("inline_keyboard", []) for b in row if b.get("callback_data")]
+        return out
+
     # tests
     def test_menu_and_roles(self):
         self.command("/admin")
-        self.assertIn("ac", self.tg.buttons())
+        self.assertIn("adv", self.tg.buttons())
         self.command("/admin", role="editor", user=EDITOR)
-        self.assertNotIn("ac", self.tg.buttons())
-        self.press("ac", role="editor", user=EDITOR)
+        self.assertNotIn("adv", self.tg.buttons())
+        self.press("adv", role="editor", user=EDITOR)
         self.assertIn("فقط برای مالک", self.tg.answers[-1])
         self.command("/config", role="editor", user=EDITOR)
         self.assertIn("فقط برای مالک", self.tg.last()[2])
@@ -143,9 +155,10 @@ class AdminTest(unittest.TestCase):
     def test_edit_title_commits_and_pushes(self):
         k = co.short("a-one")
         self.press(f"se:{k}:title")
-        self.assertTrue(self.tg.last()[4])
         self.assertIn(f"#ref e.title.{k}", self.tg.last()[2])
         self.answer(f"e.title.{k}", "Uno")
+        self.assertIn("می‌شود: Uno", self.tg.last()[2])
+        self.ok()
         c = self.origin_json("catalog/catalog.json")
         self.assertEqual("Uno", co.find(c, "a-one")[0]["title"])
         self.assertEqual(8, c["serial"])
@@ -154,6 +167,7 @@ class AdminTest(unittest.TestCase):
     def test_hide_then_undo(self):
         k = co.short("b-two")
         self.press(f"sh:{k}")
+        self.ok()
         c = self.origin_json("catalog/catalog.json")
         self.assertEqual("hiddenItems", co.find(c, "b-two")[1])
         self.command("/undo")
@@ -166,6 +180,7 @@ class AdminTest(unittest.TestCase):
 
     def test_undo_refuses_when_changed_later(self):
         self.press(f"sh:{co.short('b-two')}")
+        self.ok()
         sh(self.work, "pull", "-q", "origin", "main")
         p = os.path.join(self.work, "catalog", "catalog.json")
         c = nc.load(p)
@@ -179,6 +194,7 @@ class AdminTest(unittest.TestCase):
     def test_lyrics_reply_synced(self):
         k = co.short("b-two")
         self.answer(f"lyr.{k}", "[00:01.00] a\n[00:03.00] b")
+        self.ok()
         c = self.origin_json("catalog/catalog.json")
         s = co.find(c, "b-two")[0]
         self.assertTrue(s["lyricsUrl"].startswith("media/b-two-"))
@@ -190,6 +206,7 @@ class AdminTest(unittest.TestCase):
         k = co.short("a-one")
         self.press(f"sd:{k}")
         self.assertIn(f"sdy:{k}", self.tg.buttons())
+        self.assertIn("x", self.tg.buttons())
         self.press(f"sdy:{k}")
         c = self.origin_json("catalog/catalog.json")
         self.assertIsNone(co.find(c, "a-one")[0])
@@ -198,6 +215,7 @@ class AdminTest(unittest.TestCase):
 
     def test_config_flags_and_banner(self):
         self.press("flt:lyrics")
+        self.ok()
         cfg = self.origin_json("catalog/app-config.json")
         self.assertFalse(cfg["flags"]["lyrics"])
         self.assertEqual(3, cfg["serial"])
@@ -227,12 +245,14 @@ class AdminTest(unittest.TestCase):
         self.press(f"alt:{k2}:0", text=text)
         text = self.tg.last()[2]
         self.press("ald", text=text)
+        self.ok()
         c = self.origin_json("catalog/catalog.json")
         self.assertEqual(["Best Of", "Best Of"], [s["album"] for s in c["items"]])
 
     def test_schedule_publishes_when_due(self):
         k = co.short("b-two")
         self.answer(f"sch.{k}", "+1m")
+        self.ok()
         c = self.origin_json("catalog/catalog.json")
         self.assertEqual("scheduled", co.find(c, "b-two")[1])
         import datetime

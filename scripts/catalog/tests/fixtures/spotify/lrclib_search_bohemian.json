@@ -1,0 +1,90 @@
+[
+ {
+  "id": 7510479,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "The No.1 DJ Collection: 70's, Volume 6",
+  "duration": 355.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:01.33] Lyric line 1\n[00:07.27] Lyric line 2\n[00:15.48] Lyric line 3\n[00:24.41] Lyric line 4\n[00:31.84] Lyric line 5\n[00:38.40] Lyric line 6"
+ },
+ {
+  "id": 7819208,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Queen's Greatest Hits",
+  "duration": 355.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.13] Lyric line 1\n[00:06.52] Lyric line 2\n[00:14.64] Lyric line 3\n[00:25.10] Lyric line 4\n[00:30.90] Lyric line 5\n[00:38.11] Lyric line 6"
+ },
+ {
+  "id": 8240380,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Greatest Video Hits 1 (disc 1)",
+  "duration": 362.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.60] Lyric line 1\n[00:07.35] Lyric line 2\n[00:09.99] Lyric line 3\n[00:18.75] Lyric line 4\n[00:28.28] Lyric line 5\n[00:34.60] Lyric line 6"
+ },
+ {
+  "id": 7359105,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Pop Classics, Volume 1",
+  "duration": 360.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.72] Lyric line 1\n[00:07.70] Lyric line 2\n[00:15.35] Lyric line 3\n[00:22.97] Lyric line 4\n[00:25.11] Lyric line 5\n[00:31.57] Lyric line 6"
+ },
+ {
+  "id": 8181347,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Now That's What I Call Music! 21 - CD 1",
+  "duration": 355.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.74] Lyric line 1\n[00:06.99] Lyric line 2\n[00:15.07] Lyric line 3\n[00:24.58] Lyric line 4\n[00:30.59] Lyric line 5\n[00:38.01] Lyric line 6"
+ },
+ {
+  "id": 7344895,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "The Crown Jewels: A 25th Anniversary Celebration",
+  "duration": 351.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.42] Lyric line 1\n[00:06.50] Lyric line 2\n[00:10.90] Lyric line 3\n[00:13.43] Lyric line 4\n[00:18.41] Lyric line 5\n[00:22.72] Lyric line 6"
+ },
+ {
+  "id": 8165745,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Greatest Hits I II & III",
+  "duration": 358.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:00.82] Lyric line 1\n[00:07.67] Lyric line 2\n[00:15.39] Lyric line 3\n[00:25.80] Lyric line 4\n[00:31.81] Lyric line 5\n[00:39.12] Lyric line 6"
+ },
+ {
+  "id": 7192740,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "500 Greatest Songs Of All Time",
+  "duration": 355.0,
+  "instrumental": false,
+  "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+  "syncedLyrics": "[00:01.33] Lyric line 1\n[00:07.27] Lyric line 2\n[00:15.48] Lyric line 3\n[00:24.41] Lyric line 4\n[00:31.84] Lyric line 5\n[00:38.40] Lyric line 6"
+ }
+]

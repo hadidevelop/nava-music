@@ -1,0 +1,11 @@
+{
+ "id": 1026706,
+ "name": "Bohemian Rhapsody",
+ "trackName": "Bohemian Rhapsody",
+ "artistName": "Queen",
+ "albumName": "A Night At The Opera (2011 Remaster)",
+ "duration": 355.0,
+ "instrumental": false,
+ "plainLyrics": "Lyric line 1\nLyric line 2\nLyric line 3\nLyric line 4\nLyric line 5\nLyric line 6",
+ "syncedLyrics": "[00:00.18] Lyric line 1\n[00:07.14] Lyric line 2\n[00:14.74] Lyric line 3\n[00:25.39] Lyric line 4\n[00:30.79] Lyric line 5\n[00:38.76] Lyric line 6"
+}

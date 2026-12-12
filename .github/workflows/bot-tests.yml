@@ -10,6 +10,7 @@ on:
       - 'scripts/catalog/**'
       - 'catalog/*.json'
       - 'bot/**'
+      - '!bot/spotify-drafts.json'
       - '.github/workflows/bot-tests.yml'
       - '.github/workflows/telegram.yml'
   pull_request:
@@ -29,7 +30,7 @@ jobs:
           python-version: '3.12'
       - name: Lint
         run: |
-          pip install --quiet --retries 5 pyflakes==3.2.0
+          pip install --quiet --retries 5 pyflakes==3.2.0 mutagen==1.47.0
           python3 -m pyflakes scripts/catalog
       - name: Unit tests
         env:
