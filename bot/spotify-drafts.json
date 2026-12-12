@@ -1,4 +1,32 @@
 {
- "drafts": {},
+ "drafts": {
+  "f5f595d8": {
+   "created": 1797102966,
+   "info": {
+    "album": "Melatonin",
+    "album_url": "https://open.spotify.com/album/5A3LjwjbapyqzOxjypW7bK",
+    "artists": [
+     "XWHISKY",
+     "Pidar"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c15aeb2a7c3d298dd3a3546e84",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b2735aeb2a7c3d298dd3a3546e84",
+    "duration_ms": 246204,
+    "explicit": true,
+    "id": "77uDVhPGa0qEmnk3IZwbxF",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2026-11-23",
+    "spotify_url": "https://open.spotify.com/track/77uDVhPGa0qEmnk3IZwbxF",
+    "title": "Melatonin",
+    "track_number": 1,
+    "year": 2026
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
