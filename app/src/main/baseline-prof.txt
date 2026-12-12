@@ -1,0 +1,2 @@
+HSPLcom/navamusic/app/**->**(**)**
+Lcom/navamusic/app/**;
