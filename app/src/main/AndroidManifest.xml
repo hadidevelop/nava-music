@@ -55,5 +55,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Covers for songs without one, while charging on Wi-Fi (JobScheduler). -->
+        <service
+            android:name=".art.CoverFillJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
