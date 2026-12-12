@@ -114,17 +114,18 @@ fun NowPlaying(
     onSmallArt: (LayoutCoordinates) -> Unit,
     onCollapse: () -> Unit,
 ) {
-    val favs by vm.favoriteSet.collectAsState()
+    val liked by vm.liked.collectAsState()
     val haptic = rememberHaptic()
     val density = LocalDensity.current
     var menu by remember { mutableStateOf(false) }
     var sleepSheet by remember { mutableStateOf(false) }
     var speedSheet by remember { mutableStateOf(false) }
     var playlistSheet by remember { mutableStateOf(false) }
-    val isFav = now.song?.id?.let { it in favs } ?: false
+    // Phone songs and Aviko Beat catalog songs alike (1.5.1 only knew phone songs).
+    val isFav = vm.isLiked(now, liked)
     val toggleFav: () -> Unit = {
         haptic(HapticFeedbackType.LongPress)
-        now.song?.let { vm.toggleFavorite(it) }
+        vm.toggleLike(now)
     }
 
     val context = LocalContext.current
@@ -249,6 +250,9 @@ private fun ArtSwipeArea(now: NowItem, vm: MainViewModel, ui: PlayerUi, state: P
     val motion = LocalMotion.current
     val queue by vm.player.queue.collectAsState()
     val uiNow by rememberUpdatedState(ui)
+    // Read when the tap comes: pointerInput(Unit) keeps its first lambda, so
+    // a captured `now` liked the song the player was opened on (1.5.1 bug).
+    val nowLatest by rememberUpdatedState(now)
     val queueSize by rememberUpdatedState(queue.size)
     fun target(step: Int) = PlayerSheetState.neighbour(uiNow.index, queueSize, uiNow.repeat == Player.REPEAT_MODE_ALL, step)
     val drag = rememberDraggableState { d ->
@@ -289,7 +293,7 @@ private fun ArtSwipeArea(now: NowItem, vm: MainViewModel, ui: PlayerUi, state: P
                 onDragStopped = { v -> scope.launch { release(v) } },
             )
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { now.song?.let { haptic(HapticFeedbackType.LongPress); vm.toggleFavorite(it) } })
+                detectTapGestures(onDoubleTap = { val n = nowLatest; if (n.song != null || n.catalog != null) { haptic(HapticFeedbackType.LongPress); vm.toggleLike(n) } })
             },
     )
 }

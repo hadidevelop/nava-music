@@ -308,6 +308,7 @@ private fun Int.sp() = androidx.compose.ui.unit.TextUnit(this.toFloat(), android
 private fun PlaylistsTab(vm: MainViewModel) {
     val playlists by vm.playlists.collectAsState()
     val favs by vm.favorites.collectAsState()
+    val catFavs by vm.catalogFavorites.collectAsState()
     val recent by vm.recent.collectAsState()
     val most by vm.mostPlayed.collectAsState()
     var naming by remember { mutableStateOf(false) }
@@ -315,7 +316,7 @@ private fun PlaylistsTab(vm: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
         item(key = "smart") {
             Column(Modifier.enterAnim(tracker, "smart", 0)) {
-                SmartRow(Ic.heartFilled, listOf(Brand.Pink, Brand.Violet), stringResource(R.string.lib_favorites), pluralStringResource(R.plurals.count_songs, favs.size, num(favs.size))) { vm.nav.push(Screen.Smart(SmartKind.FAVORITES)) }
+                SmartRow(Ic.heartFilled, listOf(Brand.Pink, Brand.Violet), stringResource(R.string.lib_favorites), (favs.size + catFavs.size).let { n -> pluralStringResource(R.plurals.count_songs, n, num(n)) }) { vm.nav.push(Screen.Smart(SmartKind.FAVORITES)) }
                 SmartRow(Ic.history, listOf(Color(0xFF3A86FF), Color(0xFF06D6A0)), stringResource(R.string.lib_recent), pluralStringResource(R.plurals.count_songs, recent.size, num(recent.size))) { vm.nav.push(Screen.Smart(SmartKind.RECENT)) }
                 SmartRow(Ic.trending, listOf(Color(0xFFFF8A3D), Color(0xFFE0336A)), stringResource(R.string.lib_most_played), pluralStringResource(R.plurals.count_songs, most.size, num(most.size))) { vm.nav.push(Screen.Smart(SmartKind.MOST_PLAYED)) }
                 SmartRow(Ic.add, listOf(Color(0xFF2B2840), Color(0xFF2B2840)), stringResource(R.string.playlist_new), null) { naming = true }

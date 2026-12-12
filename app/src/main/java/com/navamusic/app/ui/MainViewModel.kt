@@ -12,6 +12,8 @@ import com.navamusic.app.db.FavoriteEntity
 import com.navamusic.app.db.PlaylistEntity
 import com.navamusic.app.db.PlaylistSummary
 import com.navamusic.app.library.LibraryState
+import com.navamusic.app.library.Likes
+import com.navamusic.app.catalog.CatalogItem
 import com.navamusic.app.playback.MediaItems
 import com.navamusic.app.playback.QueueLogic
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +116,37 @@ class MainViewModel : ViewModel() {
     val messages: SharedFlow<String> = _messages
     fun toast(s: String) { _messages.tryEmit(s) }
 
-    val favoriteIds: StateFlow<List<Long>> = dao.favoriteIds().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val favoriteSet: StateFlow<Set<Long>> = favoriteIds.map { it.toSet() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val savedFavoriteIds: StateFlow<List<Long>> = dao.favoriteIds().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val savedCatalogLikes: StateFlow<List<com.navamusic.app.db.CatalogLikeEntity>> =
+        dao.catalogLikes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    // Taps not yet in the database (see Likes): the heart fills at once.
+    private val pendingLikes = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val savedLikeKeys: StateFlow<Set<String>> = combine(savedFavoriteIds, savedCatalogLikes) { s, c -> Likes.keys(s, c.map { it.catalogId }) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    // Every liked song by its key (Likes.songKey / Likes.catalogKey).
+    val liked: StateFlow<Set<String>> = combine(savedLikeKeys, pendingLikes) { saved, pending -> Likes.shown(saved, pending) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val favoriteSet: StateFlow<Set<Long>> = liked.map { k -> k.mapNotNullTo(HashSet()) { Likes.songId(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val catalogLikedSet: StateFlow<Set<String>> = liked.map { k -> k.mapNotNullTo(HashSet()) { Likes.catalogId(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    // Phone songs first saved first shown; a like not saved yet goes on top.
+    val favoriteIds: StateFlow<List<Long>> = combine(savedFavoriteIds, favoriteSet) { saved, set ->
+        (set.filter { it !in saved } + saved.filter { it in set })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Liked Aviko Beat songs, newest like first (also those that left the catalog).
+    val catalogFavorites: StateFlow<List<CatalogItem>> = combine(
+        savedCatalogLikes, catalogLikedSet, com.navamusic.app.Nava.catalog.flow,
+    ) { saved, set, cat ->
+        val byId = cat.catalog?.byId.orEmpty()
+        val lookup: (String) -> CatalogItem? = { byId[it] ?: MediaItems.catalogItems[it] }
+        val savedIds = saved.map { it.catalogId }.toSet()
+        set.filter { it !in savedIds }.mapNotNull(lookup) + saved.filter { it.catalogId in set }.mapNotNull { Likes.item(it, lookup) }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val stats: StateFlow<Map<Long, PlayStat>> = dao.stats()
         .map { list -> list.associate { it.songId to PlayStat(it.songId, it.playCount, it.lastPlayed) } }
@@ -179,8 +210,43 @@ class MainViewModel : ViewModel() {
     fun songById(id: Long?): Song? = id?.let { library.value.byId[it] }
 
     // ---- favorites ----
-    fun toggleFavorite(song: Song) = viewModelScope.launch {
-        if (song.id in favoriteSet.value) dao.removeFavorite(song.id) else dao.addFavorite(FavoriteEntity(song.id, System.currentTimeMillis()))
+    fun toggleFavorite(song: Song) {
+        val on = song.id !in favoriteSet.value
+        setPending(Likes.songKey(song.id), on)
+        viewModelScope.launch {
+            if (on) dao.addFavorite(FavoriteEntity(song.id, System.currentTimeMillis())) else dao.removeFavorite(song.id)
+        }
+    }
+
+    fun toggleCatalogLike(item: CatalogItem) {
+        val on = item.id !in catalogLikedSet.value
+        setPending(Likes.catalogKey(item.id), on)
+        viewModelScope.launch {
+            if (on) dao.addCatalogLike(Likes.entity(item, System.currentTimeMillis())) else dao.removeCatalogLike(item.id)
+        }
+    }
+
+    // The heart in the player: whichever kind of song is playing.
+    fun isLiked(now: NowItem?, keys: Set<String>): Boolean = when {
+        now?.song != null -> Likes.songKey(now.song.id) in keys
+        now?.catalog != null -> Likes.catalogKey(now.catalog.id) in keys
+        else -> false
+    }
+
+    fun toggleLike(now: NowItem) {
+        now.song?.let { return toggleFavorite(it) }
+        now.catalog?.let { toggleCatalogLike(it) }
+    }
+
+    private fun setPending(key: String, on: Boolean) {
+        pendingLikes.value = pendingLikes.value + (key to on)
+    }
+
+    init {
+        // Taps the database has caught up with are dropped from the overrides.
+        viewModelScope.launch {
+            savedLikeKeys.collect { saved -> pendingLikes.value = Likes.settle(saved, pendingLikes.value) }
+        }
     }
 
     // ---- playlists ----

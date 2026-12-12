@@ -53,6 +53,31 @@ data class LyricsEntity(
     val text: String,
 )
 
+// A liked Aviko Beat catalog song (1.5.2). Phone songs stay in "favorites"
+// by their MediaStore id; catalog songs have a text id, so they get their
+// own table. The song's details are kept too, so a liked song that later
+// leaves the catalog still shows in the liked list and still plays.
+@Entity(tableName = "catalog_likes")
+data class CatalogLikeEntity(
+    @PrimaryKey val catalogId: String,
+    val addedAt: Long,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val coverUrl: String,
+    val audioUrl: String,
+    val durationSec: Int,
+)
+
+// Lyrics the user added to an Aviko Beat catalog song (pasted or from a
+// file), 1.5.2. They win over the owner's lyrics file for that song.
+@Entity(tableName = "catalog_lyrics")
+data class CatalogLyricsEntity(
+    @PrimaryKey val catalogId: String,
+    val text: String,
+    val updatedAt: Long,
+)
+
 data class PlaylistSummary(
     val id: Long,
     val name: String,
@@ -126,6 +151,19 @@ interface MusicDao {
     @Query("DELETE FROM favorites WHERE songId = :songId")
     suspend fun removeFavorite(songId: Long)
 
+    // ---- liked catalog songs ----
+    @Query("SELECT * FROM catalog_likes ORDER BY addedAt DESC")
+    fun catalogLikes(): Flow<List<CatalogLikeEntity>>
+
+    @Query("SELECT catalogId FROM catalog_likes")
+    suspend fun catalogLikeIdsNow(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addCatalogLike(l: CatalogLikeEntity)
+
+    @Query("DELETE FROM catalog_likes WHERE catalogId = :catalogId")
+    suspend fun removeCatalogLike(catalogId: String)
+
     // ---- play stats ----
     @Query("SELECT * FROM play_stats")
     fun stats(): Flow<List<PlayStatEntity>>
@@ -154,11 +192,23 @@ interface MusicDao {
 
     @Query("DELETE FROM lyrics WHERE songId = :songId")
     suspend fun removeLyrics(songId: Long)
+
+    @Query("SELECT text FROM catalog_lyrics WHERE catalogId = :catalogId")
+    suspend fun catalogLyrics(catalogId: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putCatalogLyrics(l: CatalogLyricsEntity)
+
+    @Query("DELETE FROM catalog_lyrics WHERE catalogId = :catalogId")
+    suspend fun removeCatalogLyrics(catalogId: String)
 }
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistSongEntity::class, FavoriteEntity::class, PlayStatEntity::class, LyricsEntity::class],
-    version = 2,
+    entities = [
+        PlaylistEntity::class, PlaylistSongEntity::class, FavoriteEntity::class, PlayStatEntity::class, LyricsEntity::class,
+        CatalogLikeEntity::class, CatalogLyricsEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 abstract class NavaDatabase : RoomDatabase() {
@@ -166,7 +216,25 @@ abstract class NavaDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): NavaDatabase =
-            Room.databaseBuilder(context, NavaDatabase::class.java, "nava.db").addMigrations(DropStations).build()
+            Room.databaseBuilder(context, NavaDatabase::class.java, "nava.db").addMigrations(*MIGRATIONS).build()
+
+        // 1.5.2: likes and lyrics for Aviko Beat catalog songs. Nothing that
+        // was saved before is touched.
+        val CatalogLikesAndLyrics = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `catalog_likes` (`catalogId` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT NOT NULL, `coverUrl` TEXT NOT NULL, " +
+                        "`audioUrl` TEXT NOT NULL, `durationSec` INTEGER NOT NULL, PRIMARY KEY(`catalogId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `catalog_lyrics` (`catalogId` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`catalogId`))",
+                )
+            }
+        }
+
+        val MIGRATIONS: Array<androidx.room.migration.Migration> get() = arrayOf(DropStations, CatalogLikesAndLyrics)
 
         // 1.2.0 removed the radio and its saved stations.
         val DropStations = object : androidx.room.migration.Migration(1, 2) {

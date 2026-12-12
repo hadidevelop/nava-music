@@ -213,7 +213,7 @@ fun PlaylistScreen(vm: MainViewModel, id: Long, onMore: (Song, Long, Int) -> Uni
 }
 
 @Composable
-fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit) {
+fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit, onCatalogMore: (com.navamusic.app.catalog.CatalogItem) -> Unit = {}) {
     val songs by when (kind) {
         SmartKind.FAVORITES -> vm.favorites
         SmartKind.RECENT -> vm.recent
@@ -224,15 +224,35 @@ fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit) {
         SmartKind.RECENT -> Quad(R.string.lib_recent, Ic.history, listOf(Color(0xFF3A86FF), Color(0xFF06D6A0)), R.string.empty_recent)
         SmartKind.MOST_PLAYED -> Quad(R.string.lib_most_played, Ic.trending, listOf(Color(0xFFFF8A3D), Color(0xFFE0336A)), R.string.empty_recent)
     }
+    // Liked Aviko Beat songs sit above the liked phone songs (1.5.2).
+    val catFavs by vm.catalogFavorites.collectAsState()
+    val cats = if (kind == SmartKind.FAVORITES) catFavs else emptyList()
+    val ui by vm.player.flow.collectAsState()
+    val currentCat = MediaItems.catalogId(ui.current)
+    val total = songs.size + cats.size
+    val catExtra: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = if (cats.isEmpty()) null else {
+        {
+                if (songs.isEmpty()) item(key = "cat-play") {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                        SoftButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playCatalog(cats) }
+                        SoftButton(stringResource(R.string.action_shuffle), Modifier.weight(1f), icon = Ic.shuffle) { vm.player.playCatalog(cats.shuffled()) }
+                    }
+                }
+                itemsIndexed(cats, key = { _, c -> "fav-cat-" + c.id }) { i, c ->
+                    CatalogRow(c, c.id == currentCat, ui.isPlaying, { vm.player.playCatalog(cats, i) }, { onCatalogMore(c) })
+                }
+        }
+    }
     CollectionScreen(
-        vm, stringResource(title), "", pluralStringResource(R.plurals.count_songs, songs.size, num(songs.size)),
+        vm, stringResource(title), "", pluralStringResource(R.plurals.count_songs, total, num(total)),
         songs, { s, _ -> onMore(s) },
         art = { m ->
             Box(m.background(Brush.linearGradient(colors), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                 NIcon(icon, null, tint = Color.White, size = 96.dp)
             }
         },
-        empty = stringResource(empty),
+        empty = if (total == 0) stringResource(empty) else null,
+        extra = catExtra,
     )
 }
 

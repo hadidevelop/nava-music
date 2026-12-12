@@ -233,6 +233,11 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
         MenuRow(Ic.queue, stringResource(R.string.action_add_queue)) {
             vm.player.queueCatalog(listOf(item), next = false); vm.toast(res.getString(R.string.queue_added)); onDismiss()
         }
+        val likedSet by vm.catalogLikedSet.collectAsState()
+        val fav = item.id in likedSet
+        MenuRow(if (fav) Ic.heartFilled else Ic.heart, stringResource(if (fav) R.string.action_favorite_remove else R.string.action_favorite_add)) {
+            vm.toggleCatalogLike(item); onDismiss()
+        }
         if (Nava.config.flag("artistPages") && item.artist.isNotBlank()) {
             MenuRow(Ic.person, stringResource(R.string.action_go_artist)) { vm.nav.push(Screen.CatalogArtist(item.artist)); onDismiss() }
         }
