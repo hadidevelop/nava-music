@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "a2126f64": {
+   "created": 1797103188,
+   "info": {
+    "album": "Martik Greatest Hits",
+    "album_url": "https://open.spotify.com/album/4KGXc5sKYH2EIMuTMpXIJB",
+    "artists": [
+     "Martik"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c14091a5d639f6a3f5eb426182",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b2734091a5d639f6a3f5eb426182",
+    "duration_ms": 233800,
+    "explicit": false,
+    "id": "7gZQ6JHIpGhxluKGy6T2md",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2025-02-06",
+    "spotify_url": "https://open.spotify.com/track/7gZQ6JHIpGhxluKGy6T2md",
+    "title": "Yade Tou Hastam",
+    "track_number": 5,
+    "year": 2025
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
