@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "5fc1abbc": {
+   "created": 1797071205,
+   "info": {
+    "album": "Bashe Boro",
+    "album_url": "https://open.spotify.com/album/7uWTLHZm0XzgHM6Iv93bbq",
+    "artists": [
+     "Hoomaan"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c160aaa32a38696b65e91086de",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b27360aaa32a38696b65e91086de",
+    "duration_ms": 164272,
+    "explicit": false,
+    "id": "3MwXCWdgsujFX6LiyhA3BJ",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2026-12-10",
+    "spotify_url": "https://open.spotify.com/track/3MwXCWdgsujFX6LiyhA3BJ",
+    "title": "Bashe Boro",
+    "track_number": 1,
+    "year": 2026
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
