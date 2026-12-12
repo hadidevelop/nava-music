@@ -1,4 +1,4 @@
-# نوا · Nava Music
+# بیتو موزیک · Beato Music
 
 <p align="center">
 <img src="docs/screenshots/01-home.jpg" width="200"> <img src="docs/screenshots/06-now-playing.jpg" width="200"> <img src="docs/screenshots/07-lyrics.jpg" width="200"> <img src="docs/screenshots/03-library.jpg" width="200">
@@ -8,7 +8,7 @@
 
 ## فارسی
 
-**نوا** یک پخش‌کنندهٔ موسیقی رایگان و متن‌باز برای اندروید است، با دو بخش: **آهنگ‌های گوشی** و **آهنگ‌های نوا** (آهنگ‌هایی که سازندهٔ برنامه منتشر می‌کند). فارسی و راست‌به‌چپ. بدون حساب کاربری، تبلیغ و ردیابی.
+**بیتو موزیک** (نام قبلی: نوا) یک پخش‌کنندهٔ موسیقی رایگان برای اندروید است، با دو بخش: **آهنگ‌های گوشی** و **آهنگ‌های بیتو** (آهنگ‌هایی که سازندهٔ برنامه منتشر می‌کند). فارسی و راست‌به‌چپ. بدون حساب کاربری، تبلیغ و ردیابی.
 
 - **شیشهٔ مایع**: نوار زبانه‌ها (خانه، تازه‌ها، کتابخانه)، دکمهٔ جستجو، پخش‌کنندهٔ کوچک و نوارهای بالا شیشه‌ای‌اند. روی اندروید ۱۳ به بالا لبه‌های شیشه مثل عدسی پشت‌شان را خم می‌کنند (شیدر AGSL)، با برق لبه و کمی پخش رنگ. زبانهٔ انتخاب‌شده مثل یک قطره بین زبانه‌ها می‌لغزد و کش می‌آید. روی گوشی‌های قدیمی‌تر همان نور و براقی با گرادیان کشیده می‌شود.
 - **آهنگ‌های نوا**: فهرستی که از همین مخزن خوانده می‌شود (اول jsDelivr، بعد raw.githubusercontent و github)، آخرین نسخه برای بی‌اینترنتی نگه داشته می‌شود، پخش آنلاین با حافظهٔ موقت و «دانلود برای بی‌اینترنتی» برای هر آهنگ.
@@ -59,7 +59,7 @@ python3 scripts/catalog/add_cover.py "محسن یگانه" "رگ خواب" cover
 
 ## English
 
-A free, open-source music player for Android with two parts: the songs on your phone and **Nava songs**, a catalog the repo owner publishes from this repo. Persian (RTL) first, English second. No account, no ads, no tracking.
+**Beato Music** (formerly Nava) is a free music player for Android with two parts: the songs on your phone and **Beato songs**, a catalog published by the app's owner. Persian (RTL) first, English second. No account, no ads, no tracking.
 
 - Package: `com.navamusic.app`, minSdk 24, targetSdk 37
 - App name: `app_name` in `app/src/main/res/values/strings.xml` (Persian) and `values-en/strings.xml` (English).
@@ -208,6 +208,9 @@ without the keystore fails instead of publishing unsigned APKs.
 
 ## Licenses
 
-Code: MIT (`LICENSE`). Estedad font: SIL OFL 1.1 (`licenses/Estedad-OFL.txt`,
+Code: proprietary, all rights reserved (`LICENSE`). The code is visible here
+only because the catalog and the release downloads are served from this
+repo; it is not open source. Third-party parts keep their own licenses:
+Estedad font: SIL OFL 1.1 (`licenses/Estedad-OFL.txt`,
 also in the APK under `assets/licenses/`). Material Symbols (Apache 2.0),
 Haze, AndroidX / Compose / Media3 / Room (Apache 2.0). See `licenses/README.md`.

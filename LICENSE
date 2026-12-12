@@ -1,25 +1,25 @@
-MIT License
+Beato Music
+Copyright (c) 2026 Beato Music. All rights reserved.
 
-Copyright (c) 2026 Nava Music contributors
+This software, its source code, compiled forms, graphics and other content in
+this repository (except the third-party components listed below) are
+proprietary. No license is granted to copy, modify, merge, publish,
+distribute, sublicense or sell any part of it, in source or binary form,
+without prior written permission from the copyright holder.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Viewing the files in this repository, which is public only so that the song
+catalog and release downloads can be served from it, does not grant any
+license. Installing and using the published app for personal use is
+permitted.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
 
-The bundled Estedad font (app/src/main/res/font/estedad_*.ttf) is licensed
-separately under the SIL Open Font License 1.1: see licenses/Estedad-OFL.txt.
-Material Symbols icons are Apache License 2.0.
+Third-party components keep their own licenses, which this notice does not
+change:
+- Estedad font: SIL Open Font License 1.1 (licenses/Estedad-OFL.txt)
+- AndroidX, Jetpack Compose, Media3, Room, Paging, Kotlin Coroutines, Haze,
+  Material Symbols: Apache License 2.0
+  (app/src/main/assets/licenses/Apache-2.0.txt)
+The app shows these notices under Settings > Licenses.
