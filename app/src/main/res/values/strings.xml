@@ -16,18 +16,6 @@
     <string name="home_shuffle_all">پخش تصادفی همه</string>
     <string name="home_fresh">تازه‌ها</string>
     <string name="home_see_all">همه</string>
-    <string name="mix_daily">میکس روزانه</string>
-    <string name="mix_daily_sub">محبوب‌هایت و چند کشف تازه</string>
-    <string name="mix_on_repeat">در تکرار</string>
-    <string name="mix_on_repeat_sub">آهنگ‌هایی که این روزها زیاد گوش می‌دهی</string>
-    <string name="mix_artist">میکس %1$s</string>
-    <string name="mix_artist_sub">بهترین‌های %1$s</string>
-    <string name="mix_genre">حال‌وهوای %1$s</string>
-    <string name="mix_genre_sub">از کتابخانهٔ خودت</string>
-    <string name="mix_fresh">تازه‌واردها</string>
-    <string name="mix_fresh_sub">آخرین آهنگ‌هایی که اضافه کردی</string>
-    <string name="mix_rediscover">دوباره کشف کن</string>
-    <string name="mix_rediscover_sub">مدتی است سراغشان نرفته‌ای</string>
     <string name="lib_songs">آهنگ‌ها</string>
     <string name="lib_albums">آلبوم‌ها</string>
     <string name="lib_artists">هنرمندان</string>
@@ -270,9 +258,10 @@
     <string name="mood_calm">آرام</string>
     <string name="mood_energetic">پرانرژی</string>
     <string name="mood_mixes">میکس‌های حال‌وهوا</string>
-    <string name="mood_mix_sub">از روی صدا، اسم و سبک آهنگ‌ها، روی همین گوشی. حال‌وهوای هر آهنگ را با نگه داشتن انگشت رویش عوض کن.</string>
+    <string name="tag_mixes">میکس‌ها</string>
+    <string name="tag_mix_sub">آهنگ‌های اویکو بیت با این هشتگ، تازه‌ترین اول.</string>
+    <string name="mood_mix_sub">فقط آهنگ‌های اویکو بیت: آهنگ‌هایی که با هشتگ این حال‌وهوا آمده‌اند، وگرنه از روی اسم و سبکشان.</string>
     <string name="mood_empty">هنوز آهنگی با این حال‌وهوا نیست</string>
-    <string name="mood_phone_songs">آهنگ‌های گوشی</string>
     <string name="mood_pick_title">حال‌وهوا</string>
     <string name="mood_auto">خودکار</string>
 </resources>

@@ -213,17 +213,6 @@ fun PlaylistScreen(vm: MainViewModel, id: Long, onMore: (Song, Long, Int) -> Uni
 }
 
 @Composable
-fun MixScreen(vm: MainViewModel, id: String, onMore: (Song) -> Unit) {
-    val mixes by vm.mixes.collectAsState()
-    val mix = mixes.firstOrNull { it.id == id } ?: return Missing(vm)
-    CollectionScreen(
-        vm, mixTitle(mix), "", mixSubtitle(mix) + " · " + pluralStringResource(R.plurals.count_songs, mix.songs.size, num(mix.songs.size)),
-        mix.songs, { s, _ -> onMore(s) },
-        art = { m -> Box(m.graphicsLayer { clip = true; shape = RoundedCornerShape(12.dp) }) { Collage(mix.songs, 264.dp) } },
-    )
-}
-
-@Composable
 fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit) {
     val songs by when (kind) {
         SmartKind.FAVORITES -> vm.favorites

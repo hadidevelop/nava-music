@@ -63,8 +63,9 @@ class CoverFillJob : JobService() {
         fun schedule(context: Context) {
             val js = context.getSystemService(JobScheduler::class.java) ?: return
             // 1.5.0 scheduled this job for any network plus a one-off pass
-            // (4108); both are put back to the 1.4.0 condition, Wi-Fi only.
-            runCatching { js.cancel(4108) }
+            // (id 4108, which the mood job used too); both go, and this job
+            // is back to the 1.4.0 condition, Wi-Fi only.
+            if (js.getPendingJob(4108)?.service?.className == CoverFillJob::class.java.name) runCatching { js.cancel(4108) }
             val old = js.getPendingJob(JOB_ID)
             if (old != null && old.networkType == JobInfo.NETWORK_TYPE_UNMETERED) return
             val info = JobInfo.Builder(JOB_ID, ComponentName(context, CoverFillJob::class.java))

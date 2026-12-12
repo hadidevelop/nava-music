@@ -22,11 +22,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
-// The songs of each mood, phone songs and catalog songs apart.
-@Immutable
-data class MoodGroup(val mood: Mood, val songs: List<Song>, val items: List<CatalogItem>) {
-    val size get() = songs.size + items.size
-}
 
 // What the app knows about songs' moods: the sound of each phone song
 // (measured in the background, kept per file and its change time) and the
@@ -106,12 +101,11 @@ object Moods {
         correction = correction(ref(item)),
     )
 
-    // Every mood with at least one song, in the enum's order.
-    fun groups(songs: List<Song>, items: List<CatalogItem>): List<MoodGroup> {
-        val s = songs.groupBy { of(it) }
-        val c = items.groupBy { of(it) }
-        return Mood.entries.map { m -> MoodGroup(m, s[m].orEmpty(), c[m].orEmpty()) }.filter { it.size > 0 }
-    }
+    // Every mood with at least one catalog song, in the enum's order. Mood
+    // mixes are made of Aviko Beat catalog songs only (CatalogMixes); a
+    // mood's hashtag wins over the app's own guess.
+    fun groups(items: List<CatalogItem>): List<com.navamusic.app.catalog.MoodMix> =
+        com.navamusic.app.catalog.CatalogMixes.moodMixes(items) { of(it) }
 
     fun measured(key: String) = synchronized(lock) { key in features }
 
@@ -175,6 +169,13 @@ class MoodJob : JobService() {
     companion object {
         private const val JOB_ID = 4108
         private const val PER_RUN = 300
+
+        // Mood mixes use catalog songs only now, so phone songs are no longer
+        // measured: the job of 1.5.0 is taken off and not scheduled again.
+        fun cancel(context: Context) {
+            val js = context.getSystemService(JobScheduler::class.java) ?: return
+            if (js.getPendingJob(JOB_ID)?.service?.className == MoodJob::class.java.name) runCatching { js.cancel(JOB_ID) }
+        }
 
         fun schedule(context: Context) {
             val js = context.getSystemService(JobScheduler::class.java) ?: return

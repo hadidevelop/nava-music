@@ -33,37 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.navamusic.app.R
 import com.navamusic.app.data.Album
-import com.navamusic.app.data.Mix
 import com.navamusic.app.data.Song
-
-@Composable
-fun mixTitle(m: Mix): String = when (m.kind) {
-    Mix.Kind.DAILY -> stringResource(R.string.mix_daily)
-    Mix.Kind.ON_REPEAT -> stringResource(R.string.mix_on_repeat)
-    Mix.Kind.ARTIST -> stringResource(R.string.mix_artist, m.subject)
-    Mix.Kind.GENRE -> stringResource(R.string.mix_genre, m.subject)
-    Mix.Kind.FRESH -> stringResource(R.string.mix_fresh)
-    Mix.Kind.REDISCOVER -> stringResource(R.string.mix_rediscover)
-}
-
-@Composable
-fun mixSubtitle(m: Mix): String = when (m.kind) {
-    Mix.Kind.DAILY -> stringResource(R.string.mix_daily_sub)
-    Mix.Kind.ON_REPEAT -> stringResource(R.string.mix_on_repeat_sub)
-    Mix.Kind.ARTIST -> stringResource(R.string.mix_artist_sub, m.subject)
-    Mix.Kind.GENRE -> stringResource(R.string.mix_genre_sub)
-    Mix.Kind.FRESH -> stringResource(R.string.mix_fresh_sub)
-    Mix.Kind.REDISCOVER -> stringResource(R.string.mix_rediscover_sub)
-}
-
-internal fun mixColors(m: Mix): List<Color> = when (m.kind) {
-    Mix.Kind.DAILY -> listOf(Color(0xFF8B5CFF), Color(0xFFFF5E8A))
-    Mix.Kind.ON_REPEAT -> listOf(Color(0xFFFF8A3D), Color(0xFFE0336A))
-    Mix.Kind.ARTIST -> listOf(Color(0xFF3A86FF), Color(0xFF8338EC))
-    Mix.Kind.GENRE -> listOf(Color(0xFF06D6A0), Color(0xFF118AB2))
-    Mix.Kind.FRESH -> listOf(Color(0xFFFFB703), Color(0xFFFB5607))
-    Mix.Kind.REDISCOVER -> listOf(Color(0xFF2EC4B6), Color(0xFF3D348B))
-}
 
 // Up to four covers in a grid; one big cover when there are fewer.
 @Composable
@@ -85,41 +55,6 @@ fun Collage(songs: List<Song>, size: Dp, modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
-}
-
-@Composable
-fun MixCard(mix: Mix, onClick: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier, size: Dp = 168.dp) {
-    val interaction = remember { MutableInteractionSource() }
-    val haptic = rememberHaptic()
-    Column(modifier.width(size)) {
-        Box(
-            Modifier
-                .size(size)
-                .pressScale(interaction)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(mixColors(mix)))
-                .combinedClickable(interaction, androidx.compose.material3.ripple(), onClick = onClick, onLongClick = {
-                    haptic(HapticFeedbackType.LongPress); onPlay()
-                }),
-        ) {
-            Collage(mix.songs, size, Modifier.padding(0.dp))
-            // A color veil from the mix's colors, title on it.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, mixColors(mix)[1].copy(alpha = 0.55f), Color.Black.copy(alpha = 0.75f)))))
-            FitText(
-                mixTitle(mix),
-                Modifier.align(Alignment.BottomStart).padding(12.dp),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                color = Color.White, maxLines = 2,
-            )
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))
-                .clickable(onClickLabel = stringResource(R.string.action_play)) { haptic(HapticFeedbackType.LongPress); onPlay() },
-                contentAlignment = Alignment.Center) {
-                NIcon(Ic.play, stringResource(R.string.action_play), tint = Color.White, size = 22.dp)
-            }
-        }
-        Spacer(Modifier.size(6.dp))
-        FitText(mixSubtitle(mix), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, minSize = 9.sp)
     }
 }
 

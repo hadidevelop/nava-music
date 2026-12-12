@@ -27,6 +27,9 @@ data class CatalogItem(
     val lyricsSynced: Boolean = false,
     // The owner's mood for the song (a com.navamusic.app.mood.Mood key).
     val mood: String? = null,
+    // The owner's mix hashtags (#میکس_رانندگی is saved as "میکس رانندگی");
+    // none in older catalogs.
+    val tags: List<String> = emptyList(),
 )
 
 @Immutable
@@ -161,10 +164,11 @@ object CatalogJson {
                 val id = it.optString("id").trim()
                 val rev = it.optString("rev").trim().takeIf { r -> Regex("^[0-9a-f]{7,40}$").matches(r) }.orEmpty()
                 val audio = absAt(it.optString("audioUrl").trim(), rev)
-                val title = it.optString("title").trim()
+                // A hashtag never shows inside a title or a name.
+            val title = Hashtags.strip(it.optString("title").trim())
                 if (id.isEmpty() || audio.isEmpty() || title.isEmpty()) return@mapNotNull null
                 CatalogItem(
-                    id = id, title = title, artist = it.optString("artist").trim(), album = it.optString("album").trim(),
+                    id = id, title = title, artist = Hashtags.strip(it.optString("artist").trim()), album = Hashtags.strip(it.optString("album").trim()),
                     coverUrl = absAt(it.optString("coverUrl").trim(), rev), audioUrl = audio,
                     durationSec = it.optInt("durationSec", 0).coerceAtLeast(0),
                     lyricsUrl = it.optString("lyricsUrl").trim().takeIf { s -> s.isNotEmpty() }?.let { u -> absAt(u, rev) },
@@ -174,6 +178,8 @@ object CatalogJson {
                     explicit = it.optBoolean("explicit", false),
                     lyricsSynced = it.optBoolean("lyricsSynced", false),
                     mood = com.navamusic.app.mood.Mood.parse(it.optString("mood"))?.key,
+                    tags = it.optJSONArray("tags")?.let { a -> (0 until a.length()).map { n -> Hashtags.title(a.optString(n).trim()) } }
+                        .orEmpty().filter { t -> t.isNotEmpty() }.distinctBy(Hashtags::key),
                 )
             }.distinctBy { it.id }
         }.orEmpty()

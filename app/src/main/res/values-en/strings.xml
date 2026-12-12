@@ -16,18 +16,6 @@
     <string name="home_shuffle_all">Shuffle all</string>
     <string name="home_fresh">New in your library</string>
     <string name="home_see_all">See all</string>
-    <string name="mix_daily">Daily Mix</string>
-    <string name="mix_daily_sub">Your favorites and a few rediscoveries</string>
-    <string name="mix_on_repeat">On Repeat</string>
-    <string name="mix_on_repeat_sub">Songs you keep coming back to</string>
-    <string name="mix_artist">%1$s Mix</string>
-    <string name="mix_artist_sub">The best of %1$s</string>
-    <string name="mix_genre">%1$s Vibes</string>
-    <string name="mix_genre_sub">From your own library</string>
-    <string name="mix_fresh">Fresh Arrivals</string>
-    <string name="mix_fresh_sub">What you added lately</string>
-    <string name="mix_rediscover">Rediscover</string>
-    <string name="mix_rediscover_sub">Songs you have not played in a while</string>
     <string name="lib_songs">Songs</string>
     <string name="lib_albums">Albums</string>
     <string name="lib_artists">Artists</string>
@@ -268,9 +256,10 @@
     <string name="mood_calm">Calm</string>
     <string name="mood_energetic">Energetic</string>
     <string name="mood_mixes">Mood mixes</string>
-    <string name="mood_mix_sub">From the sound, names and genres of the songs, on this phone. Long-press a song to change its mood.</string>
+    <string name="tag_mixes">Mixes</string>
+    <string name="tag_mix_sub">Aviko Beat songs with this hashtag, newest first.</string>
+    <string name="mood_mix_sub">Aviko Beat songs only: the ones posted with this mood’s hashtag, otherwise by their names and genres.</string>
     <string name="mood_empty">No songs with this mood yet</string>
-    <string name="mood_phone_songs">Songs on your phone</string>
     <string name="mood_pick_title">Mood</string>
     <string name="mood_auto">Automatic</string>
 </resources>

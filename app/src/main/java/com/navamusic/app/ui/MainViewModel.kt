@@ -6,8 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navamusic.app.Nava
 import com.navamusic.app.Settings
-import com.navamusic.app.data.Mix
-import com.navamusic.app.data.Mixes
 import com.navamusic.app.data.PlayStat
 import com.navamusic.app.data.Song
 import com.navamusic.app.db.FavoriteEntity
@@ -46,7 +44,8 @@ sealed interface Screen {
     data class AlbumDetail(val id: Long) : Screen
     data class ArtistDetail(val name: String) : Screen
     data class PlaylistDetail(val id: Long) : Screen
-    data class MixDetail(val id: String) : Screen
+    // A hashtag mix (catalog songs tagged #...), by its key.
+    data class TagMixDetail(val key: String) : Screen
     data class MoodDetail(val key: String) : Screen
     data class Smart(val kind: SmartKind) : Screen
     data object SettingsScreen : Screen
@@ -124,11 +123,6 @@ class MainViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val playlists: StateFlow<List<PlaylistSummary>> = dao.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    // Mixes change with the library, history and the day.
-    val mixes: StateFlow<List<Mix>> = combine(library, stats, favoriteSet) { lib, st, fav ->
-        Mixes.build(lib.songs, st, fav, System.currentTimeMillis())
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val recent: StateFlow<List<Song>> = combine(library, stats) { lib, st ->
         st.values.sortedByDescending { it.lastPlayedMs }.mapNotNull { lib.byId[it.songId] }.take(40)
