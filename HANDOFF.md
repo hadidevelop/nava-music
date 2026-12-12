@@ -127,8 +127,41 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
   Estimate together about 155,000 bytes less: about 2,850,000 bytes, roughly 129 KB under 1.3.0
   (estimated by packing the files, not measured: no Gradle here). R8 rules have no -keep of their
   own, so the dex was left alone.
+- Macrobenchmark job (CI run https://github.com/hadidevelop/nava-music/actions/runs/48976219083 on
+  427271a: build, release-size (-122,038 bytes), emulator green; macrobenchmark red, which is
+  continue-on-error so the run shows success). It was red the same way before 1.5.0: run #58
+  (https://github.com/hadidevelop/nava-music/actions/runs/48956163029, main 8c70131, the v1.4.0 merge,
+  an ancestor of origin/main 403b4ae) also failed the macrobenchmark step with the same "did not produce
+  a profile" warning; run #68 on 9d5cce4 too. The logs need a GitHub sign-in, so the exact stack of the
+  older runs was not read. Two causes, both in the harness, none in the app:
+  - b8b46d4 scrollHome: StaleObjectException in switchTabs (Journeys.kt). By.text("خانه") and
+    By.text("کتابخانه") are not unique: each is also the large title (LargeTitle, heading) of its own
+    page, and the page is earlier in the node tree than the tab bar, so findObject returns the title.
+    After a tab click, waitForIdle can return before the switch has drawn; the next find then picks the
+    title of the page that is leaving (AnimatedContent keeps it during its exit), it is removed a frame
+    later and click() throws. Slower frames on the software-rendered x86 emulator widen the race, which
+    fits it showing up more with the heavier 1.5.0 pages, but the race was there in 1.4.0. Fix: tabs
+    are picked as the lowest match on screen (the tab bar is at the bottom), every tap finds its node
+    right before the click and finds it again after a StaleObjectException (5 s, short pauses with
+    waitForIdle), and each switch waits (3 s, not fatal) until the old page's title is gone.
+    openAllSongs and the intro skip use the same tap. The tab node itself is not recreated by the
+    app: Tab() has no key, list or DataStore input, the sort DataStore is read only in the songs page
+    and the PlaybackService queue continuation, so nothing app-side was changed.
+    Compiled with kotlinc against benchmark-macro 1.5.0 and uiautomator 2.4.0 (the version Gradle
+    resolves: benchmark-macro 1.5.0 depends on 2.4.0 and MacrobenchmarkScope extends its
+    UiAutomatorTestScope, the build file's 2.3.0 is overridden).
+  - e437753 no profile: the generator worked ("ok in 333 s"), but collect(includeInStartupProfile =
+    true) names its file BaselineProfileGenerator_generate-startup-prof.txt (benchmark-macro 1.5.0
+    BaselineProfiles.reportResults), and bench.py only looked for *-baseline-prof*.txt. It also pulled
+    the device folder once at the end, after the generator's run had emptied it (Outputs clears its
+    folder when a new instrumentation process starts), so the StartupBenchmark JSON and traces were
+    lost. Now each run is pulled into bench-out/<Class>/ right after it, and both names are looked
+    for. The missing profile only ever warned; the job failed because of the test failure alone.
 
 ## Remaining
+- Push b8b46d4 and e437753 (and this HANDOFF) and check the macrobenchmark job; if scrollHome or
+  scrollAllSongs still fail in the harness, read the uploaded bench-out (instrument output per class).
+  The generated profile (startup-prof.txt) is not copied into app/src/main/baseline-prof.txt yet.
 - Release 1.5.0: push wip-1.5.0, wait until every CI job is green on its last commit (ci.yml build,
   release-size, emulator, macrobenchmark (continue-on-error); bot-tests.yml), then fast-forward main
   to it (merge main again first if the bot committed meanwhile, and wait for CI again) and push tag
@@ -180,3 +213,5 @@ Added during the round (user reports, done above): release-size red on 9d5cce4, 
 811d78b, ba6a31f, f6b0f5f (fonts, AndroidX license copies, launcher WebP;
 DataStore kept); covers must load with a VPN too (e7edce4); the player must show the same cover as Home for catalog songs such as "Nakhla" (95c479d); the
 notification must always have Next and a cover (a537895).
+Macrobenchmark red on 427271a (StaleObjectException in switchTabs, no profile found): harness causes,
+fixed by b8b46d4 and e437753 (see Done in 1.5.0).
