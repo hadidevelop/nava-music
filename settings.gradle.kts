@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "NavaMusic"
 include(":app")
+include(":benchmark")

@@ -1,0 +1,49 @@
+package com.navamusic.app.benchmark
+
+import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.Until
+
+const val PACKAGE = "com.navamusic.app"
+
+// Labels as the app shows them in Persian (the default language).
+private const val SKIP = "رد شدن"
+private const val LIBRARY = "کتابخانه"
+private const val SONGS = "آهنگ‌ها"
+private const val HOME = "خانه"
+
+// First run shows the intro; skip it so every run lands on Home.
+fun MacrobenchmarkScope.passIntro() {
+    device.wait(Until.hasObject(By.text(SKIP)), 1_500)
+    device.findObject(By.text(SKIP))?.click()
+    device.waitForIdle()
+}
+
+fun MacrobenchmarkScope.startAndWait() {
+    startActivityAndWait()
+    passIntro()
+    device.wait(Until.hasObject(By.text(HOME)), 5_000)
+}
+
+fun MacrobenchmarkScope.flingDownAndUp(times: Int = 3) {
+    val list = device.findObject(By.scrollable(true)) ?: return
+    list.setGestureMargin(device.displayWidth / 5)
+    repeat(times) {
+        list.fling(Direction.DOWN)
+        device.waitForIdle()
+    }
+    repeat(times) {
+        list.fling(Direction.UP)
+        device.waitForIdle()
+    }
+}
+
+// Library tab, then the list of every song on the phone.
+fun MacrobenchmarkScope.openAllSongs(): Boolean {
+    device.findObject(By.text(LIBRARY))?.click() ?: return false
+    device.wait(Until.hasObject(By.text(SONGS)), 3_000)
+    device.findObject(By.text(SONGS))?.click() ?: return false
+    device.waitForIdle()
+    return true
+}

@@ -55,6 +55,15 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
+        // Same code as release (R8, shrunk resources), for the macrobenchmark
+        // and baseline profile runs on an emulator only. Signed with the
+        // local debug key so CI can install it; never published.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
     }
 
     splits {

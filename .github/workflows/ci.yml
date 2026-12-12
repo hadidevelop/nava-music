@@ -3,6 +3,7 @@ name: CI
 # Every push to a branch and every pull request: unit tests (with the
 # Robolectric screen walk), lint, a debug build, then the debug APK on an
 # Android emulator, where each screen is opened and checked for crashes.
+# Also: macrobenchmarks of the release code on a 32-bit (x86) emulator.
 
 on:
   push:
@@ -44,6 +45,16 @@ jobs:
           fi
       - name: Debug build
         run: scripts/ci/gradle-retry.sh :app:assembleDebug
+      - name: Benchmark builds (release code, for the macrobenchmark job)
+        run: scripts/ci/gradle-retry.sh :app:assembleBenchmark :benchmark:assembleBenchmark
+      - name: Upload benchmark APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: benchmark-apks
+          path: |
+            app/build/outputs/apk/benchmark/app-universal-benchmark.apk
+            benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk
+          if-no-files-found: error
       - name: Upload reports and APK
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -92,4 +103,40 @@ jobs:
         with:
           name: emulator-smoke
           path: smoke-out/
+          if-no-files-found: ignore
+
+  macrobenchmark:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: benchmark-apks
+          path: bench-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # x86 (32-bit only) is the closest emulator to the Galaxy A04's
+      # armeabi-v7a; API 30 is the newest image built for it.
+      - name: Macrobenchmark on a 32-bit emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 30
+          arch: x86
+          target: google_apis
+          profile: pixel_4
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -feature -Vulkan
+          script: python3 scripts/ci/bench.py bench-apk/app/build/outputs/apk/benchmark/app-universal-benchmark.apk bench-apk/benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk bench-out
+      - name: Upload results and generated profile
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macrobenchmark
+          path: bench-out/
           if-no-files-found: ignore
