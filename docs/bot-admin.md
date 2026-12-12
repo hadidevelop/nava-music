@@ -1,47 +1,76 @@
-# Telegram bot admin panel
+# Telegram bot admin panel (Beato Music)
+
+The app is called «بیتو موزیک» / Beato Music in everything the bot says.
+The repository, package and internal names stay as they are.
 
 The bot (`scripts/catalog/telegram_bot.py`, run by `.github/workflows/telegram.yml`)
-adds songs sent to it and has an admin panel behind `/admin`. Everything it
-changes is a commit on `main` (catalog/ and bot/ only), validated first, listed
-in the pinned issue "Bot audit log" and undoable with `/undo`.
+adds songs sent to it and has an admin panel made for people with no
+technical knowledge. Everything it changes is a commit on `main` (catalog/
+and bot/ only), validated first, shown as a summary with a "save" button
+before it is written, listed in the pinned issue "Bot audit log" and
+undoable from "پشتیبان و بازگردانی" (or `/undo`).
 
 ## Who may use it
 
 - Owners: the Telegram ids in the `TELEGRAM_ALLOWED_IDS` secret, plus owners
-  added with `/addowner`.
-- Editors (`/addeditor`): songs, curation and in-app messages. Not app control,
-  release, CI, backup, undo or roles.
+  added from Advanced > دسترسی‌ها.
+- Editors: songs, home page, messages to users and stats.
 - Everyone else is ignored. `bot/roles.json` keeps only keyed hashes of ids.
 
-## Commands
+To add or remove someone: Advanced > دسترسی‌ها, pick what to do, then
+forward one of their messages or share their contact. If their privacy
+settings hide them in forwards, the bot asks for the contact instead.
+Nobody types an id (`/addeditor id` still works as a shortcut).
 
-| Command | What it does |
+## Using it
+
+`/start` (first time) shows a four-step tour to owners. `/admin`, the
+"منو" key or any key of the keyboard kept at the bottom of the chat opens
+the main menu:
+
+| Button | What it does |
 |---|---|
-| /admin | Main menu |
-| /songs [text] | List songs, or search title/artist/album |
-| /album [name] | Pick songs and give them one album |
-| /curate | Shelves, playlists, song and artist of the day, Home order, artist pages |
-| /messages | Banners, announcements, one-time popups, what's new |
-| /config | Update prompt, maintenance, feature flags, default settings, mirrors, cover sources, kill switch |
-| /status | Catalog serial on each mirror, last CI run on main, latest release, bot uptime |
-| /mirrors | Which mirrors have the latest catalog and app config; purge jsDelivr |
-| /stats | jsDelivr hits and GitHub download counts (public numbers; the app sends nothing) |
-| /ci | Run CI on main |
-| /release | Release info; publish the version on main after two confirmations |
-| /backup | Catalog as a zip in the chat (json, covers, lyrics; audio stays in the repo) |
-| /undo | Undo the last change |
-| /roles, /addeditor id, /addowner id, /removerole id | Access |
-| /flag name on\|off | Any feature flag |
-| /whoami | Your id and role |
+| افزودن آهنگ | How to add a song: send the audio, optionally a Spotify link first |
+| آهنگ‌های من | Songs, newest first, with search; a song's card edits it |
+| صفحهٔ اول برنامه | Shelves, playlists, song and artist of the day, order and on/off of home sections, artist pages |
+| پیام به کاربران | Banners, announcements and one-time popups |
+| به‌روزرسانی برنامه | Offer the latest release, make it required or not, turn the offer off, what's new text (owners) |
+| آمار | Public jsDelivr and GitHub counts (the app sends nothing) |
+| پشتیبان و بازگردانی | Backup zip in the chat; undo the last change (owners) |
+| پیشرفته | Feature on/off, maintenance mode, roles, status, mirrors, cover sources, default settings, build and release, emergency stop (owners) |
 
-From a song's card: edit title, artist, album, genre, year; new cover (send a
-photo), cover lookup online (exact song only), remove cover; lyrics (plain text,
-LRC with time tags, or an .lrc file); hide/show; publish time; explicit mark;
-pin on Home; song of the day; add to shelves and playlists; delete (owners).
+Rules every screen follows:
 
-Uploads: send audio files (up to 20 MB each). The caption may hold
+- One question at a time, with "بازگشت" (back one step) and "لغو" (back to
+  the menu, dropping what was being asked) at the bottom.
+- To answer a question, just send the text, photo or file; a reply to the
+  question works too (also after the listener restarted).
+- Before anything is saved, a short summary and "بله، ذخیره کن". Moving
+  items up or down and ticking songs in a list save at once (each is
+  undoable).
+- No formats to type. Times are chosen with buttons in Tehran time:
+  "همین حالا", "یک ساعت دیگر", "امشب ساعت ۲۱" (until 21:00), "فردا" then
+  the hour, or "انتخاب روز": the next 30 days with Persian (Jalali) dates,
+  then the hour and the minute in 15-minute steps. A message's length is
+  one day, three days, one week or until turned off. The year of a song is
+  a button (or four digits; a Jalali year such as 1397 becomes 2018).
+  Feature flags are Persian on/off buttons; default settings are picked
+  from their values; versions for "what's new" are picked from a list.
+- Errors are short Persian sentences saying what to do next.
+
+A song's card has a button for each field: name, artist, album, genre,
+year, cover (send a photo, find it online, remove), lyrics (paste the text
+or send a .lrc/.txt file; timed lines become synced lyrics), import from
+Spotify, publish time, hide/show, explicit mark, pin on the home page,
+song of the day, shelves and playlists, delete (owners).
+
+Uploads: send audio files (up to 20 MB each). The caption may still hold
 `عنوان:`, `خواننده:`, `آلبوم:`, `سبک:`, `سال:`, `زمان:` (publish time, Tehran),
 `بزرگسال: بله`, `پنهان: بله`. Files sent together share the first caption.
+
+Commands are shortcuts only: /admin, /songs [text], /album [name], /curate,
+/messages, /config, /status, /mirrors, /stats, /ci, /release, /backup,
+/undo, /roles, /addeditor, /addowner, /removerole, /flag, /whoami, /help.
 
 ## Import from Spotify
 
@@ -78,7 +107,7 @@ from 1.4.0; 1.3.0 shows the details and covers.
 
 ## Release
 
-`/release` then "انتشار نسخه از main" checks: the version in
+Advanced > "ساخت و انتشار نسخه" (or `/release`), then "انتشار نسخه از main", checks: the version in
 `app/build.gradle.kts` has no tag yet, CI is green on that exact commit, and
 `docs/release-notes/v<version>.md` exists. The final button works for five
 minutes and only while main is still that commit. It then creates the tag and

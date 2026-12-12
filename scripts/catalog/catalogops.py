@@ -338,7 +338,7 @@ def _sync_reserved(c):
     if f:
         head.append({"id": "today", "title": "پیشنهاد امروز", "titleEn": "Today's pick", "kind": "featured", "items": [f]})
     if c.get("pinned"):
-        head.append({"id": "pinned", "title": "پیشنهاد نوا", "titleEn": "Nava picks", "kind": "row", "items": list(c["pinned"])})
+        head.append({"id": "pinned", "title": "پیشنهاد بیتو موزیک", "titleEn": "Beato Music picks", "kind": "row", "items": list(c["pinned"])})
     c["sections"] = head + secs
     return c
 

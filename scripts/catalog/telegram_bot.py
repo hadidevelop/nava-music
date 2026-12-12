@@ -391,7 +391,7 @@ def handle(msg, bot_id=None):
         elif sp.find_link(msg.get("text") or ""):
             return spotify_draft(msg, sender)
         elif msg.get("text", "").strip():
-            reply(chat, mid, "یک فایل صوتی یا لینک اسپاتیفای یک آهنگ بفرست تا به آهنگ‌های نوا اضافه شود. پنل مدیریت: /admin")
+            reply(chat, mid, "برای افزودن آهنگ، فایل صوتی یا لینک اسپاتیفای آهنگ را بفرست. بقیهٔ کارها با دکمهٔ «منو» پایین صفحه است.")
         return False
     size = media.get("file_size") or 0
     if size > LIMIT:
@@ -414,7 +414,7 @@ def handle(msg, bot_id=None):
         except ValueError as e:
             reply(chat, mid, "منتشر نشد: " + str(e))
             return False
-    reply(chat, mid, "فایل رسید؛ در حال انتشار در نوا…")
+    reply(chat, mid, "فایل رسید؛ در حال انتشار در بیتو موزیک…")
     tmp = tempfile.mkdtemp()
     path = os.path.join(tmp, "upload" + ext)
     try:
@@ -525,7 +525,7 @@ def handle(msg, bot_id=None):
                 extra.append("زمان انتشار: " + when.strftime("%Y-%m-%d %H:%M") + " تهران")
             elif fields.get("hidden", "").strip().lower() in YES:
                 cat = co.hide(cat, item["id"], True)
-                extra.append("پنهان (با /songs آشکار می‌شود)")
+                extra.append("پنهان (از «آهنگ‌های من» آشکار می‌شود)")
             nc.save(nc.CATALOG, cat)
         except ValueError as e:
             undo_local()
@@ -540,7 +540,7 @@ def handle(msg, bot_id=None):
         reply(chat, mid, "هنوز منتشر نشد (ذخیره در مخزن ممکن نشد)؛ چند دقیقهٔ دیگر خودکار دوباره امتحان می‌شود و نیازی به فرستادن دوباره نیست.")
         raise Retry() from None
     if not pushed:
-        reply(chat, mid, f"این آهنگ از قبل در نوا بود: {title} - {artist}")
+        reply(chat, mid, f"این آهنگ از قبل در بیتو موزیک بود: {title} - {artist}")
         return False
     if item.get("id"):
         pin(item["id"], change)
