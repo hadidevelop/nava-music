@@ -103,7 +103,7 @@ data class RemoteConfig(
         }
 
     // Home's sections in order, without the ones turned off.
-    fun visibleHome(): List<String> = homeOrder.filter { flag("home.$it") }
+    fun visibleHome(): List<String> = homeOrder.filter { flag("home.$it") && (Categorization.enabled || it !in Categorization.HOME_SECTIONS) }
 
     fun changelogFor(versionName: String): ChangelogEntry? = changelog.firstOrNull { it.version == versionName }
 

@@ -59,7 +59,7 @@ fun catalogSections(c: Catalog): List<CatalogSection> {
     val out = ArrayList<CatalogSection>()
     out += CatalogSection("auto-new", "", kind = "featured-new", itemIds = c.items.asReversed().take(12).map { it.id })
     if (c.playlists.isNotEmpty()) out += CatalogSection("auto-pl", "", kind = "playlists", playlistIds = c.playlists.map { it.id })
-    c.items.groupBy { it.genre.orEmpty() }.filterKeys { it.isNotBlank() }.forEach { (g, l) ->
+    if (com.navamusic.app.catalog.Categorization.enabled) c.items.groupBy { it.genre.orEmpty() }.filterKeys { it.isNotBlank() }.forEach { (g, l) ->
         if (l.size >= 2) out += CatalogSection("auto-g-$g", g, g, "row", l.map { it.id })
     }
     return out
@@ -115,7 +115,7 @@ private fun LazyListScope.catalogSection(vm: MainViewModel, c: Catalog, sec: Cat
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
                         TopPickCard(
-                            it.genre.orEmpty(), it.title, it.artist, catalogArt(it), Brand.Accent,
+                            if (com.navamusic.app.catalog.Categorization.enabled) it.genre.orEmpty() else "", it.title, it.artist, catalogArt(it), Brand.Accent,
                             onClick = { vm.player.playCatalog(items, i) }, onPlay = { vm.player.playCatalog(items, i) },
                         )
                     }
@@ -243,7 +243,7 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
                 Nava.downloads.start(item); vm.toast(res.getString(R.string.nava_download_started)); onDismiss()
             }
         }
-        MenuRow(Ic.wave, stringResource(R.string.mood_pick_title)) { pickMood = true }
+        if (com.navamusic.app.catalog.Categorization.enabled) MenuRow(Ic.wave, stringResource(R.string.mood_pick_title)) { pickMood = true }
         // No "wrong cover" here: catalog covers are the owner's (see CoverReport).
     }
 }

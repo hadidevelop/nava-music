@@ -3,11 +3,42 @@ package com.navamusic.app.catalog
 import com.navamusic.app.mood.Mood
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 // Every mix is made of Aviko Beat catalog songs only; hashtags from the
 // bot ("tags") make one mix each and win over the built-in rules.
+// Categories are off by default since 1.5.2 (Categorization); the mix rules
+// are tested with them turned on, and the default is tested on its own.
 class CatalogMixesTest {
+    @Before fun categoriesOn() { Categorization.override = true }
+    @After fun reset() { Categorization.override = null }
+
+    @Test fun categoriesAreOffByDefault() {
+        Categorization.override = null
+        assertTrue(!Categorization.DEFAULT)
+        assertTrue(!Categorization.enabled)
+        val tagged = items + item("6", "میکس روزانه", "شاد")
+        assertTrue(CatalogMixes.tagMixes(tagged).isEmpty())
+        assertTrue(CatalogMixes.moodMixes(tagged) { Mood.HAPPY }.isEmpty())
+        assertTrue(CatalogMixes.daily(tagged, 100).isEmpty())
+        // The tags themselves are kept (the bot and the catalog are unchanged).
+        assertEquals(listOf("میکس روزانه", "شاد"), tagged.last().tags)
+        // No mix section on Home either.
+        assertTrue("mix" !in RemoteConfig.Default.visibleHome())
+    }
+
+    @Test fun remoteConfigCanBringThemBack() {
+        Categorization.override = null
+        Categorization.remoteFlag = { true }
+        try {
+            assertTrue(Categorization.enabled)
+            assertTrue(CatalogMixes.tagMixes(items).isNotEmpty())
+        } finally {
+            Categorization.remoteFlag = null
+        }
+    }
     private fun item(id: String, vararg tags: String, title: String = "T$id", genre: String? = null) =
         CatalogItem(id = id, title = title, artist = "A$id", audioUrl = "https://x/$id.mp3", tags = tags.toList(), genre = genre)
 

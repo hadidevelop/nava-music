@@ -68,7 +68,8 @@ class RemoteConfigTest {
         val c = RemoteConfigJson.parse("""{"schema": 1, "serial": 1}""")!!
         assertEquals(RemoteConfig.Default.copy(serial = 1), c)
         assertTrue(c.flag("lyrics"))
-        assertEquals(RemoteConfig.HOME_SECTIONS, c.visibleHome())
+        // The daily mix is a category, off since 1.5.2 (Categorization).
+        assertEquals(RemoteConfig.HOME_SECTIONS - "mix", c.visibleHome())
         assertEquals(UpdateState.NONE, c.updateState(1))
     }
 

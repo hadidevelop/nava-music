@@ -34,7 +34,7 @@ data class MoodMix(val mood: Mood, val items: List<CatalogItem>, val fromTags: B
     val size get() = items.size
 }
 
-// Every mix in the app is built here, from the catalog alone: no phone
+// Every mix in the app is built here (none while Categorization is off), from the catalog alone: no phone
 // songs, no other source. A song is in a hashtag's mix when its catalog
 // entry carries that tag; built-in mixes (the moods, the daily mix) follow
 // their hashtag when any song carries it, and their own rule otherwise.
@@ -54,6 +54,7 @@ object CatalogMixes {
     // One mix per hashtag that is not a built-in mix's name, newest song
     // first; mixes in the order their newest song was added.
     fun tagMixes(items: List<CatalogItem>): List<TagMix> {
+        if (!Categorization.enabled) return emptyList()
         val out = LinkedHashMap<String, Pair<String, MutableList<CatalogItem>>>()
         for (i in newestFirst(items)) {
             for (t in i.tags) {
@@ -71,6 +72,7 @@ object CatalogMixes {
     // Each mood: the songs tagged with its name when there are any (newest
     // first), otherwise the songs the app judges to have that mood.
     fun moodMixes(items: List<CatalogItem>, moodOf: (CatalogItem) -> Mood?): List<MoodMix> {
+        if (!Categorization.enabled) return emptyList()
         val byGuess by lazy { items.groupBy(moodOf) }
         return Mood.entries.map { m ->
             val tagged = tagged(items) { Mood.parse(it) == m }
@@ -81,6 +83,7 @@ object CatalogMixes {
     // Today's mix: from the songs tagged #میکس_روزانه when there are any,
     // otherwise from the whole catalog; a new order each day either way.
     fun daily(items: List<CatalogItem>, day: Long, size: Int = 20): List<CatalogItem> {
+        if (!Categorization.enabled) return emptyList()
         val tagged = tagged(items) { it in DAILY_NAMES }
         return NavaHome.dailyMix(tagged.ifEmpty { items }, day, size)
     }
