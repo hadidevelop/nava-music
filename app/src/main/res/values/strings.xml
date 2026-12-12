@@ -167,6 +167,7 @@
     <string name="empty_recent">هنوز چیزی گوش نداده‌ای</string>
     <string name="empty_downloads_title">هنوز آهنگی دانلود نشده</string>
     <string name="empty_downloads_body">آهنگ‌های اویکو بیت را با «دانلود برای بی‌اینترنتی» این‌جا داشته باش؛ بی‌اینترنت هم پخش می‌شوند.</string>
+    <string name="footer_made_for_iran" translatable="false">ساخته شده با عشق برای مردم ایران زمین</string>
     <string name="empty_folder">این‌جا آهنگی نیست</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="unknown_album">آلبوم ناشناس</string>

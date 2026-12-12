@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -284,6 +285,8 @@ fun SettingsScreen(vm: MainViewModel) {
             Divider()
             ActionRow(Ic.info, Gray, stringResource(R.string.settings_about), null) { aboutOpen = true }
         }
+
+        IranFooter(Modifier.padding(top = 36.dp, bottom = 8.dp))
     }
     if (aboutOpen) AboutSheet { aboutOpen = false }
     if (clearCoversAsk) ConfirmDialog(stringResource(R.string.settings_cover_clear) + "?", stringResource(R.string.action_clear), { clearCoversAsk = false }) {
@@ -348,6 +351,37 @@ private fun AboutSheet(onDismiss: () -> Unit) {
             Text(stringResource(R.string.about_privacy_body), style = MaterialTheme.typography.bodyMedium, color = muted)
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.about_version, localDigits(BuildConfig.VERSION_NAME)), style = MaterialTheme.typography.labelSmall, color = muted)
+        }
+    }
+}
+
+// The last thing in Settings: the outline of Iran with a line of text in
+// it, both in the theme's text color; inside and outside stay see-through.
+@Composable
+private fun IranFooter(modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val w = (maxWidth * 0.8f).coerceAtMost(340.dp)
+        // The drawing is 890 x 805; the text sits in the widest open part.
+        val h = w * (805f / 890f)
+        Box(Modifier.size(w, h)) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.fillMaxSize(),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+            )
+            Box(
+                // absolute: the map is not mirrored in right-to-left layouts.
+                Modifier.size(w * 0.62f, h * 0.23f).align(androidx.compose.ui.AbsoluteAlignment.TopLeft)
+                    .absoluteOffset(x = w * (0.456f - 0.31f), y = h * (0.363f - 0.115f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                FitText(
+                    stringResource(R.string.footer_made_for_iran), Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                    color = ink, maxLines = 2, minSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
         }
     }
 }
