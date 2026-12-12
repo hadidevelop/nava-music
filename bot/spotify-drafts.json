@@ -1,32 +1,4 @@
 {
- "drafts": {
-  "1c6cd88d": {
-   "created": 1797102465,
-   "info": {
-    "album": "DOKHTAR",
-    "album_url": "https://open.spotify.com/album/09jIljVjLiBoFb7jWImxSg",
-    "artists": [
-     "poobon",
-     "HITMYDM"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1a4836277a1136eae890838fa",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b273a4836277a1136eae890838fa",
-    "duration_ms": 148965,
-    "explicit": false,
-    "id": "249nVJgIYpJRGvzMQ0odB1",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2023-03-13",
-    "spotify_url": "https://open.spotify.com/track/249nVJgIYpJRGvzMQ0odB1",
-    "title": "DOKHTAR",
-    "track_number": 1,
-    "year": 2023
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
