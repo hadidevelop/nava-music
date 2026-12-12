@@ -21,8 +21,8 @@ import java.io.OutputStream
 // The sort chosen in each list that has a sort menu, kept in a DataStore file
 // so it survives leaving or killing the app. One line per list: key=value.
 // Plain DataStore with this small text format instead of Preferences
-// DataStore: the Preferences variant brings a shaded protobuf library, and the
-// release-size check in CI wants the armeabi-v7a APK smaller than 1.3.0.
+// DataStore: the Preferences variant brings a shaded protobuf library, which
+// would make the APK bigger for no gain.
 object ListSorts {
     // Keys of the lists with a sort menu.
     const val PHONE_SONGS = "phoneSongs"
