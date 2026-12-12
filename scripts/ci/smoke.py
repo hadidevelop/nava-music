@@ -41,7 +41,7 @@ def shot(name):
         f.write(png)
 
 
-def dump():
+def raw_dump():
     for _ in range(3):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
@@ -49,6 +49,48 @@ def dump():
             return ET.fromstring(xml[xml.index("<"):])
         time.sleep(1)
     return None
+
+
+# A slow emulator sometimes shows a system "isn't responding" dialog for
+# another app (seen: "Pixel Launcher isn't responding" during boot). It covers
+# the screen, so the dump holds only the dialog and every label is "missing".
+# Such a dialog is answered with Wait; one about this app is a failure.
+APP_LABELS = ("Beato Music", "بیتو موزیک")
+
+
+def system_dialog(root):
+    texts = [n.get("text") or "" for n in root.iter("node") if n.get("package") == "android"]
+    title = next((t for t in texts if "isn't responding" in t or "keeps stopping" in t or "has stopped" in t), None)
+    if title is None:
+        return None
+    btn = None
+    for n in root.iter("node"):
+        if n.get("package") == "android" and (n.get("text") in ("Wait", "Close app", "OK")):
+            m = re.findall(r"\d+", n.get("bounds", ""))
+            if len(m) == 4 and (btn is None or n.get("text") == "Wait"):
+                x1, y1, x2, y2 = map(int, m)
+                btn = (n.get("text"), (x1 + x2) // 2, (y1 + y2) // 2)
+    return title, btn
+
+
+def dump():
+    for _ in range(4):
+        root = raw_dump()
+        if root is None:
+            return None
+        d = system_dialog(root)
+        if d is None:
+            return root
+        title, btn = d
+        print("system dialog:", title)
+        if any(a in title for a in APP_LABELS):
+            failures.append(f"system dialog about the app: {title}")
+        if btn is None:
+            adb("shell", "input", "keyevent", "4")
+        else:
+            adb("shell", "input", "tap", str(btn[1]), str(btn[2]))
+        time.sleep(1.5)
+    return raw_dump()
 
 
 def find(label):
@@ -75,6 +117,7 @@ def tap(label, name, required=True):
             failures.append(f"not found on screen: {label}")
         print("missing", label)
         shot(name + "-missing")
+        adb("pull", "/sdcard/ui.xml", os.path.join(OUT, name + "-missing.xml"), check=False)
         return False
     adb("shell", "input", "tap", str(p[0]), str(p[1]))
     time.sleep(2.5)
@@ -144,6 +187,9 @@ def main():
     live = open(os.path.join(OUT, "logcat-live.txt"), "w")
     subprocess.Popen(["adb", "logcat", "-v", "time"], stdout=live, stderr=subprocess.STDOUT)
 
+    # Any dialog left from boot (see system_dialog) goes away before the start.
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS", check=False)
+    dump()
     t0 = time.time()
     print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"))
     print("launch took", round(time.time() - t0, 1), "s")
