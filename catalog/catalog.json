@@ -278,6 +278,21 @@
       "releaseDate": "2020-06-01",
       "lyricsSynced": true,
       "rev": "d389800dc01bd13f3d869b7e925c59b4ab92d12e"
+    },
+    {
+      "id": "xwhisky-pidar-melatonin",
+      "title": "Melatonin",
+      "artist": "XWHISKY & Pidar",
+      "album": "Melatonin",
+      "audioUrl": "media/xwhisky-pidar-melatonin.mp3",
+      "durationSec": 246,
+      "coverUrl": "media/xwhisky-pidar-melatonin.jpg",
+      "genre": "Rap/Hip Hop",
+      "year": 2026,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/77uDVhPGa0qEmnk3IZwbxF",
+      "trackNumber": 1,
+      "releaseDate": "2026-11-23"
     }
   ],
   "playlists": [],
@@ -292,7 +307,7 @@
       ]
     }
   ],
-  "serial": 125,
+  "serial": 128,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
