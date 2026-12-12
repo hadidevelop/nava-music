@@ -36,7 +36,18 @@ The bot commits to main all the time, so merge main into the branch again before
 ## Checked locally for 1.5.1 (sandbox, ARM, aapt2 override)
 - JVM + Robolectric unit tests (:app:testGithubDebugUnitTest): 204 tests in 45 classes, 0 failures.
 - Bot: pyflakes clean, 112 unittest tests OK, scripts/catalog/check.py valid.
-- Lint and R8 release builds: see the round report / CI (release.yml builds both stores signed).
+- Lint (githubDebug): 0 fatal, 1 error (SuspiciousIndentation in Catalog.kt, fixed in 9a3ef13), 34 warnings.
+- R8 release builds of both stores (assembleGithubRelease, assembleMyketRelease, unsigned locally): OK.
+
+## Released
+- v1.5.1 tag on 04d1633 (main fast-forwarded to it). CI run 48994283841 green on 04d1633 (build,
+  emulator; macrobenchmark failed once in the harness, scrollAllSongs "no renderthread slices in
+  trace", green on re-run attempt 2). Bot tests 48994283505 green. Release build 48997621907 green.
+- https://github.com/hadidevelop/nava-music/releases/tag/v1.5.1 (Latest): Aviko-Beat-1.5.1-arm64-v8a-release.apk,
+  -armeabi-v7a-release.apk, -universal-release.apk, Aviko-Beat-1.5.1-myket.apk, SHA256SUMS. All four
+  verified with apksigner (v2+v3, cert SHA-256 53018395...ef36), com.navamusic.app versionCode 7.
+- The CI smoke screenshot 11-settings-end shows the player sheet still open, not Settings (smoke.py
+  step order); the footer was checked in Robolectric (SettingsFooterTest, ShowcaseTest 14-settings-end).
 
 ## Remaining
 - Real-device checks on a Galaxy A04 were not possible here: 60 fps with the flat glass, playback
