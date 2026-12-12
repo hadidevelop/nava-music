@@ -120,9 +120,16 @@ def search(q, limit=LIMIT):
     status, body = HTTP(url, None, {"Authorization": "Bearer " + tok})
     if status == 401:
         _token["value"] = None
+    if status == 403:
+        # Spotify: "Active premium subscription required for the owner of the app".
+        return [], PREMIUM_NEEDED
     if status != 200:
         return [], "اسپاتیفای جواب نداد. کمی بعد دوباره جستجو کن یا لینک آهنگ را بفرست."
     return parse_results(body)[:limit], None
+
+
+PREMIUM_NEEDED = ("اسپاتیفای جستجو را رد کرد (۴۰۳): برای جستجو، حساب صاحب برنامهٔ اسپاتیفای باید Premium باشد. "
+                  "تا آن موقع لینک آهنگ را بفرست.")
 
 
 def label(r, width=60):

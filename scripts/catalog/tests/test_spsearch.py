@@ -110,3 +110,27 @@ class FormatTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForbiddenTest(unittest.TestCase):
+    """403 (the Spotify app owner has no Premium): a clear reply, no results."""
+    def setUp(self):
+        self._http, self._cfg = ss.HTTP, ss.configured
+        ss._token["value"] = None
+
+    def tearDown(self):
+        ss.HTTP, ss.configured = self._http, self._cfg
+        ss._token["value"] = None
+
+    def test_premium_needed(self):
+        def fake(url, data=None, headers=None):
+            if "accounts.spotify.com" in url:
+                return 200, json.dumps({"access_token": "t", "expires_in": 3600}).encode()
+            return 403, b'{"error":{"status":403,"message":"Active premium subscription required for the owner of the app"}}'
+        ss.HTTP = fake
+        ss.configured = lambda: True
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"SPOTIFY_CLIENT_ID": "test-id", "SPOTIFY_CLIENT_SECRET": "test-secret"}):
+            results, problem = ss.search("ebi kish")
+        self.assertEqual([], results)
+        self.assertEqual(ss.PREMIUM_NEEDED, problem)
