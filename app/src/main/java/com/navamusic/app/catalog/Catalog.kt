@@ -165,7 +165,7 @@ object CatalogJson {
                 val rev = it.optString("rev").trim().takeIf { r -> Regex("^[0-9a-f]{7,40}$").matches(r) }.orEmpty()
                 val audio = absAt(it.optString("audioUrl").trim(), rev)
                 // A hashtag never shows inside a title or a name.
-            val title = Hashtags.strip(it.optString("title").trim())
+                val title = Hashtags.strip(it.optString("title").trim())
                 if (id.isEmpty() || audio.isEmpty() || title.isEmpty()) return@mapNotNull null
                 CatalogItem(
                     id = id, title = title, artist = Hashtags.strip(it.optString("artist").trim()), album = Hashtags.strip(it.optString("album").trim()),
