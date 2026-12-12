@@ -262,6 +262,21 @@
       "releaseDate": "1994-08-19",
       "lyricsSynced": true,
       "rev": "07e0e5d17b7fa3d15a1238035fc3b1ea7cae5a9b"
+    },
+    {
+      "id": "wantons-koorosh-arta-hanoozam",
+      "title": "Hanoozam",
+      "artist": "Wantons, Koorosh & Arta",
+      "album": "Hanoozam",
+      "audioUrl": "media/wantons-koorosh-arta-hanoozam.mp3",
+      "durationSec": 208,
+      "coverUrl": "media/wantons-koorosh-arta-hanoozam.jpg",
+      "lyricsUrl": "media/wantons-koorosh-arta-hanoozam.lrc",
+      "year": 2020,
+      "spotifyUrl": "https://open.spotify.com/track/5s0qvMrurOgHLNjqdvinfa",
+      "trackNumber": 1,
+      "releaseDate": "2020-06-01",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -276,7 +291,7 @@
       ]
     }
   ],
-  "serial": 120,
+  "serial": 124,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
