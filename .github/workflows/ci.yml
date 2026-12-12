@@ -45,7 +45,8 @@ jobs:
             grep -B1 -A3 'severity="\(Error\|Fatal\)"' "$f" | grep -E 'id=|message=|file=' | head -80 || true
           fi
       - name: Debug build
-        run: scripts/ci/gradle-retry.sh :app:assembleGithubDebug :app:assembleMyketDebug
+        # One store at a time: both write the same Room schema file.
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubDebug && scripts/ci/gradle-retry.sh :app:assembleMyketDebug
       - name: Benchmark builds (release code, for the macrobenchmark job)
         run: scripts/ci/gradle-retry.sh :app:assembleGithubBenchmark :benchmark:assembleBenchmark
       - name: Upload benchmark APKs
@@ -124,7 +125,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
       # No release key here: the APK is unsigned and never leaves the job.
       - name: Release build (unsigned)
-        run: scripts/ci/gradle-retry.sh :app:assembleGithubRelease :app:assembleMyketRelease
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubRelease && scripts/ci/gradle-retry.sh :app:assembleMyketRelease
       - name: armeabi-v7a size against 1.3.0
         run: scripts/ci/apk_size.sh app/build/outputs/apk/github/release/app-github-armeabi-v7a-release-unsigned.apk
 

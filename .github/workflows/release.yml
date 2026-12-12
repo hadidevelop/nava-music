@@ -93,7 +93,8 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           # Optional Iranian mirror of catalog/ (see mirror-sync.yml); read first when set.
           NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
-        run: scripts/ci/gradle-retry.sh :app:assembleGithubRelease :app:assembleMyketRelease
+        # One store at a time: both write the same Room schema file.
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubRelease && scripts/ci/gradle-retry.sh :app:assembleMyketRelease
 
       - name: Name and check the APKs
         run: |
