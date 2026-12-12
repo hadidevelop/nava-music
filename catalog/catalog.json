@@ -155,7 +155,8 @@
       "spotifyUrl": "https://open.spotify.com/track/2S527NynUSv7wVhGphfPpg",
       "trackNumber": 2,
       "releaseDate": "2023-07-31",
-      "lyricsSynced": true
+      "lyricsSynced": true,
+      "rev": "10265f510d5efd2d1b39e4bf7c97d9254e283a71"
     }
   ],
   "playlists": [],
@@ -170,7 +171,7 @@
       ]
     }
   ],
-  "serial": 61,
+  "serial": 62,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
