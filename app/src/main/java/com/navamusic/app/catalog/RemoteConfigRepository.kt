@@ -12,8 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-// Reads catalog/app-config.json through the mirrors (all at once, the
-// highest serial wins), keeps the last good copy on disk and applies the
+// Reads catalog/app-config.json through the mirrors (all at once for a few
+// seconds, the highest serial wins), keeps the last good copy on disk and applies the
 // parts that work below the screens (mirror order). Until a copy arrives
 // the saved one is used, or the built-in defaults; nothing waits for it.
 class RemoteConfigRepository(context: Context, private val scope: CoroutineScope) {
@@ -49,9 +49,14 @@ class RemoteConfigRepository(context: Context, private val scope: CoroutineScope
         if (job?.isActive == true) return
         if (!force && System.currentTimeMillis() - lastFetch < 5 * 60_000L) return
         job = scope.launch {
-            val fresh = Mirrors.raceBest(
-                Mirrors.CONFIG_URLS, 12_000, 1_500,
-                { Http.text(it, 256 * 1024, 3000, 6000) },
+            // Like the catalog: a CDN can hold an older copy, so the answers
+            // are gathered for a few seconds and the highest serial wins.
+            val fresh = Mirrors.raceFreshest(
+                Mirrors.CONFIG_URLS + Mirrors.head("catalog/app-config.json"), 12_000, CatalogRepository.WINDOW_MS, 1_500,
+                { url ->
+                    val ask = { u: String -> Http.text(u, 256 * 1024, 3000, 6000) }
+                    if (Mirrors.isHead(url)) Mirrors.atHead(url, ask).first else ask(url)
+                },
                 { text, _ -> (RemoteConfigJson.parse(text) ?: error("not a config")) to text },
             ) { a, b -> a.first.serial > b.first.serial } ?: return@launch
             lastFetch = System.currentTimeMillis()

@@ -73,7 +73,7 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
 
     // One mirror's answer: the index text (null when it answered 304, the
     // copy on disk then stands) and the catalog it makes.
-    private class Answer(val catalog: Catalog, val text: String?, val etag: String?)
+    private class Answer(val catalog: Catalog, val text: String?, val etag: String?, val url: String)
 
     // Asked on opening Home or New and when the app comes back to the front;
     // at most once a minute unless forced. The saved copy shows meanwhile.
@@ -91,14 +91,21 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
             // What each mirror answered (serial and ETag), to keep the ETags
             // of every mirror that has the copy that wins.
             val heard = ConcurrentHashMap<String, Pair<Int, String>>()
-            // Every mirror at once; a CDN can still hold an older copy, so the
-            // newest answer within a moment of the first one wins.
-            val fresh = Mirrors.raceBest(
-                Mirrors.CATALOG_URLS, 15_000, 1_500,
-                { url -> Http.conditionalText(url, etags[url], 4 * 1024 * 1024, 3000, 6000) },
-                { got, url ->
-                    val a = if (got.notModified) Answer(onDisk ?: error("no copy for 304"), null, got.etag)
-                    else Answer(CatalogJson.parse(got.text!!, url), got.text, got.etag)
+            // Every mirror at once, and the file at main's current commit
+            // ("head:", the copy GitHub has now, through jsDelivr too). A
+            // jsDelivr front door can still hold an older catalog of main (a
+            // lower serial) and often answers first, so the answers are
+            // gathered for a few seconds (less once a fresh copy has come)
+            // and the highest serial wins.
+            val fresh = Mirrors.raceFreshest(
+                Mirrors.CATALOG_URLS + Mirrors.head("catalog/catalog.json"), 15_000, WINDOW_MS, 1_500,
+                { url ->
+                    val ask = { u: String -> Http.conditionalText(u, etags[u], 4 * 1024 * 1024, 3000, 6000) }
+                    if (Mirrors.isHead(url)) Mirrors.atHead(url, ask) else ask(url) to url
+                },
+                { (got, url), _ ->
+                    val a = if (got.notModified) Answer(onDisk ?: error("no copy for 304"), null, got.etag, url)
+                    else Answer(CatalogJson.parse(got.text!!, url), got.text, got.etag, url)
                     a.etag?.let { heard[url] = a.catalog.serial to it }
                     a
                 },
@@ -110,8 +117,8 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
                 val text = answer.text
                 val winner = if (text == null) {
                     current
-                } else if (current == null || !newer(current, answer.catalog)) {
-                    withContext(Dispatchers.IO) { withPages(text, fresh.second) }
+                } else if (replaces(current, answer.catalog)) {
+                    withContext(Dispatchers.IO) { withPages(text, answer.url) }
                 } else null
                 if (winner != null) {
                     withContext(Dispatchers.IO) {
@@ -149,6 +156,9 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
         }
         val merged = CatalogJson.merge(index, texts)
         val c = runCatching { CatalogJson.parse(merged, url) }.getOrNull() ?: return null
+        // Never over a saved copy with a higher serial (one that arrived
+        // from another refresh meanwhile).
+        if (savedSerial()?.let { it > c.serial } == true) return null
         save(index, url)
         prunePages(refs)
         return c
@@ -181,6 +191,10 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
         }
     }
 
+    private fun savedSerial(): Int? = runCatching {
+        if (cacheFile.exists()) JSONObject(cacheFile.readText()).optInt("serial", 0) else null
+    }.getOrNull()
+
     private fun readEtags(): Map<String, String> = runCatching {
         val o = JSONObject(etagFile.readText())
         o.keys().asSequence().associateWith { o.getString(it) }
@@ -198,6 +212,16 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
 
     companion object {
         @Volatile var hideExplicit = false
+
+        // How long the answers of every mirror are gathered before the
+        // highest serial is taken (shorter when GitHub itself answers).
+        const val WINDOW_MS = 4_000L
+
+        // Whether a catalog that arrived may replace the one shown and saved:
+        // never one with a lower serial (a stale CDN copy), and an equal
+        // serial only when it is not older by date or size.
+        fun replaces(current: Catalog?, candidate: Catalog): Boolean =
+            current == null || (candidate.serial >= current.serial && !newer(current, candidate))
 
         // Whether a is a newer catalog than b.
         fun newer(a: Catalog, b: Catalog): Boolean = when {

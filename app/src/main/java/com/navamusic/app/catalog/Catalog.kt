@@ -355,6 +355,99 @@ object Mirrors {
         return null
     }
 
+    // Whether a mirror reads the repo itself rather than through a CDN cache:
+    // raw.githubusercontent.com (and github.com, which sends there) always
+    // has the newest file on main, and so does a "head:" address (below); the
+    // build's own mirror is a copy the owner keeps current. jsDelivr's front
+    // doors can hold an older catalog of main for hours, each its own age.
+    fun isFresh(url: String): Boolean {
+        if (isHead(url)) return true
+        LOCAL?.let { if (url.startsWith(it)) return true }
+        return raw.containsMatchIn(url) || gh.containsMatchIn(url)
+    }
+
+    // "head:<path>" stands for the file at main's current commit. jsDelivr
+    // caches what "main" means for hours (a purge does not change it, and
+    // a query string does not either), but a file at a fixed commit is the
+    // same on every front door. So the commit main is at is read from
+    // GitHub (the git refs on github.com, or the GitHub API), which answers
+    // on networks where raw.githubusercontent.com does not, and the file is
+    // asked for at that commit on every mirror at once.
+    const val HEAD = "head:"
+    fun head(path: String): String = HEAD + path
+    fun isHead(url: String): Boolean = url.startsWith(HEAD)
+
+    fun headCommitUrls(): List<String> = listOf(
+        "https://github.com/$REPO.git/info/refs?service=git-upload-pack",
+        "https://api.github.com/repos/$REPO/commits/main",
+    )
+
+    // The commit of main in a git refs answer or a GitHub API answer.
+    fun parseHeadCommit(text: String): String? =
+        Regex("([0-9a-f]{40}) refs/heads/main\\n").find(text)?.groupValues?.get(1)
+            ?: Regex("^[\\s{]*\"sha\"\\s*:\\s*\"([0-9a-f]{40})\"").find(text)?.groupValues?.get(1)
+
+    @Volatile private var headCache: Pair<String, Long>? = null
+
+    // main's current commit, asked at most once a minute; null when GitHub
+    // can not be reached.
+    suspend fun headCommit(nowMs: Long = System.currentTimeMillis()): String? {
+        headCache?.let { (sha, at) -> if (nowMs - at < 60_000L) return sha }
+        val got = race(headCommitUrls(), 6_000, { com.navamusic.app.net.Http.text(it, 64 * 1024, 3000, 4000) }) { t, _ ->
+            parseHeadCommit(t) ?: error("no commit")
+        } ?: return null
+        headCache = got.first to nowMs
+        return got.first
+    }
+
+    // A "head:" file through every mirror at main's commit; the first good
+    // answer, with the address it came from.
+    suspend fun <F> atHead(url: String, fetch: (String) -> F): Pair<F, String> {
+        val sha = headCommit() ?: throw java.io.IOException("main commit unknown")
+        val path = url.removePrefix(HEAD)
+        return raceBest<F, F>(bases(sha).map { it + path }, 9_000, 0L, fetch, { f, _ -> f }) { _, _ -> false }
+            ?: throw java.io.IOException("not at $sha")
+    }
+
+    // For files that change on main (catalog, app-config): every mirror at
+    // once, and the best answer by isBetter (the highest serial) wins, so a
+    // CDN that still holds an older copy can not win by answering first.
+    // Answers are gathered for windowMs from the start; the wait ends earlier
+    // once a fresh mirror (isFresh) has answered or every mirror has, and
+    // later when nothing has come yet: then the first answer after the window
+    // gets settleMs more for a newer one. Never longer than limitMs.
+    suspend fun <F, T> raceFreshest(
+        urls: List<String>, limitMs: Long, windowMs: Long, settleMs: Long,
+        fetch: suspend (String) -> F, parse: (F, String) -> T,
+        fresh: (String) -> Boolean = ::isFresh,
+        isBetter: (T, T) -> Boolean,
+    ): Pair<T, String>? {
+        if (urls.isEmpty()) return null
+        val answers = kotlinx.coroutines.channels.Channel<Pair<T, String>?>(urls.size)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        urls.forEach { u ->
+            scope.launch { answers.send(runCatching { parse(fetch(u), u) }.getOrNull()?.let { it to u }) }
+        }
+        var best: Pair<T, String>? = null
+        val start = System.currentTimeMillis()
+        var end = start + windowMs
+        try {
+            repeat(urls.size) {
+                val wait = minOf(start + limitMs, if (best == null) start + limitMs else end) - System.currentTimeMillis()
+                if (wait <= 0) return best
+                val got = kotlinx.coroutines.withTimeoutOrNull(wait) { Box(answers.receive()) } ?: return best
+                val a = got.value ?: return@repeat
+                val b = best
+                if (b == null || isBetter(a.first, b.first)) best = a
+                if (b == null) end = maxOf(end, System.currentTimeMillis() + settleMs)
+                if (fresh(a.second)) return best
+            }
+            return best
+        } finally {
+            scope.cancel()
+        }
+    }
+
     // All mirrors at once; the first good answer wins, in at most limitMs.
     // A filtered host (which often hangs rather than refusing) costs nothing
     // when another mirror answers.
