@@ -14,27 +14,6 @@
       "lyricsUrl": "media/amir-tataloo-reza-pishro-marg-261212065803.lrc"
     },
     {
-      "id": "mehrad-hidden-nakhla",
-      "title": "Nakhla",
-      "artist": "Mehrad Hidden",
-      "album": "",
-      "audioUrl": "media/mehrad-hidden-nakhla.m4a",
-      "durationSec": 283,
-      "coverUrl": "media/mehrad-hidden-nakhla.jpg",
-      "rev": "6263d44d53ceeaa8e780d9c7056b0b99bc9a734f"
-    },
-    {
-      "id": "hoomaan-bashe-boro",
-      "title": "Bashe Boro",
-      "artist": "Hoomaan",
-      "album": "Bashe Boro @RapRelease",
-      "audioUrl": "media/hoomaan-bashe-boro.mp3",
-      "durationSec": 164,
-      "coverUrl": "media/hoomaan-bashe-boro.jpg",
-      "genre": "Rap & Hip-Hop",
-      "rev": "dd5dc6f591fea61e31f58c8abc551818076a82ee"
-    },
-    {
       "id": "amir-tataloo-hassan-baba-jang-setiz",
       "title": "Jang Setiz",
       "artist": "Amir Tataloo & Hassan Baba",
@@ -49,6 +28,86 @@
       "releaseDate": "2021-11-20",
       "lyricsSynced": true,
       "rev": "8e4b2182801a26f8937419aa7d326610676a87f5"
+    },
+    {
+      "id": "morteza-baz-mano-kashti",
+      "title": "Baz Mano Kashti",
+      "artist": "Morteza",
+      "album": "Gol Agha",
+      "audioUrl": "media/morteza-baz-mano-kashti.m4a",
+      "durationSec": 291,
+      "coverUrl": "media/morteza-baz-mano-kashti.jpg",
+      "lyricsUrl": "media/morteza-baz-mano-kashti.lrc",
+      "year": 1990,
+      "spotifyUrl": "https://open.spotify.com/track/0AgC6hDDt0iDRIUgutEtfO",
+      "trackNumber": 2,
+      "releaseDate": "1990-09-17",
+      "lyricsSynced": true,
+      "rev": "903d4575de6de266463b0d750350ec1fc4952073"
+    },
+    {
+      "id": "hoomaan-bashe-boro",
+      "title": "Bashe Boro",
+      "artist": "Hoomaan",
+      "album": "Bashe Boro",
+      "audioUrl": "media/hoomaan-bashe-boro.m4a",
+      "durationSec": 164,
+      "coverUrl": "media/hoomaan-bashe-boro.jpg",
+      "genre": "Music",
+      "year": 2026,
+      "spotifyUrl": "https://open.spotify.com/track/3MwXCWdgsujFX6LiyhA3BJ",
+      "trackNumber": 1,
+      "releaseDate": "2026-12-10",
+      "rev": "589042621b01ea8fc1d8a1f8c669eeb58e46f9d1"
+    },
+    {
+      "id": "sijal-mehrad-hidden-sepehr-khalse-nakhla",
+      "title": "‌Nakhla",
+      "artist": "Sijal, Mehrad Hidden & Sepehr Khalse",
+      "album": "‌Nakhla",
+      "audioUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.m4a",
+      "durationSec": 283,
+      "coverUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.jpg",
+      "lyricsUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.lrc",
+      "year": 2023,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/6yNVVGfGQWwJA2xPeUYJUx",
+      "trackNumber": 1,
+      "releaseDate": "2023-02-10",
+      "lyricsSynced": true,
+      "rev": "a5430551071ac84dbc5829d12970433bf5605be0"
+    },
+    {
+      "id": "tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi",
+      "title": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "artist": "Tohi & Sami Beigi",
+      "album": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "audioUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.m4a",
+      "durationSec": 182,
+      "coverUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.jpg",
+      "lyricsUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.lrc",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/4GRCEbNhhgpHZOBMIyvFeJ",
+      "trackNumber": 1,
+      "releaseDate": "2015-11-18",
+      "lyricsSynced": true,
+      "rev": "42a17cb88ab400747c6c138487c05454110fc898"
+    },
+    {
+      "id": "poobon-behzad-leito-isam-miraghsidi-baam",
+      "title": "Miraghsidi baam",
+      "artist": "poobon, Behzad Leito & Isam",
+      "album": "Miraghsidi baam",
+      "audioUrl": "media/poobon-behzad-leito-isam-miraghsidi-baam.m4a",
+      "durationSec": 197,
+      "coverUrl": "media/poobon-behzad-leito-isam-miraghsidi-baam.jpg",
+      "genre": "Music",
+      "year": 2026,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/6yuFKGiSULqGs4kBchg8nE",
+      "trackNumber": 1,
+      "releaseDate": "2026-12-09",
+      "rev": "7934c24b047eb45d1a5ffe509c483c35da0e165d"
     }
   ],
   "playlists": [],
@@ -63,7 +122,7 @@
       ]
     }
   ],
-  "serial": 16,
+  "serial": 40,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
