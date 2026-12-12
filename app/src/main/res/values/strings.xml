@@ -149,8 +149,6 @@
     <string name="about_version">نسخهٔ %1$s</string>
     <string name="about_privacy">حریم خصوصی</string>
     <string name="about_privacy_body">اویکو بیت رایگان است، حساب کاربری و تبلیغ ندارد و هیچ داده‌ای از تو جمع نمی‌کند. سابقهٔ پخش و فهرست‌ها فقط روی گوشی خودت می‌ماند.</string>
-    <string name="about_licenses">مجوزها</string>
-    <string name="about_licenses_body">این برنامه از این کتابخانه‌ها و قلم استفاده می‌کند: قلم استعداد (SIL Open Font License 1.1)؛ AndroidX، Jetpack Compose، Media3، Room، WorkManager، Paging، Kotlin Coroutines، Haze و Material Symbols (Apache License 2.0). متن کامل مجوزها در ادامه آمده است.</string>
     <string name="onboard_1_title">آهنگ‌هایت، قشنگ‌تر</string>
     <string name="onboard_1_body">آهنگ‌های گوشی‌ات با کاور، متن ترانه و میکس‌هایی به سلیقهٔ خودت.</string>
     <string name="onboard_2_title">آهنگ‌های اویکو بیت</string>
@@ -266,5 +264,4 @@
     <string name="catalog_updated">فهرست به‌روز شد</string>
     <string name="catalog_up_to_date">فهرست به‌روز است؛ آهنگ تازه‌ای نیست</string>
     <string name="catalog_no_connection">اتصال برقرار نشد. دوباره امتحان کن</string>
-    <string name="about_licenses_sub">کتابخانه‌ها و قلمی که برنامه با آن‌ها ساخته شده</string>
 </resources>

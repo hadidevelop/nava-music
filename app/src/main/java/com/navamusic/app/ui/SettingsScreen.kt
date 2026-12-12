@@ -197,7 +197,6 @@ fun SettingsScreen(vm: MainViewModel) {
     var clearAsk by remember { mutableStateOf(false) }
     var clearCoversAsk by remember { mutableStateOf(false) }
     var aboutOpen by remember { mutableStateOf(false) }
-    var licensesOpen by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Space the saved covers take, read again after a change.
     var coverTick by remember { mutableStateOf(0) }
@@ -284,12 +283,9 @@ fun SettingsScreen(vm: MainViewModel) {
             InfoBlock(Ic.shield, stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_body))
             Divider()
             ActionRow(Ic.info, Gray, stringResource(R.string.settings_about), null) { aboutOpen = true }
-            Divider()
-            ActionRow(Ic.file, Gray, stringResource(R.string.about_licenses), stringResource(R.string.about_licenses_sub)) { licensesOpen = true }
         }
     }
     if (aboutOpen) AboutSheet { aboutOpen = false }
-    if (licensesOpen) LicensesSheet { licensesOpen = false }
     if (clearCoversAsk) ConfirmDialog(stringResource(R.string.settings_cover_clear) + "?", stringResource(R.string.action_clear), { clearCoversAsk = false }) {
         clearCoversAsk = false
         scope.launch {
@@ -352,43 +348,6 @@ private fun AboutSheet(onDismiss: () -> Unit) {
             Text(stringResource(R.string.about_privacy_body), style = MaterialTheme.typography.bodyMedium, color = muted)
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.about_version, localDigits(BuildConfig.VERSION_NAME)), style = MaterialTheme.typography.labelSmall, color = muted)
-        }
-    }
-}
-
-// The notices of the libraries and the font the app ships with, as their
-// licenses ask.
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun LicensesSheet(onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val texts by androidx.compose.runtime.produceState<List<Pair<String, String>>>(emptyList()) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            listOf("licenses/Apache-2.0.txt", "licenses/Estedad-OFL.txt").map { path ->
-                path.substringAfter('/').removeSuffix(".txt") to runCatching { ctx.assets.open(path).bufferedReader().use { it.readText() } }.getOrDefault("")
-            }
-        }
-    }
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
-    ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
-            Text(stringResource(R.string.about_licenses), style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.about_licenses_body), style = MaterialTheme.typography.bodyMedium, color = muted)
-            for ((name, body) in texts) {
-                if (body.isBlank()) continue
-                Spacer(Modifier.height(20.dp))
-                Text(name, style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                // Legal text stays left to right whatever the app's language.
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                    Text(body, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = muted)
-                }
-            }
         }
     }
 }
