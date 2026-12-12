@@ -63,7 +63,8 @@
       "spotifyUrl": "https://open.spotify.com/track/0AgC6hDDt0iDRIUgutEtfO",
       "trackNumber": 2,
       "releaseDate": "1990-09-17",
-      "lyricsSynced": true
+      "lyricsSynced": true,
+      "rev": "903d4575de6de266463b0d750350ec1fc4952073"
     }
   ],
   "playlists": [],
@@ -78,7 +79,7 @@
       ]
     }
   ],
-  "serial": 20,
+  "serial": 21,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
