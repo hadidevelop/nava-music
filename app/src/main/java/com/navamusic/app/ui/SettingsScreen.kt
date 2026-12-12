@@ -355,25 +355,49 @@ private fun AboutSheet(onDismiss: () -> Unit) {
     }
 }
 
-// The last thing in Settings: a dedication in a glass card of the same
-// even tint as the rest of the app's glass. The emoji in it are drawn a
-// little smaller than the words.
+// The last thing in Settings: a glass card of the same even tint as the
+// rest of the app's glass (no rim, no sheen), with the outline of Iran in
+// the theme's text color and the dedication written in its widest open
+// part. The emoji in it are drawn a little smaller than the words.
 @Composable
 private fun IranFooter(modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onBackground
     val text = stringResource(R.string.footer_made_for_iran)
-    val style = MaterialTheme.typography.titleSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp))
-    val emojiSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)
-    val shaped = remember(text) { smallEmoji(text, emojiSize) }
-    Box(
+    // Relative to the fitted size, so the emoji shrink with the words.
+    val shaped = remember(text) { smallEmoji(text, androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Em)) }
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Text(
-            shaped, Modifier.fillMaxWidth(), style = style, color = MaterialTheme.colorScheme.onBackground,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3,
-        )
+        val w = maxWidth.coerceAtMost(340.dp)
+        // The drawing is 890 x 805; the text sits in the widest open part.
+        val h = w * (805f / 890f)
+        Box(Modifier.size(w, h)) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.fillMaxSize(),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+            )
+            Box(
+                // absolute: the map is not mirrored in right-to-left layouts.
+                Modifier.size(w * 0.62f, h * 0.23f).align(androidx.compose.ui.AbsoluteAlignment.TopLeft)
+                    .absoluteOffset(x = w * (0.456f - 0.31f), y = h * (0.363f - 0.115f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    shaped, Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleSmall, color = ink,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 2, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                        minFontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        maxFontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    ),
+                )
+            }
+        }
     }
 }
 

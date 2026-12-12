@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -221,6 +222,20 @@ class ShowcaseTest {
             rule.onAllNodes(hasScrollToKeyAction())[0].performScrollToKey("c-pl")
             rule.waitForIdle()
             click("شبانه"); shot("13-nava-playlist")
+            rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
+            // The end of Settings: the dedication card with the map.
+            rule.onAllNodes(hasScrollToKeyAction())[0].performScrollToIndex(0); rule.waitForIdle()
+            rule.onAllNodesWithContentDescription("تنظیمات", useUnmergedTree = true)[0].performClick(); rule.waitForIdle()
+            repeat(8) { rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.15f) }; rule.waitForIdle() }
+            shot("14-settings-end")
+            // Home with the glass mini player and tab bar (dark).
+            tab("خانه")
+            Nava.player.showForTest(
+                com.navamusic.app.playback.PlayerUi(connected = true, current = items[0], index = 0, playWhenReady = true, durationMs = songs[0].durationMs),
+                items,
+            )
+            runCatching { rule.onAllNodes(hasScrollToKeyAction())[0].performScrollToIndex(0) }
+            shot("15-home-mini-player")
         }
     }
 }

@@ -6,12 +6,20 @@ import org.junit.Test
 import java.io.File
 
 class EmojiTest {
-    @Test fun findsTheHeartAndTheFlagAsOneRunAtTheEnd() {
-        val text = "تقدیم با عشق ❤️ 🇮🇷"
+    @Test fun findsTheHeartInTheDedication() {
+        val text = "ساخته شده با ❤️ برای مردم ایران زمین"
         val runs = Emoji.runs(text)
-        assertEquals(2, runs.size)
+        assertEquals(1, runs.size)
         assertEquals("❤️", text.substring(runs[0].first, runs[0].last + 1))
-        assertEquals("🇮🇷", text.substring(runs[1].first, runs[1].last + 1))
+        // The flag is still found as one run (two regional indicators).
+        assertEquals(listOf("🇮🇷"), Emoji.runs("a 🇮🇷").map { "a 🇮🇷".substring(it.first, it.last + 1) })
+    }
+
+    // The dedication is exactly this text: the heart is its only emoji.
+    @Test fun theDedicationText() {
+        val res = listOf(File("src/main/res"), File("app/src/main/res")).first { it.isDirectory }
+        val s = Regex("<string name=\"footer_made_for_iran\"[^>]*>(.*?)</string>").find(File(res, "values/strings.xml").readText())!!.groupValues[1]
+        assertEquals("ساخته شده با ❤️ برای مردم ایران زمین", s)
     }
 
     @Test fun plainTextHasNoRuns() {
