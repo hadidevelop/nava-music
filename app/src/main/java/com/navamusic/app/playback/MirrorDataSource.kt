@@ -24,7 +24,9 @@ class MirrorDataSource(private val upstream: DataSource) : DataSource {
         for (alt in order) {
             try {
                 return upstream.open(dataSpec.buildUpon().setUri(Uri.parse(alt)).build())
+                    .also { com.navamusic.app.catalog.MirrorHealth.ok(Mirrors.mirrorName(alt)) }
             } catch (e: IOException) {
+                com.navamusic.app.catalog.MirrorHealth.failed(Mirrors.mirrorName(alt))
                 last = e
                 runCatching { upstream.close() }
             }

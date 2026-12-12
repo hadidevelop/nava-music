@@ -277,7 +277,10 @@ object Mirrors {
         else -> null
     }
 
-    fun bases(ref: String = "main"): List<String> = order.filter { it !in disabled }.mapNotNull { base(it, ref) }
+    // The last working mirror first, one that just failed last (MirrorHealth).
+    fun bases(ref: String = "main"): List<String> = MirrorHealth.order(order.filter { it !in disabled }).mapNotNull { base(it, ref) }
+
+    fun mirrorName(url: String): String? = MirrorHealth.nameOf(url, LOCAL)
 
     val CATALOG_URLS: List<String> get() = bases().map { it + "catalog/catalog.json" }
     val COVER_INDEX_URLS: List<String> get() = bases().map { it + "catalog/covers-index.json" }
@@ -338,11 +341,14 @@ object Mirrors {
         val c = com.navamusic.app.net.Http.open(url, 2500, 3000)
         c.setRequestProperty("Range", "bytes=0-0")
         try {
-            if (c.responseCode in 200..299) url else null
+            val ok = c.responseCode in 200..299
+            if (ok) MirrorHealth.ok(mirrorName(url)) else MirrorHealth.failed(mirrorName(url))
+            if (ok) url else null
         } finally {
             c.disconnect()
         }
     } catch (_: Exception) {
+        MirrorHealth.failed(mirrorName(url))
         null
     }
 

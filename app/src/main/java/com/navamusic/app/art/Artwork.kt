@@ -245,7 +245,12 @@ object Artwork {
         }
     }
 
+    // The first callback is the network the app started on, not a change.
+    @Volatile private var sawNetwork = false
+
     private fun changed() {
+        // Another network: which of our mirrors works is learned again.
+        if (sawNetwork) com.navamusic.app.catalog.MirrorHealth.networkChanged() else sawNetwork = true
         networkChangedAt = System.currentTimeMillis()
         pausedUntil = 0
         tick.value++

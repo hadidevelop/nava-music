@@ -24,7 +24,21 @@ object Http {
         return c
     }
 
-    fun bytes(url: String, max: Int, connectMs: Int = 4000, readMs: Int = 6000): ByteArray {
+    // Our own mirrors report how they did (MirrorHealth orders them next time).
+    private fun report(url: String, ok: Boolean) {
+        val name = runCatching { com.navamusic.app.catalog.Mirrors.mirrorName(url) }.getOrNull() ?: return
+        if (ok) com.navamusic.app.catalog.MirrorHealth.ok(name) else com.navamusic.app.catalog.MirrorHealth.failed(name)
+    }
+
+    fun bytes(url: String, max: Int, connectMs: Int = 4000, readMs: Int = 6000): ByteArray =
+        try {
+            bytesNow(url, max, connectMs, readMs).also { report(url, true) }
+        } catch (e: IOException) {
+            report(url, false)
+            throw e
+        }
+
+    private fun bytesNow(url: String, max: Int, connectMs: Int, readMs: Int): ByteArray {
         val c = open(url, connectMs, readMs)
         try {
             if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode} $url")

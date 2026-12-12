@@ -35,6 +35,12 @@ object Nava {
         this.app = app
         Settings.init(app)
         com.navamusic.app.catalog.RecentSearches.init(app)
+        // The mirror that worked last (MirrorHealth), kept across restarts.
+        app.getSharedPreferences("net", android.content.Context.MODE_PRIVATE).let { p ->
+            com.navamusic.app.catalog.MirrorHealth.enabled = android.os.Build.FINGERPRINT != "robolectric"
+            com.navamusic.app.catalog.MirrorHealth.restore(p.getString("lastMirror", null))
+            com.navamusic.app.catalog.MirrorHealth.persist = { name -> p.edit().putString("lastMirror", name).apply() }
+        }
         com.navamusic.app.catalog.Categorization.remoteFlag = { config.flags[com.navamusic.app.catalog.Categorization.FLAG] }
         initListSorts(app)
         com.navamusic.app.art.Artwork.init(app)
