@@ -181,7 +181,10 @@ fun NoteCard(icon: Int, title: String, body: String?, action: String?, onAction:
 }
 
 @Composable
-fun CatalogRow(item: CatalogItem, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, index: Int? = null) {
+fun CatalogRow(
+    item: CatalogItem, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, index: Int? = null,
+    titleMarks: List<IntRange> = emptyList(), artistMarks: List<IntRange> = emptyList(),
+) {
     val interaction = androidx.compose.runtime.remember { MutableInteractionSource() }
     val haptic = rememberHaptic()
     val downloaded by Nava.downloads.downloaded.collectAsState()
@@ -201,9 +204,10 @@ fun CatalogRow(item: CatalogItem, isCurrent: Boolean, isPlaying: Boolean, onClic
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            FitText(item.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp),
+            val mark = MaterialTheme.colorScheme.primary
+            FitText(highlighted(item.title, titleMarks, mark), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 23.sp),
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 2)
-            FitText(item.artist, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, minSize = 9.sp)
+            FitText(highlighted(item.artist, artistMarks, mark), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, minSize = 9.sp)
         }
         when {
             item.id in progress -> CircularProgressIndicator(

@@ -100,8 +100,8 @@
     <string name="eq_khz">%1$s کیلوهرتز</string>
     <string name="search_hint">آهنگ، خواننده یا آلبوم</string>
     <string name="search_empty_title">دنبال چه آهنگی هستی؟</string>
-    <string name="search_empty_body">فقط آهنگ‌های اویکو بیت. فارسی یا فینگلیش فرقی نمی‌کند.</string>
-    <string name="search_no_results">برای «%1$s» چیزی پیدا نشد</string>
+    <string name="search_empty_body">اسم آهنگ، خواننده یا آلبوم را بنویس. فارسی، فینگلیش یا انگلیسی فرقی نمی‌کند.</string>
+    <string name="search_no_results">برای «%1$s» آهنگی پیدا نشد</string>
     <string name="settings_title">تنظیمات</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_theme">پوسته</string>
@@ -277,4 +277,10 @@
     <string name="lyrics_remove_confirm">متنی که برای این آهنگ اضافه کردی حذف شود؟</string>
     <string name="lyrics_removed">متن ترانه حذف شد</string>
     <string name="lyrics_saved">متن ترانه ذخیره شد</string>
+    <string name="search_no_results_body">املای دیگری را امتحان کن یا فقط اسم خواننده را بنویس.</string>
+    <string name="search_recent">جست‌وجوهای اخیر</string>
+    <string name="search_recent_clear">پاک کردن همه</string>
+    <string name="search_recent_remove">حذف از جست‌وجوهای اخیر</string>
+    <string name="search_artists">خواننده‌ها</string>
+    <string name="search_songs">آهنگ‌ها</string>
 </resources>

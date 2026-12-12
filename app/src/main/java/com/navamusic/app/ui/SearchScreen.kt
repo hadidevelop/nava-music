@@ -1,6 +1,15 @@
 package com.navamusic.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.pluralStringResource
+import com.navamusic.app.catalog.CatalogSearch
+import com.navamusic.app.catalog.RecentSearches
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,36 +88,103 @@ fun SearchScreen(vm: MainViewModel) {
     val keyboard = LocalSoftwareKeyboardController.current
     val res = androidx.compose.ui.platform.LocalResources.current
     val catalogUi by com.navamusic.app.Nava.catalog.flow.collectAsState()
+    val recent by RecentSearches.flow.collectAsState()
     // Only Aviko Beat catalog songs, matched off the main thread (the
-    // catalog can hold thousands). No phone songs, no other source.
-    val catHits by produceState(emptyList<com.navamusic.app.catalog.CatalogItem>(), query, catalogUi.catalog) {
+    // catalog can hold thousands). No phone songs, no other source. A short
+    // pause while typing (debounce) keeps it light on slower phones; the
+    // index of the catalog is built once and reused.
+    val found by produceState(CatalogSearch.EMPTY to "", query, catalogUi.catalog) {
         val cat = catalogUi.catalog
-        if (cat == null || query.isBlank()) { value = emptyList(); return@produceState }
-        delay(120)
-        value = withContext(Dispatchers.Default) { com.navamusic.app.catalog.CatalogSearch.search(query, cat) }
+        if (cat == null || query.isBlank()) { value = CatalogSearch.EMPTY to query; return@produceState }
+        delay(SEARCH_DEBOUNCE_MS)
+        value = withContext(Dispatchers.Default) { CatalogSearch.find(query, cat) } to query
     }
+    val (result, forQuery) = found
+    val saveRecent = { if (query.isNotBlank()) RecentSearches.add(query) }
 
     val list = rememberLazyListState()
     val pageTitle = stringResource(R.string.nav_search)
     TabPage(pageTitle, list) { collapse ->
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "field") {
-            androidx.compose.foundation.layout.Column {
+            Column {
                 LargeTitle(pageTitle, collapse = collapse)
                 SearchField(query, { query = it }, stringResource(R.string.search_hint), Modifier.padding(horizontal = 16.dp),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }))
+                    keyboardActions = KeyboardActions(onSearch = { saveRecent(); keyboard?.hide() }))
             }
         }
         if (query.isBlank()) {
-            item(key = "empty") { EmptyState(Ic.search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body)) }
+            if (recent.isNotEmpty()) {
+                item(key = "recent-head") {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.search_recent), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { RecentSearches.clear() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.search_recent_clear))
+                        }
+                    }
+                }
+                items(recent, key = { "r$it" }) { r ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { query = r }.padding(start = 20.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NIcon(Ic.history, null, tint = muted, size = 20.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(r, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                        IconBtn(Ic.close, stringResource(R.string.search_recent_remove), tint = muted, size = 20.dp) { RecentSearches.remove(r) }
+                    }
+                }
+            } else {
+                item(key = "empty") { EmptyState(Ic.search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body)) }
+            }
             return@LazyColumn
         }
-        if (catHits.isEmpty()) {
-            item(key = "none") { EmptyState(Ic.search, stringResource(R.string.search_no_results, query), null) }
+        // Nothing is said until the search for this text has run.
+        if (forQuery == query && result.isEmpty) {
+            item(key = "none") { EmptyState(Ic.search, stringResource(R.string.search_no_results, query.trim()), stringResource(R.string.search_no_results_body)) }
         }
-        itemsIndexed(catHits, key = { _, c -> "c${c.id}" }) { i, c ->
-            CatalogRow(c, c.id == MediaItems.catalogId(ui.current), ui.isPlaying, { vm.player.playCatalog(catHits, i) }, { vm.player.queueCatalog(listOf(c), next = true); vm.toast(res.getString(R.string.queue_next)) })
+        if (result.artists.isNotEmpty()) {
+            item(key = "artists-head") { SectionHeader(stringResource(R.string.search_artists)) }
+            items(result.artists, key = { "a" + it.name }) { a ->
+                ArtistResultRow(a) {
+                    saveRecent()
+                    if (com.navamusic.app.Nava.config.flag("artistPages")) vm.nav.push(Screen.CatalogArtist(a.name))
+                    else vm.player.playCatalog(a.songs)
+                }
+            }
+        }
+        if (result.songs.isNotEmpty() && result.artists.isNotEmpty()) {
+            item(key = "songs-head") { SectionHeader(stringResource(R.string.search_songs)) }
+        }
+        val songs = result.songs.map { it.item }
+        itemsIndexed(result.songs, key = { _, h -> "c${h.item.id}" }) { i, h ->
+            val c = h.item
+            CatalogRow(
+                c, c.id == MediaItems.catalogId(ui.current), ui.isPlaying,
+                { saveRecent(); vm.player.playCatalog(songs, i) },
+                { vm.player.queueCatalog(listOf(c), next = true); vm.toast(res.getString(R.string.queue_next)) },
+                titleMarks = h.titleMarks, artistMarks = h.artistMarks,
+            )
         }
     }
+    }
+}
+
+private const val SEARCH_DEBOUNCE_MS = 150L
+
+@Composable
+private fun ArtistResultRow(a: CatalogSearch.ArtistHit, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val first = a.songs.firstOrNull()
+        Cover(first?.let { catalogArt(it) } ?: ArtModel.OfName(a.name, ""), Modifier.size(52.dp), CircleShape, 52.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            FitText(highlighted(a.name, a.marks, MaterialTheme.colorScheme.primary), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text(pluralStringResource(R.plurals.count_songs, a.songs.size, num(a.songs.size)), style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        NIcon(Ic.chevron, null, tint = muted)
     }
 }

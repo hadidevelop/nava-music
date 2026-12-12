@@ -100,8 +100,8 @@
     <string name="eq_khz">%1$s kHz</string>
     <string name="search_hint">Songs, artists or albums</string>
     <string name="search_empty_title">What are you looking for?</string>
-    <string name="search_empty_body">Aviko Beat songs only. Persian or Finglish both work.</string>
-    <string name="search_no_results">Nothing found for “%1$s”</string>
+    <string name="search_empty_body">Type a song, artist or album. Persian, Finglish or English all work.</string>
+    <string name="search_no_results">No songs found for “%1$s”</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
@@ -275,4 +275,10 @@
     <string name="lyrics_remove_confirm">Remove the lyrics you added to this song?</string>
     <string name="lyrics_removed">Lyrics removed</string>
     <string name="lyrics_saved">Lyrics saved</string>
+    <string name="search_no_results_body">Try another spelling, or just the artist’s name.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear all</string>
+    <string name="search_recent_remove">Remove from recent searches</string>
+    <string name="search_artists">Artists</string>
+    <string name="search_songs">Songs</string>
 </resources>

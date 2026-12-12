@@ -34,6 +34,7 @@ object Nava {
     fun init(app: Application) {
         this.app = app
         Settings.init(app)
+        com.navamusic.app.catalog.RecentSearches.init(app)
         com.navamusic.app.catalog.Categorization.remoteFlag = { config.flags[com.navamusic.app.catalog.Categorization.FLAG] }
         initListSorts(app)
         com.navamusic.app.art.Artwork.init(app)
