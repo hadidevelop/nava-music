@@ -1,32 +1,4 @@
 {
- "drafts": {
-  "e8965352": {
-   "created": 1797103405,
-   "info": {
-    "album": "OLEG",
-    "album_url": "https://open.spotify.com/album/4MnTwu0VVwZwYQRXgwYr0h",
-    "artists": [
-     "Tiem",
-     "Ashkan Kagan"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1c793043b92617a8b40adfe12",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b273c793043b92617a8b40adfe12",
-    "duration_ms": 174834,
-    "explicit": true,
-    "id": "11P6FnzEtOLQ8703m0zYrm",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2024-04-19",
-    "spotify_url": "https://open.spotify.com/track/11P6FnzEtOLQ8703m0zYrm",
-    "title": "Dele Por",
-    "track_number": 12,
-    "year": 2024
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
