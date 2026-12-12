@@ -211,6 +211,9 @@ def demo_mode(on):
         sh("am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "exit")
         return
     sh("settings", "put", "global", "sysui_demo_allowed", "1")
+    # SystemUI picks the setting up a moment later; commands sent at once are
+    # dropped.
+    time.sleep(3)
     for extra in (
         ["-e", "command", "enter"],
         ["-e", "command", "clock", "-e", "hhmm", "1200"],
@@ -220,6 +223,7 @@ def demo_mode(on):
         ["-e", "command", "notifications", "-e", "visible", "false"],
     ):
         sh("am", "broadcast", "-a", "com.android.systemui.demo", *extra)
+        time.sleep(0.3)
 
 
 def capture_config():
@@ -254,7 +258,6 @@ def main():
     sh("wm", "density", str(DPI))
     sh("cmd", "overlay", "enable", "com.android.internal.systemui.navbar.gestural")
     time.sleep(3)
-    demo_mode(True)
 
     prefs = '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<boolean name="onboarded" value="true" />\n</map>\n'
     with open(f"{TMP}/nava.xml", "w") as f:
@@ -271,16 +274,14 @@ def main():
         print(sh("run-as", PKG, "ls", "-la", "files/catalog"))
 
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-    # Online covers and the catalog come in over the network.
-    time.sleep(12)
+    # The song list and the player first: by the time Home is captured the
+    # catalog, its covers and the phone's covers have come in, and a song is
+    # playing in the mini player.
+    time.sleep(8)
     dump()
-    shot("01-home", "Home")
-
-    if tap("تازه‌ها", wait=6):
-        shot("02-new", "New (online songs)")
-
+    demo_mode(True)
     if tap("کتابخانه") and tap("آهنگ‌ها", wait=4):
-        shot("03-library-songs", "Library: songs")
+        time.sleep(10)  # covers read from the files
         if tap(SONGS[0][0], wait=3, lowest=False):
             # Open the player from the mini bar.
             sh("input", "swipe", str(W // 2), str(int(H * 0.86)), str(W // 2), str(int(H * 0.25)), "400")
@@ -291,9 +292,14 @@ def main():
                 shot("05-now-playing-lyrics", "Now Playing: lyrics")
             sh("input", "keyevent", "4")
             time.sleep(2)
+        shot("03-library-songs", "Library: songs")
         sh("input", "keyevent", "4")
         time.sleep(1.5)
 
+    if tap("خانه", wait=15):
+        shot("01-home", "Home")
+    if tap("تازه‌ها", wait=8):
+        shot("02-new", "New (online songs)")
     if tap("جستجو"):
         shot("06-search", "Search")
     if tap("خانه"):
