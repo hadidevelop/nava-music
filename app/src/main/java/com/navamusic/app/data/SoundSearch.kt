@@ -7,7 +7,7 @@ package com.navamusic.app.data
 // many ways), letters that sound the same fold together (س ص ث, ز ذ ض ظ,
 // ت ط, ح ه, غ ق) and doubled letters count once. A word that starts with a
 // vowel keeps a mark for it, so "Ebi" is not just "b".
-object Translit {
+object SoundSearch {
     private const val VOWEL_START = '\''
 
     private val persian: Map<Char, String> = mapOf(

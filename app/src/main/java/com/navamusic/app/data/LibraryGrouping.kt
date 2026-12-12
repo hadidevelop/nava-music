@@ -101,7 +101,7 @@ object LibraryGrouping {
     }
 
     // Every word of the query must appear in the title, artist or album,
-    // or sound like it in the other script (Translit: «ابی» finds "Ebi").
+    // or sound like it in the other script (SoundSearch: «ابی» finds "Ebi").
     // Titles that start with the query rank first; matches only by sound last.
     fun search(query: String, songs: List<Song>, albums: List<Album>, artists: List<Artist>, limit: Int = 50): SearchResult {
         val q = TextNorm.searchKey(query)
@@ -127,7 +127,7 @@ object LibraryGrouping {
         }
 
         fun matches(vararg fields: String): Boolean =
-            words.isNotEmpty() && (direct(fields) || Translit.matches(raw, *fields))
+            words.isNotEmpty() && (direct(fields) || SoundSearch.matches(raw, *fields))
 
         // 0 best. The first field is the name shown (title).
         fun rank(vararg fields: String): Int {

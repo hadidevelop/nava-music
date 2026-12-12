@@ -5,9 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TranslitTest {
+class SoundSearchTest {
     private fun same(fa: String, en: String) {
-        assertEquals("$fa / $en", Translit.words(fa), Translit.words(en))
+        assertEquals("$fa / $en", SoundSearch.words(fa), SoundSearch.words(en))
     }
 
     @Test fun persianAndFinglishMeet() {
@@ -25,26 +25,26 @@ class TranslitTest {
     }
 
     @Test fun eitherScriptFindsTheOther() {
-        assertTrue(Translit.matches("ابی", "Ebi"))
-        assertTrue(Translit.matches("Ebi", "ابی"))
-        assertTrue(Translit.matches("yegane", "محسن یگانه"))
-        assertTrue(Translit.matches("شادمهر", "Shadmehr Aghili"))
+        assertTrue(SoundSearch.matches("ابی", "Ebi"))
+        assertTrue(SoundSearch.matches("Ebi", "ابی"))
+        assertTrue(SoundSearch.matches("yegane", "محسن یگانه"))
+        assertTrue(SoundSearch.matches("شادمهر", "Shadmehr Aghili"))
         // Word starts are enough while typing.
-        assertTrue(Translit.matches("shad", "شادمهر عقیلی"))
-        assertTrue(Translit.matches("گوگ", "Googoosh"))
+        assertTrue(SoundSearch.matches("shad", "شادمهر عقیلی"))
+        assertTrue(SoundSearch.matches("گوگ", "Googoosh"))
     }
 
     @Test fun unrelatedNamesDoNotMatch() {
-        assertFalse(Translit.matches("Ebi", "داریوش"))
-        assertFalse(Translit.matches("ابی", "Mohsen Yeganeh"))
-        assertFalse(Translit.matches("hayedeh", "Googoosh"))
+        assertFalse(SoundSearch.matches("Ebi", "داریوش"))
+        assertFalse(SoundSearch.matches("ابی", "Mohsen Yeganeh"))
+        assertFalse(SoundSearch.matches("hayedeh", "Googoosh"))
         // A word that starts with a vowel only finds words that do too.
-        assertFalse(Translit.matches("Ebi", "بی تو"))
+        assertFalse(SoundSearch.matches("Ebi", "بی تو"))
     }
 
     @Test fun vowelOnlyQueriesMatchNothing() {
-        assertFalse(Translit.matches("a", "Arash"))
-        assertFalse(Translit.matches("  ", "Arash"))
+        assertFalse(SoundSearch.matches("a", "Arash"))
+        assertFalse(SoundSearch.matches("  ", "Arash"))
     }
 
     @Test fun librarySearchUsesIt() {
