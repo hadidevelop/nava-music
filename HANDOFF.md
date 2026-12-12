@@ -99,6 +99,34 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
   pin). No conflicts: main only touched catalog/catalog.json and bot/spotify-drafts.json (net no
   change). versionName 1.5.0, versionCode 6 (v1.4.0 was 5).
 - Release notes v1.5.0 (fa and en) list the four fixes above.
+- 9d5cce4 (pushed by the owner) merge of origin/main 403b4ae into wip-1.5.0.
+- Size fix. CI run https://github.com/hadidevelop/nava-music/actions/runs/48973357043 on 9d5cce4:
+  build and bot tests green, release-size red: armeabi-v7a signed with the check key 3,005,032 bytes
+  against 1.3.0 re-signed 2,978,929 (+26,103). The dex grew about 45 KB since 1.4.0 (mood mixes,
+  DataStore, cover work); the other entries were the same as in 1.4.0. DataStore stays (plain
+  datastore-core, its only dependencies are coroutines, stdlib, tracing and annotation; no okio, no
+  serialization, no protobuf). Three changes, nothing removed from the app:
+  - 811d78b Estedad cut further (scripts/fonts/subset_estedad.py, can run again on its own output):
+    Basic Latin + Latin-1, Persian letters and the Arabic letters and marks seen in Persian text, both
+    digit sets, separators, ZWNJ/ZWJ/LRM/RLM and direction controls, the strings' punctuation; only
+    the OpenType features shaping turns on by itself (ccmp locl rlig liga clig calt rclt init medi
+    fina isol curs kern mark mkmk dist); dropped: small caps, old-style/tabular figures, fractions,
+    stylistic sets, aalt (the app sets no font features). 1084 -> about 400 glyphs per weight, files
+    78.9 KB -> 36.7 KB, packed (deflate 9) 45.2 KB -> 22.1 KB each, about 92,400 bytes for the four.
+    Checked with HarfBuzz: every string resource and every catalog text shapes to the same glyphs and
+    positions as before in all four weights. Estedad has no Reserved Font Name, so the name stays; the
+    copyright and license name records are kept. FontCoverageTest (JVM) reads each font's cmap and
+    fails if a character of any strings.xml (all locales), the Persian alphabet, both digit sets or
+    ASCII is missing. Other characters (other scripts, Latin Extended) fall back to the system font.
+  - ba6a31f packaging excludes /META-INF/androidx/**/LICENSE.txt (the same Apache 2.0 text once per
+    AndroidX library, 3,746 bytes each in the APK; 7 in 1.4.0, 8 with datastore-core, about 30,000
+    bytes). assets/licenses/Apache-2.0.txt still ships.
+  - f6b0f5f launcher bitmaps (mipmap-*/ic_launcher*, drawable-xxxhdpi/ic_launcher_foreground and
+    _monochrome) as lossless WebP, pixel for pixel equal (fully transparent pixels aside),
+    58,999 -> 26,296 bytes (stored, so 32,703 bytes less in the APK).
+  Estimate together about 155,000 bytes less: about 2,850,000 bytes, roughly 129 KB under 1.3.0
+  (estimated by packing the files, not measured: no Gradle here). R8 rules have no -keep of their
+  own, so the dex was left alone.
 
 ## Remaining
 - Release 1.5.0: push wip-1.5.0, wait until every CI job is green on its last commit (ci.yml build,
@@ -109,8 +137,8 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
 - Then push branch `mood-tuning` (mood thresholds, bot mood button; see its own HANDOFF section).
 - Not verified here (no Gradle/AGP in the sandbox): the Gradle build itself (the new datastore-core
   dependency resolving, R8 with it), lint, Robolectric tests (SmokeTest, screenshots,
-  SessionCommandsTest), the emulator smoke test, the release-size check (DataStore adds a little code;
-  1.4.0 was about 65 KB under 1.3.0), and anything on a real phone.
+  SessionCommandsTest), the emulator smoke test, the release-size check after the size fix (estimate
+  above; the real number comes from the next CI run), and anything on a real phone.
 - Real-device checks on a Galaxy A04 (never done): 60 fps, covers on Iran networks without VPN and
   with a VPN abroad, the Now Bar Next button and cover, the sort surviving a kill, Downloads after
   restart, footer fit at 720 px, MoodJob cost.
@@ -128,6 +156,10 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
   with many lookups this is some extra disk reads.
 - Media3 may still show a phone song's embedded picture from the file before fillArtwork replaces it
   with the same picture at 512 px; harmless.
+- Fonts: text in scripts the subset does not have (Latin Extended beyond Latin-1, Urdu or Arabic
+  letters outside Persian use, Cyrillic, emoji) is drawn in the system font. If a new string needs a
+  new character, add it in scripts/fonts/subset_estedad.py and run it on the original Estedad files
+  (the current ones no longer hold the dropped glyphs); FontCoverageTest tells when that is needed.
 
 ## Brief (the user's full prompt for this round)
 """
@@ -144,6 +176,7 @@ Do, as small buildable commits pushed after each:
 Rules: commit as Aviko Beat <dev@avikobeat.local>; pin action SHAs; no emoji; plain comments; never the names Hadi, Arman or Hark in app-visible text. Never download audio from Spotify, YouTube or anywhere else; Spotify is metadata and covers only. The app must work in Iran without a VPN: Iran-reachable sources first, short timeouts, parallel races, offline cache. Covers must be the exact song's own cover (strict matching, placeholder when unsure). Target Samsung A04 (720x1600, armeabi-v7a, Android 13/14) at 60 fps. Stop and report if the same failure repeats more than twice. Keep HANDOFF.md updated (done items with SHAs, remaining work, known bugs, this prompt). Report the release link, APK links and sizes, CI run URLs, and anything untested.
 """
 
-Added during the round (user reports, done above): covers must load with a VPN too (e7edce4); the
-player must show the same cover as Home for catalog songs such as "Nakhla" (95c479d); the
+Added during the round (user reports, done above): release-size red on 9d5cce4, fixed by
+811d78b, ba6a31f, f6b0f5f (fonts, AndroidX license copies, launcher WebP;
+DataStore kept); covers must load with a VPN too (e7edce4); the player must show the same cover as Home for catalog songs such as "Nakhla" (95c479d); the
 notification must always have Next and a cover (a537895).
