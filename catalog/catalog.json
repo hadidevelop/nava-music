@@ -227,7 +227,8 @@
       "isrc": "GBAHK9300100",
       "trackNumber": 7,
       "releaseDate": "1993-09-03",
-      "lyricsSynced": true
+      "lyricsSynced": true,
+      "rev": "0f07d1a61ab580c2c0370484ed30df50635e2d58"
     }
   ],
   "playlists": [],
@@ -242,7 +243,7 @@
       ]
     }
   ],
-  "serial": 109,
+  "serial": 110,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
