@@ -14,22 +14,6 @@
       "lyricsUrl": "media/amir-tataloo-reza-pishro-marg-261212065803.lrc"
     },
     {
-      "id": "amir-tataloo-hassan-baba-jang-setiz",
-      "title": "Jang Setiz",
-      "artist": "Amir Tataloo & Hassan Baba",
-      "album": "Jang Setiz",
-      "audioUrl": "media/amir-tataloo-hassan-baba-jang-setiz.m4a",
-      "durationSec": 270,
-      "coverUrl": "media/amir-tataloo-hassan-baba-jang-setiz.jpg",
-      "lyricsUrl": "media/amir-tataloo-hassan-baba-jang-setiz.lrc",
-      "year": 2021,
-      "spotifyUrl": "https://open.spotify.com/track/4tubAIejzugXNrsRiVUMcW",
-      "trackNumber": 1,
-      "releaseDate": "2021-11-20",
-      "lyricsSynced": true,
-      "rev": "8e4b2182801a26f8937419aa7d326610676a87f5"
-    },
-    {
       "id": "morteza-baz-mano-kashti",
       "title": "Baz Mano Kashti",
       "artist": "Morteza",
@@ -108,6 +92,22 @@
       "trackNumber": 1,
       "releaseDate": "2026-12-09",
       "rev": "7934c24b047eb45d1a5ffe509c483c35da0e165d"
+    },
+    {
+      "id": "amir-tataloo-hassan-baba-jang-setiz",
+      "title": "Jang Setiz",
+      "artist": "Amir Tataloo & Hassan Baba",
+      "album": "Jang Setiz",
+      "audioUrl": "media/amir-tataloo-hassan-baba-jang-setiz.m4a",
+      "durationSec": 270,
+      "coverUrl": "media/amir-tataloo-hassan-baba-jang-setiz.jpg",
+      "lyricsUrl": "media/amir-tataloo-hassan-baba-jang-setiz.lrc",
+      "year": 2021,
+      "spotifyUrl": "https://open.spotify.com/track/4tubAIejzugXNrsRiVUMcW",
+      "trackNumber": 1,
+      "releaseDate": "2021-11-20",
+      "lyricsSynced": true,
+      "rev": "887d698e33c62d905a5c6cb50d03772113a2d733"
     }
   ],
   "playlists": [],
@@ -122,7 +122,7 @@
       ]
     }
   ],
-  "serial": 40,
+  "serial": 45,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
