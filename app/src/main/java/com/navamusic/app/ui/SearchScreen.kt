@@ -85,9 +85,20 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
     val lib by vm.library.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     val res = androidx.compose.ui.platform.LocalResources.current
+    val catalogUi by com.navamusic.app.Nava.catalog.flow.collectAsState()
     val result by produceState(LibraryGrouping.SearchResult(emptyList(), emptyList(), emptyList()), query, lib) {
         delay(120)
         value = withContext(Dispatchers.Default) { LibraryGrouping.search(query, lib.songs, lib.albums, lib.artists) }
+    }
+    // Nava songs, matched off the main thread (the catalog can hold thousands).
+    val catHits by produceState(emptyList<com.navamusic.app.catalog.CatalogItem>(), query, catalogUi.catalog) {
+        val cat = catalogUi.catalog
+        if (cat == null || query.isBlank()) { value = emptyList(); return@produceState }
+        delay(120)
+        value = withContext(Dispatchers.Default) {
+            val m = LibraryGrouping.Matcher(query)
+            cat.items.filter { m.matches(it.title, it.artist, it.album) }.sortedBy { m.rank(it.title, it.artist, it.album) }.take(20)
+        }
     }
     val currentId = MediaItems.songId(ui.current)
     val tracker = rememberEnterTracker()
@@ -106,11 +117,6 @@ fun SearchScreen(vm: MainViewModel, onMore: (Song) -> Unit) {
         if (query.isBlank()) {
             item(key = "empty") { EmptyState(Ic.search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body)) }
             return@LazyColumn
-        }
-        val cat = com.navamusic.app.Nava.catalog.flow.value.catalog
-        val catHits = if (cat == null) emptyList() else {
-            val k = com.navamusic.app.data.TextNorm.searchKey(query)
-            cat.items.filter { com.navamusic.app.data.TextNorm.searchKey(it.title + " " + it.artist + " " + it.album).contains(k) }.take(20)
         }
         if (result.isEmpty && catHits.isEmpty()) {
             item(key = "none") { EmptyState(Ic.search, stringResource(R.string.search_no_results, query), null) }

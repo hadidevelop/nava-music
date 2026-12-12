@@ -100,18 +100,39 @@ object LibraryGrouping {
         val isEmpty get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty()
     }
 
-    // Every word of the query must appear in the title, artist or album.
-    // Titles that start with the query rank first.
+    // Every word of the query must appear in the title, artist or album,
+    // or sound like it in the other script (Translit: «ابی» finds "Ebi").
+    // Titles that start with the query rank first; matches only by sound last.
     fun search(query: String, songs: List<Song>, albums: List<Album>, artists: List<Artist>, limit: Int = 50): SearchResult {
         val q = TextNorm.searchKey(query)
         if (q.isEmpty()) return SearchResult(emptyList(), emptyList(), emptyList())
-        val words = q.split(' ').filter { it.isNotEmpty() }
-        fun matches(vararg fields: String): Boolean {
+        val m = Matcher(query)
+        return SearchResult(
+            songs = songs.filter { m.matches(it.title, it.artist, it.album) }.sortedBy { m.rank(it.title, it.artist, it.album) }.take(limit),
+            albums = albums.filter { m.matches(it.title, it.artist) }.sortedBy { m.rank(it.title, it.artist) }.take(limit / 2),
+            artists = artists.filter { m.matches(it.name) }.sortedBy { m.rank(it.name) }.take(limit / 2),
+        )
+    }
+
+    // One query, matched against many items (the library, the Nava catalog).
+    class Matcher(query: String) {
+        private val raw = query
+        private val q = TextNorm.searchKey(query)
+        private val words = q.split(' ').filter { it.isNotEmpty() }
+        val isEmpty get() = words.isEmpty()
+
+        private fun direct(fields: Array<out String>): Boolean {
             val hay = fields.joinToString(" ") { TextNorm.searchKey(it) }
             return words.all { hay.contains(it) }
         }
-        fun rank(name: String): Int {
-            val k = TextNorm.searchKey(name)
+
+        fun matches(vararg fields: String): Boolean =
+            words.isNotEmpty() && (direct(fields) || Translit.matches(raw, *fields))
+
+        // 0 best. The first field is the name shown (title).
+        fun rank(vararg fields: String): Int {
+            if (!direct(fields)) return 4
+            val k = TextNorm.searchKey(fields.first())
             return when {
                 k == q -> 0
                 k.startsWith(q) -> 1
@@ -119,11 +140,6 @@ object LibraryGrouping {
                 else -> 3
             }
         }
-        return SearchResult(
-            songs = songs.filter { matches(it.title, it.artist, it.album) }.sortedBy { rank(it.title) }.take(limit),
-            albums = albums.filter { matches(it.title, it.artist) }.sortedBy { rank(it.title) }.take(limit / 2),
-            artists = artists.filter { matches(it.name) }.sortedBy { rank(it.name) }.take(limit / 2),
-        )
     }
 }
 
