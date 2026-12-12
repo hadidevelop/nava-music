@@ -418,8 +418,9 @@ fun ArtBackground(colors: ArtColors?, bitmap: Bitmap?, modifier: Modifier = Modi
     val tiny = remember(bitmap) {
         bitmap?.let { runCatching { Bitmap.createScaledBitmap(it, 12, 12, true).asImageBitmap() }.getOrNull() }
     }
+    val saving by com.navamusic.app.power.PowerSaver.saving.collectAsState()
     val t = rememberInfiniteTransition(label = "bg")
-    val phase by if (animate && !motion.reduced) t.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    val phase by if (animate && !motion.reduced && !saving) t.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     else remember { mutableStateOf(0.3f) }
     Box(modifier.background(base)) {
         if (tiny != null) {

@@ -119,9 +119,14 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
     val onMore: (Song) -> Unit = { menu = MenuTarget(it) }
 
     val hazeState = remember { HazeState() }
-    val blur = rememberGlassBlur()
+    // Battery saver (the phone's, or a low battery not charging): the glass
+    // keeps its tint but drops the blur and the lens.
+    val saving by com.navamusic.app.power.PowerSaver.saving.collectAsState()
+    val canBlur = rememberGlassBlur()
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val liquid = remember { liquidShaderSupported(ctx) }
+    val canLiquid = remember { liquidShaderSupported(ctx) }
+    val blur = canBlur && !saving
+    val liquid = canLiquid && !saving
     val lowEnd = remember { isLowEndDevice(ctx) }
     val bg = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
