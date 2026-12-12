@@ -60,6 +60,9 @@ jobs:
           TELEGRAM_ALLOWED_IDS: ${{ secrets.TELEGRAM_ALLOWED_IDS }}
           TELEGRAM_LISTEN_SECONDS: ${{ inputs.listen_seconds || '20700' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: /search and plain-text song search (Spotify Web API, metadata only).
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           # Optional Iranian mirror, also checked by /status.
           NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
           PYTHONDONTWRITEBYTECODE: '1'

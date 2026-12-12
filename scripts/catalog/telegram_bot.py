@@ -35,6 +35,7 @@ The token is never printed. Only publish songs you have the right to
 distribute.
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -61,6 +62,7 @@ import repo  # noqa: E402
 import roles  # noqa: E402
 import spotify as sp  # noqa: E402
 import spotimport as si  # noqa: E402
+import spsearch as ss  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPO = os.environ.get("NAVA_REPO", "hadidevelop/nava-music")
 LIMIT = 20 * 1024 * 1024  # Bot API download limit
@@ -314,6 +316,52 @@ def spotify_draft(msg, sender):
     return False
 
 
+def spotify_search(msg, q):
+    """Top Spotify tracks for q as buttons; one tap asks to confirm."""
+    chat, mid = msg["chat"]["id"], msg["message_id"]
+    results, problem = ss.search(q)
+    if problem:
+        reply(chat, mid, problem)
+        return False
+    _SEARCH.update({r["id"]: r for r in results})
+    tg.send(chat, ss.results_text(q, results), tg.kb(ss.results_rows(results)) if results else None, reply_to=mid)
+    return False
+
+
+# Tracks of recent searches, by id, for the confirmation step.
+_SEARCH = {}
+
+
+def search_callback(cq):
+    """ssp:<id> picked a result, ssy:<id> confirmed it, ssn cancelled."""
+    data = cq.get("data") or ""
+    msg = cq.get("message") or {}
+    chat, mid = (msg.get("chat") or {}).get("id"), msg.get("message_id")
+    user = (cq.get("from") or {}).get("id")
+    tg.answer(cq["id"])
+    if data == "ssn":
+        tg.edit(chat, mid, "جستجو لغو شد.")
+        return
+    kind, _, tid = data.partition(":")
+    if not tid or not chat:
+        return
+    if kind == "ssp":
+        r = _SEARCH.get(tid) or ss.track_by_id(tid)
+        if not r:
+            tg.edit(chat, mid, "این آهنگ دیگر در دسترس نیست. دوباره جستجو کن.")
+            return
+        _SEARCH[tid] = r
+        tg.edit(chat, mid, ss.confirm_text(r), tg.kb(ss.confirm_rows(tid)))
+    elif kind == "ssy":
+        tg.edit(chat, mid, "تأیید شد.")
+        # The same draft a Spotify link makes.
+        spotify_draft({"chat": {"id": chat}, "message_id": mid, "from": {"id": user}, "text": sp.track_url(tid)}, user)
+
+
+def is_search_callback(data):
+    return data == "ssn" or data.startswith("ssp:") or data.startswith("ssy:")
+
+
 def number_of(caption):
     import re
     m = re.search(r"(?:شماره|track|no)\s*[:：]\s*([0-9۰-۹]+)", caption or "", re.I)
@@ -384,6 +432,13 @@ def handle(msg, bot_id=None):
     if role is None:
         print("ignored a message from a user who is not allowed")
         return False
+    text = (msg.get("text") or "").strip()
+    if re.match(r"^/search(@\w+)?(\s|$)", text, re.I):
+        q = ss.query_of(text)
+        if not q:
+            reply(chat, mid, "بعد از /search اسم آهنگ را بنویس؛ مثلاً: /search ابی کیش")
+            return False
+        return spotify_search(msg, q)
     if admin.handle_update_message(msg, role, bot_id):
         return False
     media = audio_of(msg)
@@ -392,8 +447,10 @@ def handle(msg, bot_id=None):
             reply(chat, mid, "فقط فایل صوتی (MP3، M4A، FLAC یا OGG) پذیرفته می‌شود.")
         elif sp.find_link(msg.get("text") or ""):
             return spotify_draft(msg, sender)
+        elif ss.query_of(msg.get("text")):
+            return spotify_search(msg, ss.query_of(msg.get("text")))
         elif msg.get("text", "").strip():
-            reply(chat, mid, "برای افزودن آهنگ، فایل صوتی یا لینک اسپاتیفای آهنگ را بفرست. بقیهٔ کارها با دکمهٔ «منو» پایین صفحه است.")
+            reply(chat, mid, "برای افزودن آهنگ، فایل صوتی یا لینک اسپاتیفای آهنگ را بفرست، یا اسم آهنگ را برای جستجو. بقیهٔ کارها با /menu.")
         return False
     size = media.get("file_size") or 0
     if size > LIMIT:
@@ -627,6 +684,8 @@ def main():
                     role = role_of((cq.get("from") or {}).get("id"))
                     if role is None:
                         tg.answer(cq["id"])
+                    elif is_search_callback(cq.get("data") or ""):
+                        search_callback(cq)
                     else:
                         admin.handle_callback_query(cq, role)
                 except Exception as e:

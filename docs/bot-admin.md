@@ -30,6 +30,13 @@ name works too). There is no keyboard at the bottom of the chat any more: the
 bot sends `remove_keyboard` once per chat so the one older versions left
 there goes away.
 
+`/search <name>` (or just the name as a message) asks the Spotify Web API
+(`SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`) for the top five tracks and
+shows them as inline buttons; tapping one shows its details with Confirm /
+Cancel, and Confirm makes the same draft as a Spotify link (details and cover
+only; the bot then waits for the audio file). No audio is ever fetched from
+Spotify or any other site.
+
 | Button | What it does |
 |---|---|
 | افزودن آهنگ | How to add a song: send the audio, optionally a Spotify link first |
