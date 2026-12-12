@@ -66,14 +66,28 @@ class CatalogCovers(
             }
         }
         val running = inFlight.putIfAbsent(k.name, fresh)
-        return if (running != null) {
-            fresh.cancel()
-            running.await()
-        } else {
-            fresh.start()
-            fresh.await()
+        val job = if (running != null) { fresh.cancel(); running } else { fresh.start(); fresh }
+        // Everyone waiting for this picture is counted; when the last one
+        // goes away (its row scrolled off screen) the download is cancelled,
+        // also while it still waits for a slot (NetScheduler).
+        waiters.merge(k.name, 1, Int::plus)
+        try {
+            return job.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // The download was dropped by someone else while this caller still
+            // wants it: nothing now, it is asked for again on the next draw.
+            if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) return null
+            if (waiters[k.name] == 1 && job.isActive) {
+                job.cancel()
+                inFlight.remove(k.name, job)
+            }
+            throw e
+        } finally {
+            waiters.compute(k.name) { _, n -> if (n == null || n <= 1) null else n - 1 }
         }
     }
+
+    private val waiters = ConcurrentHashMap<String, Int>()
 
     fun inFlightCount(): Int = inFlight.size
 

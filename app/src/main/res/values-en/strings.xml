@@ -67,6 +67,7 @@
     <string name="player_equalizer">Equalizer</string>
     <string name="player_buffering">Loading</string>
     <string name="player_error">This song could not be played</string>
+    <string name="player_slow_net">Slow connection. The song may take a little longer, it keeps trying by itself.</string>
     <string name="player_error_network">Could not play. Check the internet connection.</string>
     <string name="player_queue_empty">Nothing in the queue</string>
     <string name="player_clear_upcoming">Clear upcoming</string>

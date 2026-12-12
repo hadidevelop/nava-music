@@ -67,6 +67,7 @@
     <string name="player_equalizer">اکولایزر</string>
     <string name="player_buffering">در حال بارگیری</string>
     <string name="player_error">این آهنگ پخش نشد</string>
+    <string name="player_slow_net">اینترنت کند است. آهنگ کمی دیرتر شروع می‌شود و خودش دوباره تلاش می‌کند.</string>
     <string name="player_error_network">پخش نشد. اتصال اینترنت را بررسی کن.</string>
     <string name="player_queue_empty">چیزی در صف نیست</string>
     <string name="player_clear_upcoming">پاک کردن بعدی‌ها</string>

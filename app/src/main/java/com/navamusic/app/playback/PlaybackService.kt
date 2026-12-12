@@ -56,7 +56,9 @@ class PlaybackService : MediaSessionService() {
         // song heard once plays again without the network.
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
             .setUserAgent(com.navamusic.app.net.Http.userAgent)
-            .setConnectTimeoutMs(6000)
+            // A blocked host should fail fast (the mirrors were already raced
+            // in MirrorDataSource); a slow but working one may take its time.
+            .setConnectTimeoutMs(5000)
             .setReadTimeoutMs(15000)
             .setAllowCrossProtocolRedirects(true)
         val upstream = androidx.media3.datasource.DefaultDataSource.Factory(this, MirrorDataSource.Factory(http))
@@ -66,13 +68,19 @@ class PlaybackService : MediaSessionService() {
             // One cached copy per song, whichever mirror it came from.
             .setCacheKeyFactory { spec -> spec.key ?: Mirrors.cacheKey(spec.uri.toString()) }
             .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        cacheFactory = cached
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(cached))
+            .setMediaSourceFactory(
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(cached)
+                    .setLoadErrorHandlingPolicy(NetPlayback.ErrorPolicy()),
+            )
+            .setLoadControl(NetPlayback.loadControl())
             .setAudioAttributes(attrs, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
+        prefetcher = NetPlayback.NextPrefetcher(scope, cached) { NetPlayback.mayReadAhead(this) }
         AudioEffects.attach(player.audioSessionId)
 
         val open = PendingIntent.getActivity(
@@ -112,8 +120,55 @@ class PlaybackService : MediaSessionService() {
         player.volume = 1f
     }
 
+    private lateinit var cacheFactory: androidx.media3.datasource.cache.CacheDataSource.Factory
+    private var prefetcher: NetPlayback.NextPrefetcher? = null
+    private var netFailures = 0
+    private var retryJob: Job? = null
+
+    // Slow networks (NetPlayback): other downloads wait while the song
+    // buffers; the next song is read ahead once this one is buffered; a
+    // network failure starts the song again by itself after a pause.
+    private fun onNetEvents(p: Player) {
+        val streamed = NetPlayback.isStreamed(p.currentMediaItem)
+        com.navamusic.app.net.Net.scheduler.setAudioBusy(streamed && p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
+        if (p.playbackState == Player.STATE_READY) {
+            netFailures = 0
+            NetPlayback.setRetrying(false)
+        }
+        if (!streamed || NetPlayback.fullyBuffered(p)) {
+            val next = p.nextMediaItemIndex
+            if (next != C.INDEX_UNSET) prefetcher?.prefetch(p.getMediaItemAt(next))
+        }
+    }
+
+    private fun onNetError(error: androidx.media3.common.PlaybackException) {
+        if (!NetPlayback.isNetworkError(error.errorCode) || !player.playWhenReady) return
+        netFailures++
+        val wait = NetPlayback.retryDelayMs(netFailures)
+        if (wait == null) {
+            NetPlayback.setRetrying(false)
+            return
+        }
+        NetPlayback.setRetrying(true)
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(wait)
+            if (player.playerError != null && player.playWhenReady) player.prepare()
+        }
+    }
+
     private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            onNetEvents(player)
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            onNetError(error)
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            prefetcher?.cancel()
+            netFailures = 0
             // The same song with its cover added (fillArtwork): nothing else changed.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId == lastMediaId) {
                 fillArtwork()
@@ -363,6 +418,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         saveQueue()
+        prefetcher?.cancel()
+        com.navamusic.app.net.Net.scheduler.setAudioBusy(false)
+        NetPlayback.setRetrying(false)
         scope.cancel()
         AudioEffects.release()
         session?.run {

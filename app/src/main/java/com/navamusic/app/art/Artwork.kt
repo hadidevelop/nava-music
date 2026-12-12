@@ -317,7 +317,11 @@ object Artwork {
         val running = inFlight[track]?.takeIf { it.isActive }
         val job = running ?: scope.async(Dispatchers.IO) {
             try {
-                lookupSlots.withPermit { lookup(track, artist, title, durationSec, album) }
+                // Through the app's download gate (NetScheduler): at most two
+                // cover jobs at a time, and none while a song buffers.
+                lookupSlots.withPermit {
+                    com.navamusic.app.net.Net.scheduler.run(com.navamusic.app.net.NetPriority.COVER) { lookup(track, artist, title, durationSec, album) }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -431,7 +435,6 @@ object Artwork {
     private val catalogDir by lazy { File(coverDir, "catalog") }
     private val covers by lazy { CatalogCovers(catalogDir, ::raceImage, ::shrinkForDisk) }
     private val disk = Dispatchers.IO.limitedParallelism(3)
-    private val downloads = kotlinx.coroutines.sync.Semaphore(4)
 
     suspend fun url(url: String, sizePx: Int): Bitmap? {
         if (url.isBlank() || isBlocked(url)) return null
@@ -477,13 +480,13 @@ object Artwork {
     @Volatile private var goodHost: String? = null
 
     // All sources at once (each a moment after the one before); the first
-    // real image wins. At most four pictures download at a time.
-    private suspend fun raceImage(urls: List<String>): ByteArray? = downloads.withPermit {
+    // real image wins. At most two cover jobs at a time (NetScheduler).
+    private suspend fun raceImage(urls: List<String>): ByteArray? = com.navamusic.app.net.Net.scheduler.run(com.navamusic.app.net.NetPriority.COVER) {
         val r = Mirrors.raceBest<ByteArray, ByteArray>(
             urls, 12_000, 0L,
             { Http.bytes(it, 4 * 1024 * 1024, 2500, 5000) },
             { b, _ -> if (isImage(b)) b else throw IOException("not an image") },
-        ) { _, _ -> false } ?: return@withPermit null
+        ) { _, _ -> false } ?: return@run null
         goodHost = r.second.split("/").take(3).joinToString("/") + "/"
         r.first
     }

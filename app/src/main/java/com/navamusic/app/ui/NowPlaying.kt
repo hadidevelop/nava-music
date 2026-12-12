@@ -321,22 +321,46 @@ fun HeartButton(isFav: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ErrorBanner(ui: PlayerUi, now: NowItem, onRetry: () -> Unit) {
-    AnimatedVisibility(ui.errorCode != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        val msg = when {
-            ui.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> R.string.player_error_network
+    // Slow or unstable internet is said quietly (the player keeps trying by
+    // itself, NetPlayback); only other failures read as an error.
+    val retrying by com.navamusic.app.playback.NetPlayback.retrying.collectAsState()
+    val waiting = ui.buffering && ui.playWhenReady
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting, ui.current?.mediaId) {
+        slow = false
+        if (waiting) {
+            kotlinx.coroutines.delay(SLOW_AFTER_MS)
+            slow = true
+        }
+    }
+    val network = com.navamusic.app.playback.NetPlayback.isNetworkError(ui.errorCode)
+    val state = when {
+        ui.errorCode != null && !network -> 2
+        ui.errorCode != null && retrying -> 1
+        ui.errorCode != null -> 3
+        slow -> 1
+        else -> 0
+    }
+    AnimatedVisibility(state != 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        val msg = when (state) {
+            1 -> R.string.player_slow_net
+            3 -> R.string.player_error_network
             else -> R.string.player_error
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.35f)).padding(start = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = if (state == 1) 0.22f else 0.35f)).padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NIcon(Ic.cloudOff, null, tint = OnArt, size = 20.dp)
+            NIcon(if (state == 1) Ic.history else Ic.cloudOff, null, tint = OnArtMuted, size = 20.dp)
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(msg), Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall, color = OnArt)
-            IconBtn(Ic.refresh, stringResource(R.string.action_retry), tint = OnArt, onClick = onRetry)
+            Text(stringResource(msg), Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall, color = if (state == 1) OnArtMuted else OnArt)
+            if (state != 1) IconBtn(Ic.refresh, stringResource(R.string.action_retry), tint = OnArt, onClick = onRetry)
+            else Spacer(Modifier.width(14.dp))
         }
     }
 }
+
+private const val SLOW_AFTER_MS = 4_000L
 
 // The seek bar drawn as sound bars. Playback is left to right in every
 // language (as media timelines are), dragging scrubs, a tap jumps.
