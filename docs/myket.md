@@ -49,8 +49,9 @@ the Myket build.
   specific; no superlatives ("best", "largest"), no keyword lists.
 - **Screenshots**: at least 3, taken inside the app, 9:16 portrait or 16:9,
   no borders, no cropping that hurts the content, nothing that mentions other
-  stores. 1080×1920 works; current ones are in `docs/screenshots/` (retake
-  them with the new name and icon).
+  stores. 1080×1920 works. The 1.4.0 ones are in `docs/store/screens/`
+  (1080×1920, taken on the CI emulator by `scripts/ci/store_screens.py`;
+  every CI run uploads fresh ones as the `store-screens` artifact).
 - **Cover / banner**: `docs/store/beato-cover-1024x500.png`. The video banner
   must be 16:9 landscape and is shown only when an Aparat video is set.
 - **Release notes (تغییرات بسته)**: mandatory for every upload, Persian and

@@ -283,9 +283,12 @@ def main():
     if tap("کتابخانه") and tap("آهنگ‌ها", wait=4):
         time.sleep(10)  # covers read from the files
         if tap(SONGS[0][0], wait=3, lowest=False):
-            # Open the player from the mini bar.
-            sh("input", "swipe", str(W // 2), str(int(H * 0.86)), str(W // 2), str(int(H * 0.25)), "400")
-            time.sleep(3)
+            # Open the player: tap the song in the mini bar (the lowest
+            # match), or drag the bar up when that does not open it.
+            tap(SONGS[0][0], wait=3, lowest=True)
+            if find("متن ترانه") is None:
+                sh("input", "swipe", str(W // 2), str(int(H * 0.82)), str(W // 2), str(int(H * 0.25)), "400")
+                time.sleep(3)
             shot("04-now-playing", "Now Playing")
             if tap("متن ترانه", wait=1):
                 time.sleep(9)  # a few lines into the synced lyrics
