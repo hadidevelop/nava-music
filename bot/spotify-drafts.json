@@ -1,33 +1,4 @@
 {
- "drafts": {
-  "69443e5c": {
-   "created": 1797071507,
-   "info": {
-    "album": "Miraghsidi baam",
-    "album_url": "https://open.spotify.com/album/5gqF269HZtaIzDUMDcgr1m",
-    "artists": [
-     "poobon",
-     "Behzad Leito",
-     "Isam"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c111cfb5adc039e322e2b11e48",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b27311cfb5adc039e322e2b11e48",
-    "duration_ms": 195500,
-    "explicit": true,
-    "id": "6yuFKGiSULqGs4kBchg8nE",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2026-12-09",
-    "spotify_url": "https://open.spotify.com/track/6yuFKGiSULqGs4kBchg8nE",
-    "title": "Miraghsidi baam",
-    "track_number": 1,
-    "year": 2026
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
