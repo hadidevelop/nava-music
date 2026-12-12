@@ -33,6 +33,21 @@
       "coverUrl": "media/hoomaan-bashe-boro.jpg",
       "genre": "Rap & Hip-Hop",
       "rev": "dd5dc6f591fea61e31f58c8abc551818076a82ee"
+    },
+    {
+      "id": "amir-tataloo-hassan-baba-jang-setiz",
+      "title": "Jang Setiz",
+      "artist": "Amir Tataloo & Hassan Baba",
+      "album": "Jang Setiz",
+      "audioUrl": "media/amir-tataloo-hassan-baba-jang-setiz.m4a",
+      "durationSec": 270,
+      "coverUrl": "media/amir-tataloo-hassan-baba-jang-setiz.jpg",
+      "lyricsUrl": "media/amir-tataloo-hassan-baba-jang-setiz.lrc",
+      "year": 2021,
+      "spotifyUrl": "https://open.spotify.com/track/4tubAIejzugXNrsRiVUMcW",
+      "trackNumber": 1,
+      "releaseDate": "2021-11-20",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -47,7 +62,7 @@
       ]
     }
   ],
-  "serial": 11,
+  "serial": 15,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
