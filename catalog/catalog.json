@@ -157,17 +157,6 @@
       "releaseDate": "2023-07-31",
       "lyricsSynced": true,
       "rev": "1f76ca010d6505a52b08693459e78e74a002b3d8"
-    },
-    {
-      "id": "amir-tataloo-amir-dva-marg",
-      "title": "Marg",
-      "artist": "Amir Tataloo & Amir Dva",
-      "album": "Marg",
-      "audioUrl": "media/amir-tataloo-amir-dva-marg.mp3",
-      "durationSec": 385,
-      "coverUrl": "media/amir-tataloo-amir-dva-marg.jpg",
-      "genre": "Pop",
-      "rev": "3ebf90d797882d684d6a6e33189e163a1eb68390"
     }
   ],
   "playlists": [],
@@ -182,7 +171,7 @@
       ]
     }
   ],
-  "serial": 70,
+  "serial": 71,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
