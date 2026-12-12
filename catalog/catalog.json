@@ -51,22 +51,6 @@
       "rev": "a5430551071ac84dbc5829d12970433bf5605be0"
     },
     {
-      "id": "tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi",
-      "title": "Ba Man Miraghsi (feat. Sami Beigi)",
-      "artist": "Tohi & Sami Beigi",
-      "album": "Ba Man Miraghsi (feat. Sami Beigi)",
-      "audioUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.m4a",
-      "durationSec": 182,
-      "coverUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.jpg",
-      "lyricsUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.lrc",
-      "year": 2015,
-      "spotifyUrl": "https://open.spotify.com/track/4GRCEbNhhgpHZOBMIyvFeJ",
-      "trackNumber": 1,
-      "releaseDate": "2015-11-18",
-      "lyricsSynced": true,
-      "rev": "42a17cb88ab400747c6c138487c05454110fc898"
-    },
-    {
       "id": "poobon-behzad-leito-isam-miraghsidi-baam",
       "title": "Miraghsidi baam",
       "artist": "poobon, Behzad Leito & Isam",
@@ -147,6 +131,22 @@
       "releaseDate": "2022-10-10",
       "lyricsSynced": true,
       "rev": "8fe9a456d5361e4ba723a658fea3e1f002fae9c1"
+    },
+    {
+      "id": "tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi",
+      "title": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "artist": "Tohi & Sami Beigi",
+      "album": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "audioUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.mp3",
+      "durationSec": 170,
+      "coverUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.jpg",
+      "lyricsUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.lrc",
+      "genre": "Pop & International Pop",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/4GRCEbNhhgpHZOBMIyvFeJ",
+      "trackNumber": 1,
+      "releaseDate": "2015-11-18",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -161,7 +161,7 @@
       ]
     }
   ],
-  "serial": 77,
+  "serial": 81,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
