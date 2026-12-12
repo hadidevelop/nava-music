@@ -7,6 +7,13 @@ results and copies every output file to <out-dir>.
 The benchmarks failing fails the job. The profile generator is a tool for
 updating app/src/main/baseline-prof.txt by hand, so its failure only warns.
 
+Each instrumentation run empties the benchmark's output folder on the device
+when it starts (androidx.benchmark Outputs), so the files are pulled after
+every run, each run into its own folder. The generator is called with
+includeInStartupProfile = true, which names its file
+<Class>_<test>-startup-prof.txt (baseline-prof.txt without it); both are
+looked for.
+
 usage: bench.py <app.apk> <benchmark.apk> <out-dir>
 """
 import glob
@@ -39,6 +46,16 @@ def make_song(path, seconds=31):
         w.setsampwidth(1)
         w.setframerate(8000)
         w.writeframes(bytes(128 + (i % 40) for i in range(8000 * seconds)))
+
+
+MEDIA = f"/sdcard/Android/media/{TEST_PKG}"
+
+
+def pull(cls):
+    dest = os.path.join(OUT, cls)
+    os.makedirs(dest, exist_ok=True)
+    out = adb("pull", MEDIA, dest, timeout=300).strip().splitlines()
+    print(f"pull {cls}:", out[-1] if out else "")
 
 
 def instrument(cls, timeout):
@@ -75,10 +92,9 @@ def main():
         adb("shell", "pm", "grant", PKG, perm)
 
     bench_ok = instrument("StartupBenchmark", 2400)
+    pull("StartupBenchmark")
     profile_ok = instrument("BaselineProfileGenerator", 1500)
-
-    media = f"/sdcard/Android/media/{TEST_PKG}"
-    adb("pull", media, OUT, timeout=300)
+    pull("BaselineProfileGenerator")
 
     for path in glob.glob(os.path.join(OUT, "**", "*benchmarkData.json"), recursive=True):
         with open(path) as f:
@@ -90,7 +106,9 @@ def main():
                 print(f"  {b['name']}: {name} median {m.get('median'):.1f} min {m.get('minimum'):.1f} max {m.get('maximum'):.1f}")
             for name, m in b.get("sampledMetrics", {}).items():
                 print(f"  {b['name']}: {name} P50 {m.get('P50', 0):.1f} P90 {m.get('P90', 0):.1f} P99 {m.get('P99', 0):.1f}")
-    profiles = glob.glob(os.path.join(OUT, "**", "*-baseline-prof*.txt"), recursive=True)
+    profiles = sorted(
+        p for pattern in ("*-baseline-prof*.txt", "*-startup-prof*.txt")
+        for p in glob.glob(os.path.join(OUT, "**", pattern), recursive=True))
     for p in profiles:
         print("profile:", p, sum(1 for _ in open(p)), "lines")
     if not profile_ok or not profiles:
