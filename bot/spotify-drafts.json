@@ -1,4 +1,32 @@
 {
- "drafts": {},
+ "drafts": {
+  "547ebda4": {
+   "created": 1797104304,
+   "info": {
+    "album": "Toonel, Vol. 2",
+    "album_url": "https://open.spotify.com/album/5IXVAT87NDNGoqvMvVT1cZ",
+    "artists": [
+     "Mehrad Hidden",
+     "Saman Wilson"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c11b8f5fc3ebb30ac5c86571fd",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b2731b8f5fc3ebb30ac5c86571fd",
+    "duration_ms": 330370,
+    "explicit": false,
+    "id": "1maVCGK92li56l7MtsCNpE",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2020-08-08",
+    "spotify_url": "https://open.spotify.com/track/1maVCGK92li56l7MtsCNpE",
+    "title": "Siyah",
+    "track_number": 4,
+    "year": 2020
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
