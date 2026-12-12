@@ -34,6 +34,7 @@ object Nava {
     fun init(app: Application) {
         this.app = app
         Settings.init(app)
+        initListSorts(app)
         com.navamusic.app.art.Artwork.init(app)
         com.navamusic.app.power.PowerSaver.init(app)
         com.navamusic.app.mood.Moods.init(app)
@@ -50,6 +51,20 @@ object Nava {
             }
         })
     }
+
+    // Sort choices of the lists with a sort menu (DataStore). Read on IO from
+    // here, so the value is there before the first list is drawn.
+    lateinit var listSorts: com.navamusic.app.data.ListSortStore
+        private set
+
+    @Synchronized
+    private fun initListSorts(app: Application) {
+        val file = java.io.File(app.filesDir, "datastore/list_sorts.txt")
+        if (::listSorts.isInitialized && listSortsFile == file) return
+        listSortsFile = file
+        listSorts = com.navamusic.app.data.ListSortStore(file, readNow = android.os.Build.FINGERPRINT == "robolectric")
+    }
+    private var listSortsFile: java.io.File? = null
 
     val db: NavaDatabase by lazy { NavaDatabase.create(app) }
     val library: Library by lazy { Library(app, scope) }

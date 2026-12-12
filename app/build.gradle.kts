@@ -158,6 +158,8 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.1.0")
     implementation("androidx.paging:paging-runtime-ktx:3.5.3")
     implementation("androidx.paging:paging-compose:3.5.3")
+    // Sort choices of the lists (plain DataStore, no Preferences/protobuf).
+    implementation("androidx.datastore:datastore-core:1.3.0")
     // Backdrop blur for the glass bars (RenderEffect on Android 12+, tinted fallback below).
     implementation("dev.chrisbanes.haze:haze-android:1.7.3")
 

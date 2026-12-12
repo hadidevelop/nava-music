@@ -36,10 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import com.navamusic.app.Nava
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,7 +128,9 @@ private fun LibRow(icon: Int, label: String, last: Boolean = false, onClick: () 
 @Composable
 fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit = {}) {
     val lib by vm.library.collectAsState()
-    var sort by rememberSaveable { mutableStateOf(LibraryGrouping.SongSort.TITLE) }
+    // Saved sort (DataStore); null only for the moment before the file was read.
+    val savedSorts by Nava.listSorts.flow.collectAsState()
+    val sort = savedSorts?.let { com.navamusic.app.data.ListSorts.songSort(it) }
     var sortMenu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(libTabLabel(tab), { vm.nav.back() }, Modifier.statusBarsPadding()) {
@@ -144,7 +146,7 @@ fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit,
                     ).forEach { (s, label) ->
                         DropdownMenuItem(
                             text = { Text(stringResource(label)) },
-                            onClick = { sort = s; sortMenu = false },
+                            onClick = { Nava.listSorts.set(com.navamusic.app.data.ListSorts.PHONE_SONGS, s.name); sortMenu = false },
                             leadingIcon = { if (s == sort) NIcon(Ic.check, null, size = 20.dp) else Spacer(Modifier.size(20.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
@@ -158,7 +160,7 @@ fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit,
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                LibTab.SONGS -> SongsTab(vm, lib.songs, sort, onMore)
+                LibTab.SONGS -> if (sort != null) SongsTab(vm, lib.songs, sort, onMore)
                 LibTab.ALBUMS -> AlbumsTab(vm, lib.albums)
                 LibTab.ARTISTS -> ArtistsTab(vm, lib.artists)
                 LibTab.DOWNLOADS -> DownloadsTab(vm, onItemMore)
