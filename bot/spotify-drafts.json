@@ -1,33 +1,4 @@
 {
- "drafts": {
-  "bc159987": {
-   "created": 1797102925,
-   "info": {
-    "album": "Khakestari",
-    "album_url": "https://open.spotify.com/album/5BGGGH6HA4VrjAoIgJcHxC",
-    "artists": [
-     "Behzad Leito",
-     "Alireza Jj",
-     "Sijal"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c160e98379dd3b9e57ae601d8d",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b27360e98379dd3b9e57ae601d8d",
-    "duration_ms": 225122,
-    "explicit": true,
-    "id": "0Z6k3IM5yzUVReWixzOajN",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2014-10-10",
-    "spotify_url": "https://open.spotify.com/track/0Z6k3IM5yzUVReWixzOajN",
-    "title": "Naab",
-    "track_number": 6,
-    "year": 2014
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
