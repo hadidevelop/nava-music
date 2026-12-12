@@ -355,49 +355,34 @@ private fun AboutSheet(onDismiss: () -> Unit) {
     }
 }
 
-// The last thing in Settings: a glass card of the same even tint as the
-// rest of the app's glass (no rim, no sheen), with the outline of Iran in
-// the theme's text color and the dedication written in its widest open
-// part. The emoji in it are drawn a little smaller than the words.
+// The last thing in Settings: a small, quiet footer, centered and muted
+// like an app's version line. A tiny outline of Iran, the dedication on
+// one line (the heart a little smaller than the words) and the version.
 @Composable
 private fun IranFooter(modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onBackground
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     val text = stringResource(R.string.footer_made_for_iran)
-    // Relative to the fitted size, so the emoji shrink with the words.
-    val shaped = remember(text) { smallEmoji(text, androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Em)) }
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.TopCenter,
+    val shaped = remember(text) { smallEmoji(text, androidx.compose.ui.unit.TextUnit(0.85f, androidx.compose.ui.unit.TextUnitType.Em)) }
+    androidx.compose.foundation.layout.Column(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val w = maxWidth.coerceAtMost(340.dp)
-        // The drawing is 890 x 805; the text sits in the widest open part.
-        val h = w * (805f / 890f)
-        Box(Modifier.size(w, h)) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.fillMaxSize(),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
-            )
-            Box(
-                // absolute: the map is not mirrored in right-to-left layouts.
-                Modifier.size(w * 0.62f, h * 0.23f).align(androidx.compose.ui.AbsoluteAlignment.TopLeft)
-                    .absoluteOffset(x = w * (0.456f - 0.31f), y = h * (0.363f - 0.115f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    shaped, Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.titleSmall, color = ink,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 2, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                        minFontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        maxFontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    ),
-                )
-            }
-        }
+        // The drawing is 890 x 805, an even-odd ring: at this size a thin line.
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.size(24.dp, 22.dp),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(muted),
+        )
+        Text(
+            shaped, Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)),
+            color = muted, maxLines = 1, softWrap = false,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            stringResource(R.string.about_version, localDigits(com.navamusic.app.BuildConfig.VERSION_NAME)), Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp)),
+            color = muted, maxLines = 1,
+        )
     }
 }
 
