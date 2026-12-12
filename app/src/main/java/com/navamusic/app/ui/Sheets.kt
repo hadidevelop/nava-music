@@ -269,12 +269,16 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
     val context = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val song = now.song
-        if (uri != null && song != null) scope.launch {
-            val ok = Nava.lyrics.import(song, uri)
-            vm.toast(res.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
-        }
+    // Lyrics for this song, phone or catalog: add, or change and remove.
+    val lyricsTarget = lyricsTargetOf(now)
+    var editLyrics by remember { mutableStateOf(false) }
+    val version by Nava.lyrics.version.collectAsState()
+    val hasOwnLyrics by androidx.compose.runtime.produceState(false, lyricsTarget, version) {
+        value = lyricsTarget != null && Nava.lyrics.userText(lyricsTarget) != null
+    }
+    if (editLyrics && lyricsTarget != null) {
+        LyricsEditorSheet(vm, lyricsTarget, now.art, now.title, now.subtitle, onDismiss)
+        return
     }
     val playerCoverOrigin by androidx.compose.runtime.produceState<com.navamusic.app.art.CoverReport.Origin?>(null, now.song?.id) {
         value = now.song?.let { com.navamusic.app.art.Artwork.songCoverOrigin(it) }
@@ -289,14 +293,19 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
             if (!LibraryGrouping.isUnknown(song.artist)) MenuRow(Ic.person, stringResource(R.string.action_go_artist)) {
                 onDismiss(); onCollapse(); vm.nav.push(Screen.ArtistDetail(LibraryGrouping.primaryArtist(song.artist)))
             }
-            MenuRow(Ic.file, stringResource(R.string.action_import_lyrics)) {
-                onDismiss(); picker.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
-            }
             if (com.navamusic.app.art.CoverReport.canReport(false, playerCoverOrigin)) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
                 Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(song) }
                 vm.toast(res.getString(R.string.cover_reported)); onDismiss()
             }
         }
+        if (now.catalog != null) {
+            val liked by vm.catalogLikedSet.collectAsState()
+            val fav = now.catalog.id in liked
+            MenuRow(if (fav) Ic.heartFilled else Ic.heart, stringResource(if (fav) R.string.action_favorite_remove else R.string.action_favorite_add)) {
+                vm.toggleCatalogLike(now.catalog); onDismiss()
+            }
+        }
+        if (lyricsTarget != null) MenuRow(Ic.file, stringResource(if (hasOwnLyrics) R.string.action_edit_lyrics else R.string.action_add_lyrics)) { editLyrics = true }
         // Catalog songs: no "wrong cover" (the owner published that cover).
         MenuRow(Ic.sleep, stringResource(R.string.player_sleep)) { onDismiss(); onSleep() }
         MenuRow(Ic.speed, stringResource(R.string.player_speed)) { onDismiss(); onSpeed() }

@@ -225,6 +225,15 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
         MoodPickSheet(com.navamusic.app.mood.Moods.ref(item), com.navamusic.app.mood.Moods.of(item), onDismiss)
         return
     }
+    var editLyrics by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (editLyrics) {
+        LyricsEditorSheet(vm, com.navamusic.app.lyrics.LyricsTarget(catalogId = item.id), catalogArt(item), item.title, item.artist, onDismiss)
+        return
+    }
+    val lyricsVersion by Nava.lyrics.version.collectAsState()
+    val hasOwnLyrics by androidx.compose.runtime.produceState(false, item.id, lyricsVersion) {
+        value = Nava.lyrics.userText(com.navamusic.app.lyrics.LyricsTarget(catalogId = item.id)) != null
+    }
     NavaSheet(onDismiss) {
         SheetHeader(catalogArt(item), item.title, item.artist)
         MenuRow(Ic.playNext, stringResource(R.string.action_play_next)) {
@@ -248,6 +257,7 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
                 Nava.downloads.start(item); vm.toast(res.getString(R.string.nava_download_started)); onDismiss()
             }
         }
+        MenuRow(Ic.file, stringResource(if (hasOwnLyrics) R.string.action_edit_lyrics else R.string.action_add_lyrics)) { editLyrics = true }
         if (com.navamusic.app.catalog.Categorization.enabled) MenuRow(Ic.wave, stringResource(R.string.mood_pick_title)) { pickMood = true }
         // No "wrong cover" here: catalog covers are the owner's (see CoverReport).
     }

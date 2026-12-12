@@ -1,7 +1,5 @@
 package com.navamusic.app.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -25,14 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -55,7 +51,6 @@ import com.navamusic.app.R
 import com.navamusic.app.lyrics.LyricLine
 import com.navamusic.app.lyrics.Lyrics
 import com.navamusic.app.playback.PlayerUi
-import kotlinx.coroutines.launch
 
 private val White = Color.White
 private val Dim = Color.White.copy(alpha = 0.38f)
@@ -63,27 +58,21 @@ private val Dim = Color.White.copy(alpha = 0.38f)
 @Composable
 fun LyricsPane(vm: MainViewModel, ui: PlayerUi, now: NowItem, modifier: Modifier) {
     val song = now.song
-    val context = LocalContext.current
-    val res = androidx.compose.ui.platform.LocalResources.current
-    val scope = rememberCoroutineScope()
-    var reload by remember { mutableIntStateOf(0) }
     val cat = now.catalog
+    // The owner's lyrics file of a catalog song (lyricsUrl) is read unless the
+    // remote config turns catalog lyrics off; the user's own always show.
     val catalogLyrics = Nava.config.flag("lyrics")
-    val loaded by produceState<Pair<Boolean, Lyrics?>>(false to null, song?.id, cat?.id, cat?.lyricsUrl, reload) {
+    val version by Nava.lyrics.version.collectAsState()
+    val loaded by produceState<Pair<Boolean, Lyrics?>>(false to null, song?.id, cat?.id, cat?.lyricsUrl, version) {
         value = false to null
         value = true to when {
             song != null -> Nava.lyrics.load(song)
-            cat != null && catalogLyrics -> Nava.lyrics.loadCatalog(cat)
+            cat != null -> Nava.lyrics.loadCatalog(cat, ownersToo = catalogLyrics)
             else -> null
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && song != null) scope.launch {
-            val ok = Nava.lyrics.import(song, uri)
-            vm.toast(res.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
-            reload++
-        }
-    }
+    var editing by remember { mutableStateOf(false) }
+    val target = lyricsTargetOf(now)
     val (done, lyrics) = loaded
     Box(modifier) {
         when {
@@ -99,13 +88,14 @@ fun LyricsPane(vm: MainViewModel, ui: PlayerUi, now: NowItem, modifier: Modifier
                 EmptyState(
                     Ic.lyrics,
                     stringResource(R.string.player_no_lyrics),
-                    stringResource(R.string.player_no_lyrics_hint),
-                    action = if (song != null) stringResource(R.string.action_import_lyrics) else null,
-                    onAction = { picker.launch(arrayOf("text/*", "application/octet-stream", "*/*")) },
+                    stringResource(if (cat != null) R.string.player_no_lyrics_hint_catalog else R.string.player_no_lyrics_hint),
+                    action = if (target != null) stringResource(R.string.action_add_lyrics) else null,
+                    onAction = { editing = true },
                 )
             }
         }
     }
+    if (editing && target != null) LyricsEditorSheet(vm, target, now.art, now.title, now.subtitle) { editing = false }
 }
 
 // Lines scroll to keep the sung one a third of the way down; it is drawn

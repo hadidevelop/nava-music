@@ -49,7 +49,6 @@
     <string name="action_grant">Allow access</string>
     <string name="action_back">Back</string>
     <string name="action_more">More options</string>
-    <string name="action_import_lyrics">Add a lyrics file</string>
     <string name="action_save_device">Save to phone</string>
     <string name="action_remove_from_playlist">Remove from this playlist</string>
     <string name="playlist_new">New playlist</string>
@@ -62,7 +61,7 @@
     <string name="player_up_next">Up next</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_no_lyrics">No lyrics for this song</string>
-    <string name="player_no_lyrics_hint">Lyrics show here when an .lrc file sits next to the song or the file carries them. You can also add a lyrics file.</string>
+    <string name="player_no_lyrics_hint">Lyrics show up here when an .lrc file with the same name sits next to the song. You can also add them yourself.</string>
     <string name="player_sleep">Sleep timer</string>
     <string name="player_speed">Playback speed</string>
     <string name="player_equalizer">Equalizer</string>
@@ -156,7 +155,6 @@
     <string name="empty_folder">No songs here</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>
-    <string name="lyrics_imported">Lyrics added</string>
     <string name="lyrics_import_failed">That file is not lyrics</string>
     <string name="queue_added">Added to queue</string>
     <string name="queue_next">Plays next</string>
@@ -263,4 +261,18 @@
     <string name="mood_empty">No songs with this mood yet</string>
     <string name="mood_pick_title">Mood</string>
     <string name="mood_auto">Automatic</string>
+    <string name="player_no_lyrics_hint_catalog">No lyrics have been published for this song yet. If you have them, you can add them yourself.</string>
+    <string name="action_add_lyrics">Add lyrics</string>
+    <string name="action_edit_lyrics">Edit lyrics</string>
+    <string name="lyrics_add_title">Add lyrics</string>
+    <string name="lyrics_edit_title">Edit lyrics</string>
+    <string name="lyrics_add_body">Paste the words here or pick an .lrc or .txt file. An LRC file follows the song line by line, plain text is shown in full. The lyrics stay on this phone only.</string>
+    <string name="lyrics_paste_hint">Lyrics</string>
+    <string name="lyrics_kind_synced">Timed, follows the song</string>
+    <string name="lyrics_kind_plain">Plain text, not timed</string>
+    <string name="lyrics_pick_file">Pick an .lrc or .txt file</string>
+    <string name="lyrics_remove">Remove the lyrics you added</string>
+    <string name="lyrics_remove_confirm">Remove the lyrics you added to this song?</string>
+    <string name="lyrics_removed">Lyrics removed</string>
+    <string name="lyrics_saved">Lyrics saved</string>
 </resources>

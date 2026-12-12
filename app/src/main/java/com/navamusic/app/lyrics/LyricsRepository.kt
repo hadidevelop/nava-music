@@ -66,16 +66,77 @@ class LyricsRepository(private val context: Context) {
     }.getOrNull()
 
     // A lyrics file the user chose for the song (from the player).
-    suspend fun import(song: Song, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+    suspend fun import(song: Song, uri: Uri): Boolean {
+        val text = readFile(uri) ?: return false
+        return save(LyricsTarget(songId = song.id), text)
+    }
+
+    // ---- lyrics the user adds (phone and catalog songs, 1.5.2) ----
+
+    // Goes up when the user's lyrics change, so the lyrics view reloads.
+    private val versionState = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val version: kotlinx.coroutines.flow.StateFlow<Int> = versionState
+
+    // The text of an .lrc or .txt file the user picked, or null when it is
+    // too big or not text.
+    suspend fun readFile(uri: Uri): String? = withContext(Dispatchers.IO) {
         val bytes = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        }.getOrNull() ?: return@withContext false
-        if (bytes.size > 1024 * 1024) return@withContext false
-        val text = decode(bytes)
-        if (LrcParser.parse(text) == null) return@withContext false
-        Nava.db.dao().putLyrics(LyricsEntity(song.id, text))
-        cache.remove(song.id)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > LyricsInput.MAX_BYTES) return@use null
+                }
+                out.toByteArray()
+            }
+        }.getOrNull() ?: return@withContext null
+        LyricsInput.text(bytes, ::decode)
+    }
+
+    // The user's own lyrics for a song, as typed or picked (null: none).
+    suspend fun userText(t: LyricsTarget): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            when {
+                t.songId != null -> Nava.db.dao().lyrics(t.songId)
+                t.catalogId != null -> Nava.db.dao().catalogLyrics(t.catalogId)
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    // Saves pasted or picked lyrics: synced when the text has LRC time tags,
+    // plain scrolling text otherwise. False when there is nothing to show.
+    suspend fun save(t: LyricsTarget, raw: String): Boolean = withContext(Dispatchers.IO) {
+        val text = LyricsInput.clean(raw) ?: return@withContext false
+        val dao = Nava.db.dao()
+        when {
+            t.songId != null -> dao.putLyrics(LyricsEntity(t.songId, text))
+            t.catalogId != null -> dao.putCatalogLyrics(com.navamusic.app.db.CatalogLyricsEntity(t.catalogId, text, System.currentTimeMillis()))
+            else -> return@withContext false
+        }
+        forget(t)
         true
+    }
+
+    suspend fun remove(t: LyricsTarget) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                when {
+                    t.songId != null -> Nava.db.dao().removeLyrics(t.songId)
+                    t.catalogId != null -> Nava.db.dao().removeCatalogLyrics(t.catalogId)
+                }
+            }
+        }
+        forget(t)
+    }
+
+    private fun forget(t: LyricsTarget) {
+        t.songId?.let { cache.remove(it) }
+        t.catalogId?.let { id -> catalogCache.snapshot().keys.filter { it.startsWith("$id|") }.forEach { catalogCache.remove(it) } }
+        versionState.value = versionState.value + 1
     }
 
     // ---- lyrics the owner publishes with a Nava song ----
@@ -85,7 +146,10 @@ class LyricsRepository(private val context: Context) {
     // From the phone's copy when there is one, otherwise through the mirrors
     // (raced; a filtered host costs nothing when another answers). Saved for
     // offline use. Null when there are none or no mirror answered.
-    suspend fun loadCatalog(item: com.navamusic.app.catalog.CatalogItem): Lyrics? {
+    suspend fun loadCatalog(item: com.navamusic.app.catalog.CatalogItem, ownersToo: Boolean = true): Lyrics? {
+        // The user's own lyrics for this song win over the owner's file.
+        userText(LyricsTarget(catalogId = item.id))?.let { LrcParser.parse(it) }?.let { return it }
+        if (!ownersToo) return null
         val url = item.lyricsUrl ?: return null
         val key = item.id + "|" + url
         catalogCache.get(key)?.let { return it.lyrics }

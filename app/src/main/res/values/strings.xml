@@ -49,7 +49,6 @@
     <string name="action_grant">اجازه بده</string>
     <string name="action_back">بازگشت</string>
     <string name="action_more">گزینه‌های بیشتر</string>
-    <string name="action_import_lyrics">افزودن فایل متن ترانه</string>
     <string name="action_save_device">ذخیره در گوشی</string>
     <string name="action_remove_from_playlist">برداشتن از این پلی‌لیست</string>
     <string name="playlist_new">پلی‌لیست تازه</string>
@@ -62,7 +61,7 @@
     <string name="player_up_next">بعدی‌ها</string>
     <string name="player_lyrics">متن ترانه</string>
     <string name="player_no_lyrics">متنی برای این آهنگ نیست</string>
-    <string name="player_no_lyrics_hint">اگر کنار آهنگ فایل ‎.lrc‎ باشد، این‌جا می‌آید. خودت هم می‌توانی اضافه‌اش کنی.</string>
+    <string name="player_no_lyrics_hint">اگر کنار فایل آهنگ یک فایل ‎.lrc‎ هم‌نام باشد، متن خودش این‌جا می‌آید. می‌توانی متن را خودت هم اضافه کنی.</string>
     <string name="player_sleep">زمان‌سنج خواب</string>
     <string name="player_speed">سرعت پخش</string>
     <string name="player_equalizer">اکولایزر</string>
@@ -158,7 +157,6 @@
     <string name="empty_folder">این‌جا آهنگی نیست</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="unknown_album">آلبوم ناشناس</string>
-    <string name="lyrics_imported">متن ترانه اضافه شد</string>
     <string name="lyrics_import_failed">این فایل متن ترانه نبود</string>
     <string name="queue_added">به صف اضافه شد</string>
     <string name="queue_next">بعد از این آهنگ پخش می‌شود</string>
@@ -265,4 +263,18 @@
     <string name="mood_empty">هنوز آهنگی با این حال‌وهوا نیست</string>
     <string name="mood_pick_title">حال‌وهوا</string>
     <string name="mood_auto">خودکار</string>
+    <string name="player_no_lyrics_hint_catalog">هنوز متنی برای این آهنگ منتشر نشده. اگر متنش را داری، می‌توانی خودت اضافه‌اش کنی.</string>
+    <string name="action_add_lyrics">افزودن متن</string>
+    <string name="action_edit_lyrics">ویرایش متن ترانه</string>
+    <string name="lyrics_add_title">افزودن متن ترانه</string>
+    <string name="lyrics_edit_title">ویرایش متن ترانه</string>
+    <string name="lyrics_add_body">متن را این‌جا بچسبان یا یک فایل ‎.lrc‎ یا ‎.txt‎ انتخاب کن. فایل LRC خط به خط همراه آهنگ جلو می‌رود و متن ساده کامل نشان داده می‌شود. متن فقط روی همین گوشی می‌ماند.</string>
+    <string name="lyrics_paste_hint">متن ترانه</string>
+    <string name="lyrics_kind_synced">زمان‌بندی دارد و همراه آهنگ جلو می‌رود</string>
+    <string name="lyrics_kind_plain">متن ساده، بدون زمان‌بندی</string>
+    <string name="lyrics_pick_file">انتخاب فایل ‎.lrc‎ یا ‎.txt‎</string>
+    <string name="lyrics_remove">حذف متنی که اضافه کردی</string>
+    <string name="lyrics_remove_confirm">متنی که برای این آهنگ اضافه کردی حذف شود؟</string>
+    <string name="lyrics_removed">متن ترانه حذف شد</string>
+    <string name="lyrics_saved">متن ترانه ذخیره شد</string>
 </resources>
