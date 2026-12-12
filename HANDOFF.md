@@ -181,11 +181,12 @@ v1.3.0 and v1.4.0 are released. The Telegram bot commits to main all the time ("
 - Older release notes (v1.2.0 to v1.4.0) keep the names of their time on purpose.
 
 ## Branch mood-tuning (push only after v1.5.0 is released)
-- 779f99e Bot: «حال‌وهوا» button on a song's card (smd:/smv: callbacks): five moods or «خودکار»
+Rebased onto wip-1.5.0 4bb96b4 (the macrobenchmark fix); before that fa11dac, a8e3283 on 427271a, and 779f99e, fb45ee3 on b46ab0b.
+- 955753b Bot: «حال‌وهوا» button on a song's card (smd:/smv: callbacks): five moods or «خودکار»
   (takes the catalog `mood` field off, catalogops.clear_mood), summary and confirm like the other
   song edits, undoable, editors allowed. Tests in test_admin.py (test_mood_button,
   test_mood_button_for_editors_and_bad_values) and test_mood.py. docs/bot-admin.md.
-- The commit after 779f99e ("Mood thresholds: ..."): thresholds retuned in MoodScoring.fromAudio / decide, reasoning in
+- 622c4df ("Mood thresholds: ..."): thresholds retuned in MoodScoring.fromAudio / decide, reasoning in
   docs/mood-tuning.md, new cases in MoodScoringTest. Only raw features are cached, so the new numbers
   apply without measuring again. Not checked on a real library. No on-device model (see the doc).
 
