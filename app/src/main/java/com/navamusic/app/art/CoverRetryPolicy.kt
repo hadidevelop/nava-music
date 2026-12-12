@@ -18,11 +18,19 @@ object CoverRetryPolicy {
     }
 
     // networkChangedMs: when the phone last got a (different) connection.
-    fun shouldTry(m: Miss?, nowMs: Long, networkChangedMs: Long): Boolean {
+    // routeChangedMs: when a VPN last came on or went off. The way out to the
+    // internet changed (an exit abroad, or back to an Iranian network), so the
+    // sources that answer are not the same any more: even a song that every
+    // source answered "not found" for is asked once more, if that answer is at
+    // least ROUTE_RETRY_MIN_MS old (a VPN that flaps does not cause a storm).
+    fun shouldTry(m: Miss?, nowMs: Long, networkChangedMs: Long, routeChangedMs: Long = 0L): Boolean {
         if (m == null) return true
         if (!m.allAnswered && networkChangedMs > m.lastTryMs) return true
+        if (m.allAnswered && routeChangedMs > m.lastTryMs && nowMs - m.lastTryMs >= ROUTE_RETRY_MIN_MS) return true
         return nowMs - m.lastTryMs >= delayMs(m)
     }
+
+    const val ROUTE_RETRY_MIN_MS = 2 * 60_000L
 
     fun encode(m: Miss) = "${m.attempts},${if (m.allAnswered) 1 else 0},${m.lastTryMs}"
 

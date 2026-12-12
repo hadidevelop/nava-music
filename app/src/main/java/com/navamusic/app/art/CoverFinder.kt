@@ -44,7 +44,7 @@ object CoverFinder {
             })
             add(Source("index") { _, _ -> CoverSearchJson.indexCandidates(coverIndex()) })
             CoverSearchJson.wordpressSites.forEach { host ->
-                add(Source(host) { a, t -> CoverSearchJson.wordpress(Http.text(CoverSearchJson.wordpressUrl(host, a, t), connectMs = 2000, readMs = 3000), host) })
+                add(Source(host) { a, t -> CoverSearchJson.wordpress(CoverSearchJson.wordpressAnswer(Http.text(CoverSearchJson.wordpressUrl(host, a, t), connectMs = 2000, readMs = 3000)), host) })
             }
             // Spotify: the Web API when the build has credentials, otherwise
             // only Spotify links already known to the catalog or the index.
@@ -89,9 +89,27 @@ object CoverFinder {
         else -> name
     }
 
+    // The sources asked for one song. Iran-reachable and global sources are
+    // always asked together, whatever the network (with or without a VPN, in
+    // Iran or abroad): there is no guess about where the phone is, the race
+    // decides. Only the remote config can turn a group off. The Spotify search
+    // needs build credentials; without them it would "answer" nothing at once
+    // and make a miss look like "every source said not found".
+    fun activeSources(names: List<String>, sourceOn: (String) -> Boolean, spotifyApi: Boolean): List<String> =
+        names.filter { n ->
+            when {
+                n == "catalog" -> true
+                n == "spotify" && !spotifyApi -> false
+                else -> sourceOn(group(n))
+            }
+        }
+
+    fun sourceNames(): List<String> = sources.map { it.name }
+
     suspend fun find(artist: String, title: String, durationSec: Int, album: String): Result {
         val cfg = Nava.config
-        val active = sources.filter { it.name == "catalog" || cfg.coverSourceOn(group(it.name)) }
+        val keep = activeSources(sources.map { it.name }, cfg::coverSourceOn, Spotify.hasCredentials).toSet()
+        val active = sources.filter { it.name in keep }
         val n = active.size
         val done = arrayOfNulls<List<CoverMatch.Candidate>>(n)
         val finished = BooleanArray(n)

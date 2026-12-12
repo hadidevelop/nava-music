@@ -128,10 +128,11 @@ class CoverStore(private val dir: File) {
         find: suspend () -> Found,
         fetch: (String) -> ByteArray,
         encode: (ByteArray) -> ByteArray = { it },
+        routeChangedMs: Long = 0L,
     ): Result {
         cached(track)?.let { return Result(it, null) }
         val old = miss(track)
-        if (!CoverRetryPolicy.shouldTry(old, nowMs, networkChangedMs)) return Result(null, old)
+        if (!CoverRetryPolicy.shouldTry(old, nowMs, networkChangedMs, routeChangedMs)) return Result(null, old)
         val found = find()
         val blocked = blocked(track)
         for (url in found.urls) {
@@ -141,7 +142,12 @@ class CoverStore(private val dir: File) {
             remember(track, url)
             return Result(f, null)
         }
-        val miss = CoverRetryPolicy.Miss((old?.attempts ?: 0) + 1, nowMs, found.allAnswered && found.urls.isEmpty())
+        // "Not found" only when every source really answered and none had the
+        // song. A source that could not be reached, or matching pictures that
+        // could not be downloaded, is a network failure: short backoff.
+        val notFound = found.allAnswered && found.urls.isEmpty()
+        val attempts = if (old != null && old.allAnswered == notFound) old.attempts + 1 else 1
+        val miss = CoverRetryPolicy.Miss(attempts, nowMs, notFound)
         write(track, MISS + CoverRetryPolicy.encode(miss))
         return Result(null, miss)
     }

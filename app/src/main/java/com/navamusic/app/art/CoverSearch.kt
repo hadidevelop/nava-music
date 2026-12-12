@@ -75,6 +75,15 @@ object CoverSearchJson {
         "https://$host/wp-json/wp/v2/posts?per_page=10&_fields=title,link,yoast_head_json.og_image&search=" +
             URLEncoder.encode("$artist $title".trim(), "UTF-8")
 
+    // A real WordPress REST answer is a JSON array. A site that refuses an
+    // address abroad (or a filter page inside Iran) often answers 200 with an
+    // HTML page instead; that is "could not ask", never "no such song", so it
+    // must not become a long-lived "not found".
+    fun wordpressAnswer(text: String): String {
+        if (!text.trimStart().startsWith("[")) throw java.io.IOException("not a WordPress answer")
+        return text
+    }
+
     private val entity = Regex("&#(\\d+);|&(amp|quot|lt|gt|nbsp);")
     fun unescape(s: String): String = entity.replace(s) { m ->
         m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: when (m.groupValues[2]) {

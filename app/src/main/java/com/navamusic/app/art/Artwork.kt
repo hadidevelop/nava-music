@@ -230,6 +230,8 @@ object Artwork {
     private val tick = MutableStateFlow(0)
     val retryTick: StateFlow<Int> = tick.asStateFlow()
     @Volatile private var networkChangedAt = 0L
+    // When a VPN last came on or went off (not the first network seen).
+    @Volatile private var routeChangedAt = 0L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var retryJob: Job? = null
 
@@ -239,9 +241,16 @@ object Artwork {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 private var lastVpn: Boolean? = null
                 override fun onAvailable(network: android.net.Network) = changed()
+                // A VPN coming on or going off shows here (the default network
+                // becomes the VPN or the network under it).
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
                     val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                    if (lastVpn != null && lastVpn != vpn) changed()
+                    if (lastVpn != null && lastVpn != vpn) {
+                        routeChangedAt = System.currentTimeMillis()
+                        changed()
+                        // Songs still without a cover get another background pass.
+                        runCatching { CoverFillJob.scheduleSoon(appContext) }
+                    }
                     lastVpn = vpn
                 }
             })
@@ -251,6 +260,8 @@ object Artwork {
     private fun changed() {
         networkChangedAt = System.currentTimeMillis()
         pausedUntil = 0
+        // The mirror that answered on the last network may be the slow one now.
+        goodHost = null
         tick.value++
         // The Nava songs list follows the network too.
         runCatching {
@@ -294,7 +305,7 @@ object Artwork {
         val legacy = File(coverDir, "$name.jpg")
         store.cached(track)?.let { return it }
         if (legacy.exists()) return legacy
-        if (!CoverRetryPolicy.shouldTry(store.miss(track), System.currentTimeMillis(), networkChangedAt)) return null
+        if (!CoverRetryPolicy.shouldTry(store.miss(track), System.currentTimeMillis(), networkChangedAt, routeChangedAt)) return null
         if (!allowNetwork || !Settings.value.onlineCovers || !com.navamusic.app.Nava.config.flag("onlineCovers") || !isOnline()) return null
         if (!priority && SystemClock.elapsedRealtime() < pausedUntil) return null
         val running = inFlight[track]?.takeIf { it.isActive }
@@ -322,6 +333,7 @@ object Artwork {
             },
             fetch = ::fetchImage,
             encode = ::shrinkForDisk,
+            routeChangedMs = routeChangedAt,
         )
         if (r.file != null) trimSoon()
         val miss = r.miss
@@ -333,22 +345,21 @@ object Artwork {
         return r.file
     }
 
-    // The bytes of a picture, through the mirrors that open from Iran first.
+    // The bytes of a picture: every way to it (the host itself, its mirrors,
+    // the image proxy) raced at once, a moment apart, the first real image
+    // wins. One after the other, a host that hangs from where the phone is
+    // (an Iranian site seen through a VPN abroad, or a Western CDN filtered in
+    // Iran) held the next way back for up to 7.5 s per picture.
     private fun fetchImage(url: String): ByteArray {
-        var last: Exception? = null
-        for (u in CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv"))) {
-            try {
-                val bytes = Http.bytes(u, 4 * 1024 * 1024, 2500, 5000)
-                // Only real images are kept.
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth < 64 || bounds.outHeight < 64) throw IOException("not an image")
-                return bytes
-            } catch (e: Exception) {
-                last = e
-            }
+        val urls = CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv"))
+        val r = kotlinx.coroutines.runBlocking {
+            Mirrors.raceBest<ByteArray, ByteArray>(
+                urls, 9_000, 0L,
+                { Http.bytes(it, 4 * 1024 * 1024, 2500, 5000) },
+                { b, _ -> if (isImage(b)) b else throw IOException("not an image") },
+            ) { _, _ -> false }
         }
-        throw last ?: IOException("no image")
+        return r?.first ?: throw IOException("no image")
     }
 
     // Kept at the largest size the app draws, so later loads decode less.
