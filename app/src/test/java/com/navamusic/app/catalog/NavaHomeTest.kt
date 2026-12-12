@@ -50,4 +50,15 @@ class NavaHomeTest {
         val utcMorning = java.time.Instant.parse("2026-12-11T09:00:00Z").toEpochMilli()
         assertEquals(NavaHome.today(utcMorning, tehran) + 1, NavaHome.today(utcEvening, tehran))
     }
+
+    @Test fun mostPlayedShowsAtMostFive() {
+        val many = (1..12).map { CatalogItem(id = "m$it", title = "T$it", artist = "A$it", audioUrl = "https://x/$it.mp3") }
+        val plays = many.associate { it.id to NavaHome.Plays(it.id.drop(1).toInt(), 1000L) }
+        val top = NavaHome.mostPlayed(many, plays)
+        assertEquals(listOf("m12", "m11", "m10", "m9", "m8"), top.map { it.id })
+        // A bigger size asked for is still capped; with no plays, the newest five.
+        assertEquals(5, NavaHome.mostPlayed(many, plays, size = 50).size)
+        assertEquals(5, NavaHome.mostPlayed(many, emptyMap(), size = 50).size)
+        assertEquals(2, NavaHome.mostPlayed(many, plays, size = 2).size)
+    }
 }

@@ -28,9 +28,13 @@ object NavaHome {
         return out
     }
 
+    // Home's "most played" shelf shows at most this many songs.
+    const val MOST_PLAYED_MAX = 5
+
     // Played most first (then played last first); with no plays at all, the
-    // newest songs instead.
-    fun mostPlayed(items: List<CatalogItem>, plays: Map<String, Plays>, size: Int = 10): List<CatalogItem> {
+    // newest songs instead. Never more than MOST_PLAYED_MAX.
+    fun mostPlayed(items: List<CatalogItem>, plays: Map<String, Plays>, size: Int = MOST_PLAYED_MAX): List<CatalogItem> {
+        val size = size.coerceAtMost(MOST_PLAYED_MAX)
         val played = items.filter { (plays[it.id]?.count ?: 0) > 0 }
             .sortedWith(compareByDescending<CatalogItem> { plays.getValue(it.id).count }.thenByDescending { plays.getValue(it.id).lastMs })
         return if (played.isEmpty()) recentlyAdded(items, size) else played.take(size)

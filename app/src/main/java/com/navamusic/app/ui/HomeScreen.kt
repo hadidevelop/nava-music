@@ -141,7 +141,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
                     "most" -> {
                         if (most.isNotEmpty()) {
                             item(key = "mostH") { SectionHeader(stringResource(R.string.home_most_played), Modifier.enterAnim(tracker, "mostH", 3)) }
-                            itemsIndexed(most.take(8), key = { _, it -> "p-" + it.id }) { i, it ->
+                            itemsIndexed(most, key = { _, it -> "p-" + it.id }) { i, it ->
                                 CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(most, i) }, { onItemMore(it) }, index = i)
                             }
                         }
