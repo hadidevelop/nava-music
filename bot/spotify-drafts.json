@@ -1,4 +1,30 @@
 {
- "drafts": {},
+ "drafts": {
+  "0c69118d": {
+   "created": 1797102634,
+   "info": {
+    "album": "Return of the Boom Bap",
+    "album_url": "https://open.spotify.com/album/64ub4SfdC8wvPjdUXw8QY9",
+    "artists": [
+     "KRS-One"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1db6b0860c8fc65d67c76775f",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273db6b0860c8fc65d67c76775f",
+    "duration_ms": 258506,
+    "explicit": false,
+    "id": "3Y6XWs8xMlCngyIxNOFnsp",
+    "isrc": "GBAHK9300100",
+    "missing": [],
+    "release_date": "1993-09-03",
+    "spotify_url": "https://open.spotify.com/track/3Y6XWs8xMlCngyIxNOFnsp",
+    "title": "Sound of da Police",
+    "track_number": 7,
+    "year": 1993
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
