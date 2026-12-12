@@ -1,31 +1,4 @@
 {
- "drafts": {
-  "1a2f92eb": {
-   "created": 1797074803,
-   "info": {
-    "album": "Asabani",
-    "album_url": "https://open.spotify.com/album/0MtvwoG4ZAOmzphXEtlPQ2",
-    "artists": [
-     "Shayea"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c17949655c7fe71c4f64538c2f",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b2737949655c7fe71c4f64538c2f",
-    "duration_ms": 289842,
-    "explicit": false,
-    "id": "3y3deZ8aAHDEk2mhsu39w1",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2021-03-12",
-    "spotify_url": "https://open.spotify.com/track/3y3deZ8aAHDEk2mhsu39w1",
-    "title": "Asabani",
-    "track_number": 4,
-    "year": 2021
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
