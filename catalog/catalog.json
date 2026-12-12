@@ -196,6 +196,20 @@
       "trackNumber": 1,
       "releaseDate": "2026-12-04",
       "rev": "415c83122256e2786f168c9f89d3872689555465"
+    },
+    {
+      "id": "armin-nosrati-gol-pari-2-original-mix",
+      "title": "Gol Pari 2 - Original Mix",
+      "artist": "Armin Nosrati",
+      "album": "Gol Pari",
+      "audioUrl": "media/armin-nosrati-gol-pari-2-original-mix.mp3",
+      "durationSec": 311,
+      "coverUrl": "media/armin-nosrati-gol-pari-2-original-mix.jpg",
+      "genre": "Pop",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/2mbB5V1B53ECAIeWeOoJjR",
+      "trackNumber": 2,
+      "releaseDate": "2015-08-18"
     }
   ],
   "playlists": [],
@@ -210,7 +224,7 @@
       ]
     }
   ],
-  "serial": 101,
+  "serial": 104,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
