@@ -33,7 +33,8 @@ import com.navamusic.app.R
 import com.navamusic.app.ThemeMode
 
 // Estedad (SIL OFL 1.1): one family that draws Persian and Latin in the same
-// voice, subset to the scripts the app shows. Heavy titles use 800.
+// voice, subset to the characters the app shows (scripts/fonts/subset_estedad.py,
+// FontCoverageTest). Heavy titles use 800.
 val AppFont = FontFamily(
     Font(R.font.estedad_regular, FontWeight.Normal),
     Font(R.font.estedad_medium, FontWeight.Medium),
