@@ -76,6 +76,21 @@
       "releaseDate": "2023-02-10",
       "lyricsSynced": true,
       "rev": "a5430551071ac84dbc5829d12970433bf5605be0"
+    },
+    {
+      "id": "tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi",
+      "title": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "artist": "Tohi & Sami Beigi",
+      "album": "Ba Man Miraghsi (feat. Sami Beigi)",
+      "audioUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.m4a",
+      "durationSec": 182,
+      "coverUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.jpg",
+      "lyricsUrl": "media/tohi-sami-beigi-ba-man-miraghsi-feat-sami-beigi.lrc",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/4GRCEbNhhgpHZOBMIyvFeJ",
+      "trackNumber": 1,
+      "releaseDate": "2015-11-18",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -90,7 +105,7 @@
       ]
     }
   ],
-  "serial": 31,
+  "serial": 35,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
