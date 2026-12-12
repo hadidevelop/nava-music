@@ -1,31 +1,4 @@
 {
- "drafts": {
-  "ac7755b0": {
-   "created": 1797102734,
-   "info": {
-    "album": "Donya",
-    "album_url": "https://open.spotify.com/album/5JhrdKFvwqFGYuDAcgGm9T",
-    "artists": [
-     "Amir Tataloo"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c173b68c8dbac80d6df410ad14",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b27373b68c8dbac80d6df410ad14",
-    "duration_ms": 245812,
-    "explicit": false,
-    "id": "1wYWPZQaUZ9OS59Ou1PCYa",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2016-03-14",
-    "spotify_url": "https://open.spotify.com/track/1wYWPZQaUZ9OS59Ou1PCYa",
-    "title": "Donya",
-    "track_number": 1,
-    "year": 2016
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
