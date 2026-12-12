@@ -14,6 +14,8 @@ android {
         minSdk = 24
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The app's GitHub build is the one measured.
+        missingDimensionStrategy("store", "github")
     }
 
     buildTypes {

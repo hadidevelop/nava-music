@@ -32,6 +32,26 @@ android {
         buildConfigField("String", "SPOTIFY_CLIENT_SECRET", "\"${System.getenv("SPOTIFY_CLIENT_SECRET").orEmpty()}\"")
         // Optional mirror of the repo files inside Iran (https base url), tried first.
         buildConfigField("String", "NAVA_MIRROR_BASE", "\"${System.getenv("NAVA_MIRROR_BASE").orEmpty()}\"")
+        // Public repos for the catalog and for releases ("owner/name"); empty
+        // means hadidevelop/nava-music. See docs/catalog-repo.md.
+        buildConfigField("String", "CATALOG_REPO", "\"${System.getenv("NAVA_CATALOG_REPO").orEmpty()}\"")
+        buildConfigField("String", "RELEASE_REPO", "\"${System.getenv("NAVA_RELEASE_REPO").orEmpty()}\"")
+    }
+
+    // Where the APK is published decides how it updates: "github" offers the
+    // release APK, "myket" sends people to the app's page in Myket and never
+    // downloads an APK. Same package and signing key for both.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("String", "STORE", "\"github\"")
+        }
+        create("myket") {
+            dimension = "store"
+            buildConfigField("String", "STORE", "\"myket\"")
+        }
     }
 
     signingConfigs {
@@ -41,7 +61,8 @@ android {
                 storePassword = System.getenv("NAVA_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("NAVA_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "nava"
                 keyPassword = System.getenv("NAVA_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: System.getenv("NAVA_KEYSTORE_PASSWORD")
-                enableV1Signing = true
+                // minSdk 24 reads v2 and v3; the v1 (JAR) signature only adds size.
+                enableV1Signing = false
                 enableV2Signing = true
                 enableV3Signing = true
             }

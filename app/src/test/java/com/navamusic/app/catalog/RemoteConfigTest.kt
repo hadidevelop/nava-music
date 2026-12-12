@@ -96,6 +96,21 @@ class RemoteConfigTest {
         assertEquals(UpdateState.NONE, c.updateState(7))
     }
 
+    // The Myket build follows only what Myket has, and never the APK link.
+    @Test fun myketUpdatesFollowMyketVersions() {
+        val c = RemoteConfigJson.parse(full)!!
+        // No Myket versions in the config: the Myket build is never asked.
+        assertEquals(UpdateState.NONE, c.updateState(2, Store.MYKET))
+        val m = RemoteConfigJson.parse("""{"schema": 1, "update": {"latestVersionCode": 9, "minVersionCode": 8, "myket": {"latestVersionCode": 6, "minVersionCode": 4}}}""")!!
+        assertEquals("", m.update.apkUrl)
+        assertEquals(UpdateState.FORCED, m.updateState(3, Store.MYKET))
+        assertEquals(UpdateState.SOFT, m.updateState(5, Store.MYKET))
+        assertEquals(UpdateState.NONE, m.updateState(6, Store.MYKET))
+        assertEquals(6, m.latestVersionCode(Store.MYKET))
+        // Without an APK link the GitHub build offers nothing.
+        assertEquals(UpdateState.NONE, m.updateState(3, Store.GITHUB))
+    }
+
     @Test fun messagesByTimeVersionAndDismissal() {
         val c = RemoteConfigJson.parse(full)!!
         val before = IsoTime.parse("2026-12-20T14:29Z")!!

@@ -225,7 +225,15 @@ object CatalogJson {
 private class Box<T>(val value: T)
 
 object Mirrors {
-    const val REPO = "hadidevelop/nava-music"
+    // The public repo the catalog (songs, covers, app-config.json) is read
+    // from, and the one releases are published in. Both are set at build
+    // time (NAVA_CATALOG_REPO, NAVA_RELEASE_REPO), so the catalog can move
+    // to a repo of its own without touching the code.
+    val REPO: String = repoOr(com.navamusic.app.BuildConfig.CATALOG_REPO)
+    val RELEASE_REPO: String = repoOr(com.navamusic.app.BuildConfig.RELEASE_REPO)
+
+    fun repoOr(raw: String, default: String = "hadidevelop/nava-music"): String =
+        raw.trim().takeIf { Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(it) } ?: default
     private val LOCAL: String? = localBase(com.navamusic.app.BuildConfig.NAVA_MIRROR_BASE)
     private val JSD_HOSTS = listOf("cdn", "fastly", "gcore", "testingcf", "quantil")
 

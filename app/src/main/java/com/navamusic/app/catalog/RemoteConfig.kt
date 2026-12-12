@@ -16,7 +16,19 @@ data class UpdateInfo(
     val minVersionCode: Int = 0,
     val apkUrl: String = "",
     val notes: String = "",
+    // The Myket build updates through Myket only: its own version numbers
+    // (what Myket has published), never an APK link.
+    val myketLatestVersionCode: Int = 0,
+    val myketMinVersionCode: Int = 0,
 )
+
+// Where this build came from, and so where its updates come from.
+object Store {
+    const val GITHUB = "github"
+    const val MYKET = "myket"
+    const val MYKET_DETAILS = "myket://details?id=com.navamusic.app"
+    const val MYKET_WEB = "https://myket.ir/app/com.navamusic.app"
+}
 
 @Immutable
 data class Notice(val enabled: Boolean = false, val message: String = "")
@@ -61,12 +73,22 @@ data class RemoteConfig(
 
     fun coverSourceOn(name: String): Boolean = name !in coverSourcesDisabled
 
-    fun updateState(versionCode: Int): UpdateState = when {
-        update.apkUrl.isEmpty() -> UpdateState.NONE
-        versionCode < update.minVersionCode -> UpdateState.FORCED
-        versionCode < update.latestVersionCode -> UpdateState.SOFT
-        else -> UpdateState.NONE
-    }
+    // The GitHub build offers the release APK; the Myket build sends the
+    // person to the app's page in Myket, by the versions Myket has.
+    fun updateState(versionCode: Int, store: String = Store.GITHUB): UpdateState =
+        if (store == Store.MYKET) when {
+            versionCode < update.myketMinVersionCode -> UpdateState.FORCED
+            versionCode < update.myketLatestVersionCode -> UpdateState.SOFT
+            else -> UpdateState.NONE
+        } else when {
+            update.apkUrl.isEmpty() -> UpdateState.NONE
+            versionCode < update.minVersionCode -> UpdateState.FORCED
+            versionCode < update.latestVersionCode -> UpdateState.SOFT
+            else -> UpdateState.NONE
+        }
+
+    fun latestVersionCode(store: String = Store.GITHUB): Int =
+        if (store == Store.MYKET) update.myketLatestVersionCode else update.latestVersionCode
 
     // The messages to show now, newest rules: inside their time window, for
     // this version, and not dismissed on this phone.
@@ -96,7 +118,7 @@ data class RemoteConfig(
 }
 
 object RemoteConfigJson {
-    private const val APK_PREFIX = "https://github.com/${Mirrors.REPO}/releases/download/"
+    private val APK_PREFIX = "https://github.com/${Mirrors.RELEASE_REPO}/releases/download/"
     private val flagName = Regex("^[A-Za-z][A-Za-z0-9_.-]{0,40}$")
     private val idRe = Regex("^[A-Za-z0-9_-]{1,40}$")
     private val linkRe = Regex("^(https://\\S+|nava://[a-z]+(/\\S*)?)$")
@@ -114,6 +136,8 @@ object RemoteConfigJson {
             minVersionCode = up?.optInt("minVersionCode", 0)?.coerceAtLeast(0) ?: 0,
             apkUrl = apk,
             notes = up?.optString("notes").orEmpty().trim(),
+            myketLatestVersionCode = up?.optJSONObject("myket")?.optInt("latestVersionCode", 0)?.coerceAtLeast(0) ?: 0,
+            myketMinVersionCode = up?.optJSONObject("myket")?.optInt("minVersionCode", 0)?.coerceAtLeast(0) ?: 0,
         )
         fun notice(name: String): Notice = o.optJSONObject(name)?.let { Notice(it.optBoolean("enabled", false), it.optString("message").trim()) } ?: Notice()
         val flags = HashMap<String, Boolean>()

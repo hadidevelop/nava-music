@@ -33,11 +33,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
       - name: Unit tests
-        run: scripts/ci/gradle-retry.sh :app:testDebugUnitTest
+        run: scripts/ci/gradle-retry.sh :app:testGithubDebugUnitTest
       - name: Lint
         run: |
-          scripts/ci/gradle-retry.sh :app:lintDebug
-          f=app/build/reports/lint-results-debug.xml
+          scripts/ci/gradle-retry.sh :app:lintGithubDebug
+          f=app/build/reports/lint-results-githubDebug.xml
           if [ -f "$f" ]; then
             errors=$(grep -c 'severity="Error"' "$f" || true)
             fatal=$(grep -c 'severity="Fatal"' "$f" || true)
@@ -45,15 +45,15 @@ jobs:
             grep -B1 -A3 'severity="\(Error\|Fatal\)"' "$f" | grep -E 'id=|message=|file=' | head -80 || true
           fi
       - name: Debug build
-        run: scripts/ci/gradle-retry.sh :app:assembleDebug
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubDebug :app:assembleMyketDebug
       - name: Benchmark builds (release code, for the macrobenchmark job)
-        run: scripts/ci/gradle-retry.sh :app:assembleBenchmark :benchmark:assembleBenchmark
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubBenchmark :benchmark:assembleBenchmark
       - name: Upload benchmark APKs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: benchmark-apks
           path: |
-            app/build/outputs/apk/benchmark/app-universal-benchmark.apk
+            app/build/outputs/apk/github/benchmark/app-github-universal-benchmark.apk
             benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk
           if-no-files-found: error
       - name: Upload reports and APK
@@ -69,7 +69,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: debug-apk
-          path: app/build/outputs/apk/debug/app-universal-debug.apk
+          path: app/build/outputs/apk/github/debug/app-github-universal-debug.apk
           if-no-files-found: error
 
   emulator:
@@ -97,7 +97,7 @@ jobs:
           profile: pixel_4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -feature -Vulkan
-          script: python3 scripts/ci/smoke.py apk/app-universal-debug.apk smoke-out
+          script: python3 scripts/ci/smoke.py apk/app-github-universal-debug.apk smoke-out
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -124,9 +124,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
       # No release key here: the APK is unsigned and never leaves the job.
       - name: Release build (unsigned)
-        run: scripts/ci/gradle-retry.sh :app:assembleRelease
+        run: scripts/ci/gradle-retry.sh :app:assembleGithubRelease :app:assembleMyketRelease
       - name: armeabi-v7a size against 1.3.0
-        run: scripts/ci/apk_size.sh app/build/outputs/apk/release/app-armeabi-v7a-release-unsigned.apk
+        run: scripts/ci/apk_size.sh app/build/outputs/apk/github/release/app-github-armeabi-v7a-release-unsigned.apk
 
   macrobenchmark:
     needs: build
@@ -155,7 +155,7 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -feature -Vulkan
-          script: python3 scripts/ci/bench.py bench-apk/app/build/outputs/apk/benchmark/app-universal-benchmark.apk bench-apk/benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk bench-out
+          script: python3 scripts/ci/bench.py bench-apk/app/build/outputs/apk/github/benchmark/app-github-universal-benchmark.apk bench-apk/benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk bench-out
       - name: Upload results and generated profile
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

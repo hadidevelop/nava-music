@@ -12,7 +12,10 @@ object Http {
     val userAgent: String get() = "NavaMusic/${BuildConfig.VERSION_NAME} ( https://github.com/hadidevelop/nava-music )"
 
     fun open(url: String, connectMs: Int = 4000, readMs: Int = 6000): HttpURLConnection {
-        val c = URL(url).openConnection() as HttpURLConnection
+        // https only: the app allows no plain-text traffic (see
+        // network_security_config.xml), so an http link is asked over https.
+        val safe = if (url.startsWith("http://")) "https://" + url.removePrefix("http://") else url
+        val c = URL(safe).openConnection() as HttpURLConnection
         c.connectTimeout = connectMs
         c.readTimeout = readMs
         c.instanceFollowRedirects = true

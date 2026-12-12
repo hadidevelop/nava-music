@@ -61,11 +61,11 @@ fun RemoteGate(vm: MainViewModel, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     when {
         cfg.killSwitch.enabled -> FullNotice(Ic.lock, stringResource(R.string.stopped_title), cfg.killSwitch.message, null, null)
-        cfg.updateState(code) == UpdateState.FORCED -> FullNotice(
+        cfg.updateState(code, BuildConfig.STORE) == UpdateState.FORCED -> FullNotice(
             Ic.download, stringResource(R.string.update_required_title),
             cfg.update.notes.ifBlank { stringResource(R.string.update_required_body) },
             stringResource(R.string.action_update),
-        ) { openUrl(ctx, cfg.update.apkUrl) }
+        ) { openUpdate(ctx, cfg) }
         else -> {
             content()
             RemoteDialogs(vm, cfg, dismissed)
@@ -79,13 +79,13 @@ fun RemoteGate(vm: MainViewModel, content: @Composable () -> Unit) {
 private fun RemoteDialogs(vm: MainViewModel, cfg: RemoteConfig, dismissed: Set<String>) {
     val ctx = LocalContext.current
     val code = BuildConfig.VERSION_CODE
-    val updateKey = "v:${cfg.update.latestVersionCode}"
+    val updateKey = "v:${cfg.latestVersionCode(BuildConfig.STORE)}"
     val popup = cfg.activeMessages(System.currentTimeMillis(), code, dismissed).firstOrNull { it.kind == "popup" }
     val whatsNew = cfg.changelogFor(BuildConfig.VERSION_NAME)?.takeIf {
         Nava.remote.upgradedFrom in 1 until code && "cl:${it.version}" !in dismissed
     }
     when {
-        cfg.updateState(code) == UpdateState.SOFT && updateKey !in dismissed -> AlertDialog(
+        cfg.updateState(code, BuildConfig.STORE) == UpdateState.SOFT && updateKey !in dismissed -> AlertDialog(
             onDismissRequest = { Nava.remote.dismiss(updateKey) },
             title = { Text(stringResource(R.string.update_available_title)) },
             text = {
@@ -95,7 +95,7 @@ private fun RemoteDialogs(vm: MainViewModel, cfg: RemoteConfig, dismissed: Set<S
                 }
             },
             confirmButton = {
-                TextButton({ Nava.remote.dismiss(updateKey); openUrl(ctx, cfg.update.apkUrl) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_update)) }
+                TextButton({ Nava.remote.dismiss(updateKey); openUpdate(ctx, cfg) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_update)) }
             },
             dismissButton = { TextButton({ Nava.remote.dismiss(updateKey) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_later)) } },
         )
@@ -146,13 +146,14 @@ fun MaintenanceCard(message: String) {
 // Banners, announcements and the offered update, at the top of Home.
 fun LazyListScope.remoteHomeCards(vm: MainViewModel, cfg: RemoteConfig, dismissed: Set<String>) {
     val code = BuildConfig.VERSION_CODE
-    if (cfg.updateState(code) == UpdateState.SOFT && "vc:${cfg.update.latestVersionCode}" !in dismissed) item(key = "rc-update") {
+    val latest = cfg.latestVersionCode(BuildConfig.STORE)
+    if (cfg.updateState(code, BuildConfig.STORE) == UpdateState.SOFT && "vc:$latest" !in dismissed) item(key = "rc-update") {
         val ctx = LocalContext.current
         MessageCard(
             stringResource(R.string.update_available_title),
             cfg.update.latestVersionName.takeIf { it.isNotBlank() }?.let { stringResource(R.string.update_available_body, it) }.orEmpty(),
-            stringResource(R.string.action_update), { openUrl(ctx, cfg.update.apkUrl) },
-        ) { Nava.remote.dismiss("vc:${cfg.update.latestVersionCode}") }
+            stringResource(R.string.action_update), { openUpdate(ctx, cfg) },
+        ) { Nava.remote.dismiss("vc:$latest") }
     }
     cfg.activeMessages(System.currentTimeMillis(), code, dismissed).filter { it.kind != "popup" }.forEach { m ->
         item(key = "rc-" + m.id) {
@@ -183,8 +184,12 @@ private fun MessageCard(title: String, body: String, action: String?, onAction: 
 }
 
 // https links open in the browser; nava:// links open inside the app:
-// nava://song/<id>, nava://playlist/<id>, nava://artist/<name>.
+// nava://song/<id>, nava://playlist/<id>, nava://artist/<name>, and
+// nava://update, which opens wherever this build updates from.
 fun openLink(ctx: Context, vm: MainViewModel, link: String) {
+    if (link == "nava://update") return openUpdate(ctx, Nava.config)
+    // A link to a release APK is the update: the Myket build goes to Myket.
+    if (BuildConfig.STORE == com.navamusic.app.catalog.Store.MYKET && link.endsWith(".apk")) return openUpdate(ctx, Nava.config)
     if (link.startsWith("https://")) return openUrl(ctx, link)
     val c = Nava.catalog.current() ?: return
     val path = link.removePrefix("nava://")
@@ -194,6 +199,22 @@ fun openLink(ctx: Context, vm: MainViewModel, link: String) {
         "song" -> c.byId[arg]?.let { vm.player.playCatalog(listOf(it)) }
         "playlist" -> if (c.playlistById.containsKey(arg)) vm.nav.push(Screen.CatalogPlaylist(arg))
         "artist" -> if (arg.isNotBlank() && Nava.config.flag("artistPages")) vm.nav.push(Screen.CatalogArtist(arg))
+    }
+}
+
+// The update: the GitHub build downloads the release APK in the browser;
+// the Myket build opens the app's page in Myket (the website when Myket is
+// not installed) and never downloads an APK itself.
+fun openUpdate(ctx: Context, cfg: RemoteConfig) {
+    if (BuildConfig.STORE == com.navamusic.app.catalog.Store.MYKET) {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse(com.navamusic.app.catalog.Store.MYKET_DETAILS)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            ctx.startActivity(market)
+        } catch (_: android.content.ActivityNotFoundException) {
+            openUrl(ctx, com.navamusic.app.catalog.Store.MYKET_WEB)
+        }
+    } else {
+        openUrl(ctx, cfg.update.apkUrl)
     }
 }
 

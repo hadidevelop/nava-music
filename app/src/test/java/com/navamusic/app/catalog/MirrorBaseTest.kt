@@ -26,4 +26,13 @@ class MirrorBaseTest {
         assertEquals("https://cdn.jsdelivr.net/gh/hadidevelop/nava-music@main/", Mirrors.basesFor(null, "main").first())
         assertEquals(Mirrors.basesFor(null, "main").size + 1, main.size)
     }
+
+    // The catalog and release repos come from the build; anything that is
+    // not "owner/name" falls back to the default.
+    @Test fun repoNames() {
+        assertEquals("hadidevelop/nava-music", Mirrors.repoOr(""))
+        assertEquals("beato/catalog", Mirrors.repoOr(" beato/catalog "))
+        assertEquals("hadidevelop/nava-music", Mirrors.repoOr("https://github.com/x/y"))
+        assertEquals("hadidevelop/nava-music", Mirrors.REPO)
+    }
 }
