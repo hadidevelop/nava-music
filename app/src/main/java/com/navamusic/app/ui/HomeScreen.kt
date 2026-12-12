@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.height
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -152,6 +155,7 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
     val title = stringResource(R.string.new_title)
     val c = state.catalog
     val fresh = remember(c) { c?.items.orEmpty().asReversed() }
+    val pagedFresh = remember(fresh) { com.navamusic.app.data.ListPagingSource.pager(fresh) }.collectAsLazyPagingItems()
     TabPage(title, list) { collapse ->
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }
@@ -185,8 +189,11 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
                         }
                     }
                     item(key = "songsH") { SectionHeader(stringResource(R.string.new_songs)) }
-                    itemsIndexed(fresh, key = { _, it -> "n-" + it.id }) { i, it ->
-                        CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(fresh, i) }, { onItemMore(it) })
+                    // Paged: the catalog can hold thousands of songs.
+                    items(pagedFresh.itemCount, key = pagedFresh.itemKey { "n-" + it.id }) { i ->
+                        val it = pagedFresh[i]
+                        if (it == null) Spacer(Modifier.fillMaxWidth().height(62.dp))
+                        else CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(fresh, i) }, { onItemMore(it) })
                     }
                 }
             }

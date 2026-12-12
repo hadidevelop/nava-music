@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,7 @@ fun CollectionScreen(
     extra: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
 ) {
     val ui by vm.player.flow.collectAsState()
+    val paged = remember(songs) { com.navamusic.app.data.ListPagingSource.pager(songs) }.collectAsLazyPagingItems()
     val list = rememberLazyListState()
     val tracker = rememberEnterTracker()
     val currentId = MediaItems.songId(ui.current)
@@ -116,7 +118,9 @@ fun CollectionScreen(
             if (songs.isEmpty() && empty != null) item(key = "empty") {
                 Text(empty, Modifier.fillMaxWidth().padding(32.dp), color = muted, textAlign = TextAlign.Center)
             }
-            itemsIndexed(songs, key = { i, s -> "$i:${s.id}" }) { i, s ->
+            // Paged: a folder or a smart list can hold thousands of songs.
+            items(paged.itemCount, key = { i -> "$i:" + (paged.peek(i)?.id ?: "") }) { i ->
+                val s = paged[i] ?: run { Spacer(Modifier.fillMaxWidth().height(62.dp)); return@items }
                 SongRow(
                     s, s.id == currentId, ui.isPlaying,
                     onClick = { vm.player.playSongs(songs, i) },

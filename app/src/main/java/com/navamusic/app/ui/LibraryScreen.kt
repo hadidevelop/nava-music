@@ -50,6 +50,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.navamusic.app.R
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
@@ -168,6 +170,7 @@ fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit,
 private fun SongsTab(vm: MainViewModel, songs: List<Song>, sort: LibraryGrouping.SongSort, onMore: (Song) -> Unit) {
     val ui by vm.player.flow.collectAsState()
     val sorted = remember(songs, sort) { LibraryGrouping.sortSongs(songs, sort) }
+    val paged = remember(sorted) { com.navamusic.app.data.ListPagingSource.pager(sorted) }.collectAsLazyPagingItems()
     val currentId = MediaItems.songId(ui.current)
     val tracker = rememberEnterTracker()
     if (songs.isEmpty()) {
@@ -191,8 +194,11 @@ private fun SongsTab(vm: MainViewModel, songs: List<Song>, sort: LibraryGrouping
             }
             Text(pluralStringResource(R.plurals.count_songs, sorted.size, num(sorted.size)), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = muted)
         }
-        itemsIndexed(sorted, key = { _, s -> s.id }) { i, s ->
-            SongRow(s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(sorted, i) }, { onMore(s) }, Modifier.enterAnim(tracker, s.id, i))
+        // Paged: only the rows around the screen are handed to the list.
+        items(paged.itemCount, key = paged.itemKey { it.id }) { i ->
+            val s = paged[i]
+            if (s == null) Spacer(Modifier.fillMaxWidth().height(62.dp))
+            else SongRow(s, s.id == currentId, ui.isPlaying, { vm.player.playSongs(sorted, i) }, { onMore(s) }, Modifier.enterAnim(tracker, s.id, i))
         }
     }
 }
