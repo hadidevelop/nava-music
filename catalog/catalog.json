@@ -147,7 +147,7 @@
       "artist": "Reza Pishro",
       "album": "Nirvana",
       "audioUrl": "media/reza-pishro-ghabrestoone-hiphop-2.m4a",
-      "durationSec": 182,
+      "durationSec": 238,
       "coverUrl": "media/reza-pishro-ghabrestoone-hiphop-2.jpg",
       "lyricsUrl": "media/reza-pishro-ghabrestoone-hiphop-2.lrc",
       "year": 2023,
@@ -156,7 +156,7 @@
       "trackNumber": 2,
       "releaseDate": "2023-07-31",
       "lyricsSynced": true,
-      "rev": "10265f510d5efd2d1b39e4bf7c97d9254e283a71"
+      "rev": "1f76ca010d6505a52b08693459e78e74a002b3d8"
     }
   ],
   "playlists": [],
@@ -171,7 +171,7 @@
       ]
     }
   ],
-  "serial": 62,
+  "serial": 68,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
