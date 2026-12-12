@@ -92,22 +92,53 @@ object MoodScoring {
     // The sound: fast, loud and punchy is energetic; slow and quiet is calm;
     // minor and slow leans sad; major and lively leans happy; slow, soft
     // and warm (not bright) leans romantic.
+    //
+    // Tuning (1.5.x, by reasoning, not yet checked on a real library; see
+    // docs/mood-tuning.md for the cases behind each number):
+    //  - Loudness is the excerpt's mean RMS. Released pop, Persian pop
+    //    included, is mastered loud (about -12..-7 dBFS), ballads too; the
+    //    old range -30..-10 put almost every song at the top, so loudness
+    //    said little. Now -24 -> 0, -8 -> 1, and it weighs less in arousal.
+    //  - Tempo from autocorrelation is often off by an octave, so it weighs
+    //    less; punch (how much the level moves) weighs more.
+    //  - Major/minor from Krumhansl profiles reads many Persian modes (Shur,
+    //    Homayoun) as minor, and plenty of 6/8 dance music is in them, so
+    //    majorness weighs less in valence, and sadness also needs slowness,
+    //    not only low arousal: a fast minor dance song is not sad.
+    //  - Sound alone counts AUDIO_WEIGHT (0.8): one word in the title or the
+    //    genre (1.0) outweighs a middling sound score.
     fun fromAudio(f: AudioFeatures): Map<Mood, Float> {
-        val tempo = ((f.bpm - 70f) / 80f).coerceIn(0f, 1f) // 70 -> 0, 150 -> 1
-        val loud = ((f.loudnessDb + 30f) / 20f).coerceIn(0f, 1f) // -30 -> 0, -10 -> 1
-        val arousal = 0.4f * tempo + 0.35f * loud + 0.25f * f.punch.coerceIn(0f, 1f)
-        val valence = 0.6f * f.majorness.coerceIn(-1f, 1f) + 0.4f * (2f * f.brightness.coerceIn(0f, 1f) - 1f)
+        val tempo = ((f.bpm - TEMPO_LOW) / (TEMPO_HIGH - TEMPO_LOW)).coerceIn(0f, 1f)
+        val loud = ((f.loudnessDb - LOUD_LOW) / (LOUD_HIGH - LOUD_LOW)).coerceIn(0f, 1f)
+        val punch = f.punch.coerceIn(0f, 1f)
+        val bright = f.brightness.coerceIn(0f, 1f)
+        val arousal = 0.35f * tempo + 0.30f * loud + 0.35f * punch
+        val valence = 0.45f * f.majorness.coerceIn(-1f, 1f) + 0.35f * (2f * bright - 1f)
         val low = 1f - arousal
-        return mapOf(
-            Mood.ENERGETIC to max(0f, arousal - 0.55f) * 4f,
+        val slow = 0.5f * low + 0.5f * (1f - tempo)
+        val raw = mapOf(
+            Mood.ENERGETIC to max(0f, arousal - 0.6f) * 4.5f,
             Mood.CALM to max(0f, low - 0.6f) * 3.5f,
-            Mood.SAD to max(0f, -valence) * low * 2.2f,
+            Mood.SAD to max(0f, -valence) * slow * 2.6f,
             Mood.HAPPY to max(0f, valence) * arousal * 2.2f,
-            Mood.ROMANTIC to max(0f, 0.6f - abs(arousal - 0.4f) * 2f) * max(0f, 1f - f.brightness * 1.6f) * (0.6f + 0.4f * max(0f, valence + 0.3f)),
+            Mood.ROMANTIC to max(0f, 0.9f - abs(arousal - 0.45f) * 2.5f) * max(0f, 1f - bright * 1.3f) *
+                (0.6f + 0.4f * (valence + 0.3f).coerceIn(0f, 1f)),
         )
+        return raw.mapValues { it.value * AUDIO_WEIGHT }
     }
 
+    const val TEMPO_LOW = 70f
+    const val TEMPO_HIGH = 150f
+    const val LOUD_LOW = -24f
+    const val LOUD_HIGH = -8f
+    const val AUDIO_WEIGHT = 0.8f
+
     const val MIN_SCORE = 0.5f
+
+    // The winner must lead the second mood by this much, and by 15 % of its
+    // own score: two strong, close scores are as unsure as two weak ones.
+    const val MIN_LEAD = 0.1f
+    const val MIN_LEAD_SHARE = 0.15f
 
     fun decide(
         text: Map<Mood, Float> = emptyMap(),
@@ -125,7 +156,7 @@ object MoodScoring {
         if (best.value < MIN_SCORE) return null
         // A tie between two moods is not a choice.
         val second = ranked.getOrNull(1)?.value ?: 0f
-        if (best.value - second < 0.1f) return null
+        if (best.value - second < max(MIN_LEAD, best.value * MIN_LEAD_SHARE)) return null
         return best.key
     }
 }
