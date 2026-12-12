@@ -1,31 +1,4 @@
 {
- "drafts": {
-  "df470c09": {
-   "created": 1797102791,
-   "info": {
-    "album": "Faryade Eshgh",
-    "album_url": "https://open.spotify.com/album/22dnnNLgiQdoPfj3U6Ycr6",
-    "artists": [
-     "Davood Behboodi"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c14615ba4662ab1386518c7645",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b2734615ba4662ab1386518c7645",
-    "duration_ms": 365053,
-    "explicit": false,
-    "id": "70l73oVjbQoLe0Ex69RBIE",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "1994-08-19",
-    "spotify_url": "https://open.spotify.com/track/70l73oVjbQoLe0Ex69RBIE",
-    "title": "Doostet Daram",
-    "track_number": 4,
-    "year": 1994
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
