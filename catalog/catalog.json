@@ -294,6 +294,22 @@
       "trackNumber": 1,
       "releaseDate": "2026-11-23",
       "rev": "dfc3f8b4746debdad3de4ba7d12d3e5ae07ce58f"
+    },
+    {
+      "id": "amir-tataloo-navazesh",
+      "title": "Navazesh",
+      "artist": "Amir Tataloo",
+      "album": "Navazesh",
+      "audioUrl": "media/amir-tataloo-navazesh.mp3",
+      "durationSec": 242,
+      "coverUrl": "media/amir-tataloo-navazesh.jpg",
+      "lyricsUrl": "media/amir-tataloo-navazesh.lrc",
+      "genre": "Rap/Hip Hop",
+      "year": 2017,
+      "spotifyUrl": "https://open.spotify.com/track/7atsKtq14sRd7c78ChDFjh",
+      "trackNumber": 1,
+      "releaseDate": "2017-07-01",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -308,7 +324,7 @@
       ]
     }
   ],
-  "serial": 129,
+  "serial": 133,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
