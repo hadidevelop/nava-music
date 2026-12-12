@@ -24,7 +24,7 @@ def _scrub(s):
 
 
 def git(*args, check=True, root=None):
-    r = subprocess.run(["git", "-c", "user.name=Nava Music", "-c", "user.email=dev@navamusic.local", *args],
+    r = subprocess.run(["git", "-c", "user.name=Aviko Beat", "-c", "user.email=dev@avikobeat.local", *args],
                        cwd=root or ROOT, capture_output=True, text=True)
     if check and r.returncode != 0:
         raise GitError(_scrub(f"git {args[0]}: {(r.stderr or r.stdout).strip()[-400:]}"))

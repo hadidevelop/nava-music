@@ -30,7 +30,7 @@ editors are listed in bot/roles.json (see roles.py).
 
 Environment: TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_IDS (comma separated
 numeric ids), optional TELEGRAM_HOST (repo or release, default repo),
-TELEGRAM_LISTEN_SECONDS (default 540) and GITHUB_TOKEN (for --host release).
+TELEGRAM_LISTEN_SECONDS (default 20700) and GITHUB_TOKEN (for --host release).
 The token is never printed. Only publish songs you have the right to
 distribute.
 """
@@ -67,7 +67,7 @@ LIMIT = 20 * 1024 * 1024  # Bot API download limit
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 ALLOWED = {int(x) for x in os.environ.get("TELEGRAM_ALLOWED_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()}
 HOST = os.environ.get("TELEGRAM_HOST", "repo").strip() or "repo"
-LISTEN = int(os.environ.get("TELEGRAM_LISTEN_SECONDS", "540") or 540)
+LISTEN = int(os.environ.get("TELEGRAM_LISTEN_SECONDS", "20700") or 20700)
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".flac", ".ogg", ".oga", ".opus", ".wav"}
 
 KEYS = {
@@ -110,7 +110,9 @@ def call(method, http_timeout=60, **params):
 
 def reply(chat, msg_id, text):
     try:
-        call("sendMessage", chat_id=chat, text=text, reply_to_message_id=msg_id, allow_sending_without_reply="true")
+        markup = tg.clear_markup(chat)
+        call("sendMessage", chat_id=chat, text=text, reply_to_message_id=msg_id, allow_sending_without_reply="true",
+             **({"reply_markup": json.dumps(markup)} if markup else {}))
     except Exception as e:
         print(clean(e))
 
@@ -138,7 +140,7 @@ def parse_caption(caption):
 
 
 def git(*args, check=True):
-    r = subprocess.run(["git", "-c", "user.name=Nava Music", "-c", "user.email=dev@navamusic.local", *args],
+    r = subprocess.run(["git", "-c", "user.name=Aviko Beat", "-c", "user.email=dev@avikobeat.local", *args],
                        cwd=ROOT, capture_output=True, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(clean(f"git {args[0]}: {(r.stderr or r.stdout).strip()[-400:]}"))
@@ -414,7 +416,7 @@ def handle(msg, bot_id=None):
         except ValueError as e:
             reply(chat, mid, "منتشر نشد: " + str(e))
             return False
-    reply(chat, mid, "فایل رسید؛ در حال انتشار در بیتو موزیک…")
+    reply(chat, mid, "فایل رسید؛ در حال انتشار در اویکو بیت…")
     tmp = tempfile.mkdtemp()
     path = os.path.join(tmp, "upload" + ext)
     try:
@@ -540,7 +542,7 @@ def handle(msg, bot_id=None):
         reply(chat, mid, "هنوز منتشر نشد (ذخیره در مخزن ممکن نشد)؛ چند دقیقهٔ دیگر خودکار دوباره امتحان می‌شود و نیازی به فرستادن دوباره نیست.")
         raise Retry() from None
     if not pushed:
-        reply(chat, mid, f"این آهنگ از قبل در بیتو موزیک بود: {title} - {artist}")
+        reply(chat, mid, f"این آهنگ از قبل در اویکو بیت بود: {title} - {artist}")
         return False
     if item.get("id"):
         pin(item["id"], change)
@@ -596,7 +598,7 @@ def main():
     # Telegram forgets an update once getUpdates is called with a higher
     # offset; the offset only moves past a message after it was handled.
     offset = 0
-    seen = added = 0
+    seen = added = failures = 0
     end = time.time() + LISTEN
     while True:
         wait = int(max(0, min(50, end - time.time())))
@@ -610,19 +612,25 @@ def main():
             print(e)
             if time.time() >= end:
                 break
-            time.sleep(5)
+            # Network trouble: wait longer each time (up to a minute), then try again.
+            failures += 1
+            time.sleep(min(60, 2 ** min(failures, 6)))
             continue
+        failures = 0
         retry = False
         for u in updates:
             seen += 1
             msg = u.get("message")
             cq = u.get("callback_query")
             if cq:
-                role = role_of((cq.get("from") or {}).get("id"))
-                if role is None:
-                    tg.answer(cq["id"])
-                else:
-                    admin.handle_callback_query(cq, role)
+                try:
+                    role = role_of((cq.get("from") or {}).get("id"))
+                    if role is None:
+                        tg.answer(cq["id"])
+                    else:
+                        admin.handle_callback_query(cq, role)
+                except Exception as e:
+                    print(clean(e))
             if msg:
                 try:
                     added += 1 if handle(msg, bot_id) else 0

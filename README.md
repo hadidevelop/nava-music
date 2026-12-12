@@ -1,4 +1,4 @@
-# بیتو موزیک · Beato Music
+# اویکو بیت · Aviko Beat
 
 <p align="center">
 <img src="docs/screenshots/01-home.jpg" width="200"> <img src="docs/screenshots/06-now-playing.jpg" width="200"> <img src="docs/screenshots/07-lyrics.jpg" width="200"> <img src="docs/screenshots/03-library.jpg" width="200">
@@ -8,15 +8,15 @@
 
 ## فارسی
 
-**بیتو موزیک** (نام قبلی: نوا) یک پخش‌کنندهٔ موسیقی رایگان برای اندروید است، با دو بخش: **آهنگ‌های گوشی** و **آهنگ‌های بیتو** (آهنگ‌هایی که سازندهٔ برنامه منتشر می‌کند). فارسی و راست‌به‌چپ. بدون حساب کاربری، تبلیغ و ردیابی.
+**اویکو بیت** (نام‌های قبلی: نوا، بیتو موزیک) یک پخش‌کنندهٔ موسیقی رایگان برای اندروید است، با دو بخش: **آهنگ‌های گوشی** و **آهنگ‌های اویکو بیت** (آهنگ‌هایی که سازندهٔ برنامه منتشر می‌کند). فارسی و راست‌به‌چپ. بدون حساب کاربری، تبلیغ و ردیابی.
 
 - **شیشهٔ مایع**: نوار زبانه‌ها (خانه، تازه‌ها، کتابخانه)، دکمهٔ جستجو، پخش‌کنندهٔ کوچک و نوارهای بالا شیشه‌ای‌اند. روی اندروید ۱۳ به بالا لبه‌های شیشه مثل عدسی پشت‌شان را خم می‌کنند (شیدر AGSL)، با برق لبه و کمی پخش رنگ. زبانهٔ انتخاب‌شده مثل یک قطره بین زبانه‌ها می‌لغزد و کش می‌آید. روی گوشی‌های قدیمی‌تر همان نور و براقی با گرادیان کشیده می‌شود.
-- **آهنگ‌های نوا**: فهرستی که از همین مخزن خوانده می‌شود (اول jsDelivr، بعد raw.githubusercontent و github)، آخرین نسخه برای بی‌اینترنتی نگه داشته می‌شود، پخش آنلاین با حافظهٔ موقت و «دانلود برای بی‌اینترنتی» برای هر آهنگ.
-- **کاور**: اول کاوری که خودت انتخاب کرده‌ای (نگه داشتن انگشت روی آهنگ، «تغییر کاور»)، بعد کاور داخل فایل، بعد جستجوی هم‌زمان در فهرست نوا، فهرست کاورهای این مخزن، سایت‌های موسیقی ایرانی، MusicBrainz، iTunes و Deezer. فقط کاوری قبول می‌شود که هم خواننده و هم اسم آهنگ دقیقاً بخواند (فارسی و فینگلیش)، ریمیکس و اجرای زنده جای اصل نمی‌نشیند. اگر پیدا نشد، با وصل شدن اینترنت یا روشن شدن VPN دوباره امتحان می‌شود.
+- **آهنگ‌های اویکو بیت**: فهرستی که از همین مخزن خوانده می‌شود (اول jsDelivr، بعد raw.githubusercontent و github)، آخرین نسخه برای بی‌اینترنتی نگه داشته می‌شود، پخش آنلاین با حافظهٔ موقت و «دانلود برای بی‌اینترنتی» برای هر آهنگ.
+- **کاور**: اول کاوری که خودت انتخاب کرده‌ای (نگه داشتن انگشت روی آهنگ، «تغییر کاور»)، بعد کاور داخل فایل، بعد جستجوی هم‌زمان در فهرست اویکو بیت، فهرست کاورهای این مخزن، سایت‌های موسیقی ایرانی، MusicBrainz، iTunes و Deezer. فقط کاوری قبول می‌شود که هم خواننده و هم اسم آهنگ دقیقاً بخواند (فارسی و فینگلیش)، ریمیکس و اجرای زنده جای اصل نمی‌نشیند. اگر پیدا نشد، با وصل شدن اینترنت یا روشن شدن VPN دوباره امتحان می‌شود.
 - **پخش‌کنندهٔ کامل**: پس‌زمینه از رنگ‌های کاور، نوار پیشرفت شیشه‌ای که زیر انگشت بزرگ می‌شود، متن ترانهٔ همگام، صف پخش، زمان‌سنج خواب، سرعت، اکولایزر.
 - **کتابخانه**: آهنگ‌ها، آلبوم‌ها، هنرمندان، پوشه‌ها، پلی‌لیست‌ها، پسندیده‌ها و میکس‌ها.
 
-### افزودن آهنگ به «آهنگ‌های نوا» (برای صاحب مخزن)
+### افزودن آهنگ به «آهنگ‌های اویکو بیت» (برای صاحب مخزن)
 
 > فقط آهنگ‌هایی را منتشر کنید که حق پخش‌شان را دارید (اثر خودتان، یا با اجازهٔ کتبی صاحب اثر، یا با مجوز آزاد). انتشار آهنگ دیگران بدون اجازه مجاز نیست.
 
@@ -32,7 +32,7 @@ python3 scripts/catalog/add_song.py song.mp3 --cover cover.jpg --title "اسم �
 فایل‌ها به‌طور پیش‌فرض در ریلیزِ `catalog` همین مخزن آپلود می‌شوند. با `--host repo` در پوشهٔ `catalog/media/` می‌روند و از jsDelivr خوانده می‌شوند (در ایران معمولاً بهتر باز می‌شود؛ هر فایل زیر ۲۰ مگابایت).
 ۳. `catalog/catalog.json` را کامیت و push کنید. برنامه چند دقیقه بعد (یا با باز کردن دوباره) فهرست تازه را می‌بیند. بخش‌ها (`sections`) و پلی‌لیست‌ها (`playlists`) را هم می‌شود دستی در همین فایل نوشت.
 
-**ربات تلگرام (بدون سرور)**: آهنگ را برای ربات خودتان در تلگرام بفرستید تا چند دقیقه بعد در «آهنگ‌های نوا» بیاید. کار را یک گردش‌کار گیت‌هاب (`.github/workflows/telegram.yml`) هر ۱۰ دقیقه انجام می‌دهد.
+**ربات تلگرام (بدون سرور)**: آهنگ را برای ربات خودتان در تلگرام بفرستید تا چند دقیقه بعد در «آهنگ‌های اویکو بیت» بیاید. کار را یک گردش‌کار گیت‌هاب (`.github/workflows/telegram.yml`) انجام می‌دهد که هر بار حدود ۵ ساعت و ۴۵ دقیقه پیوسته به ربات گوش می‌دهد و پیش از پایان، اجرای بعدی را راه می‌اندازد؛ زمان‌بندی ۱۵ دقیقه‌ای فقط برای وقتی است که این زنجیره قطع شود.
 ۱. در تلگرام به `@BotFather` پیام دهید، `/newbot` بزنید، اسم و نام کاربری بدهید و توکن را بردارید.
 ۲. شناسهٔ عددی حساب خودتان را بگیرید: به `@userinfobot` پیام دهید (عددی مثل `123456789`).
 ۳. در گیت‌هاب: Settings → Secrets and variables → Actions دو راز بسازید: `TELEGRAM_BOT_TOKEN` (توکن) و `TELEGRAM_ALLOWED_IDS` (شناسه‌ها، با ویرگول جدا). فقط پیام این شناسه‌ها پذیرفته می‌شود.
@@ -43,7 +43,7 @@ python3 scripts/catalog/add_song.py song.mp3 --cover cover.jpg --title "اسم �
 ۱. در https://developer.spotify.com/dashboard با حساب اسپاتیفای وارد شوید و «Create app» بزنید (رایگان؛ Redirect URI هر چیزی مثل `https://example.com` باشد، Web API را تیک بزنید).
 ۲. Client ID و Client Secret را بردارید.
 ۳. در گیت‌هاب: Settings → Secrets and variables → Actions → New repository secret، دو راز `SPOTIFY_CLIENT_ID` و `SPOTIFY_CLIENT_SECRET` را بسازید. هیچ‌وقت این دو را در کد کامیت نکنید.
-ریلیز بعدی با این کلیدها ساخته می‌شود. توجه: کلید داخل APK است و با باز کردن APK قابل استخراج است؛ برای همین یک اپ جدا فقط برای نوا بسازید. بدون کلید، اسپاتیفای فقط برای آهنگ‌هایی به کار می‌رود که لینکشان را دارید: `spotifyUrl` در `catalog.json` یا یک لینک `https://open.spotify.com/track/...` به‌جای عکس در `covers-index.json`.
+ریلیز بعدی با این کلیدها ساخته می‌شود. توجه: کلید داخل APK است و با باز کردن APK قابل استخراج است؛ برای همین یک اپ جدا فقط برای اویکو بیت بسازید. بدون کلید، اسپاتیفای فقط برای آهنگ‌هایی به کار می‌رود که لینکشان را دارید: `spotifyUrl` در `catalog.json` یا یک لینک `https://open.spotify.com/track/...` به‌جای عکس در `covers-index.json`.
 
 **فهرست کاورها**: برای آهنگ‌هایی که روی گوشی مردم است و کاورش پیدا نمی‌شود:
 
@@ -59,7 +59,7 @@ python3 scripts/catalog/add_cover.py "محسن یگانه" "رگ خواب" cover
 
 ## English
 
-**Beato Music** (formerly Nava) is a free music player for Android with two parts: the songs on your phone and **Beato songs**, a catalog published by the app's owner. Persian (RTL) first, English second. No account, no ads, no tracking.
+**Aviko Beat** (formerly Nava, then Beato Music) is a free music player for Android with two parts: the songs on your phone and **Aviko Beat songs**, a catalog published by the app's owner. Persian (RTL) first, English second. No account, no ads, no tracking.
 
 - Package: `com.navamusic.app`, minSdk 24, targetSdk 37
 - App name: `app_name` in `app/src/main/res/values/strings.xml` (Persian) and `values-en/strings.xml` (English).
@@ -76,7 +76,7 @@ name (`b6a310_26Bala-Ba-Tohi-Sami-Beigi.m4a` -> "Bala Ba Tohi" / "Sami Beigi").
 then the picture inside the file, then an online lookup that asks every source
 at once with short timeouts and prefers Spotify: Spotify (Web API search when
 the build has `SPOTIFY_CLIENT_ID`/`SPOTIFY_CLIENT_SECRET` from repo secrets;
-without them only known track links via the public oEmbed endpoint), the Nava catalog, the community index
+without them only known track links via the public oEmbed endpoint), the Aviko Beat catalog, the community index
 (`catalog/covers-index.json` via jsDelivr), Iranian music sites
 (mytehranmusic.com, upmusics.com, melovaz.ir, through their WordPress search),
 MusicBrainz + Cover Art Archive (images through the wsrv.nl proxy), iTunes and
@@ -90,7 +90,7 @@ placeholder; the real cover fades in when it arrives.
 Not tested from inside Iran: jsDelivr and the Iranian sites are expected to
 work without a VPN; iTunes, Deezer and archive.org usually do not.
 
-**Nava songs**: `catalog/catalog.json` (schema: `version`, `updated`,
+**Aviko Beat songs**: `catalog/catalog.json` (schema: `version`, `updated`,
 `items[{id,title,artist,album,coverUrl,audioUrl,durationSec,lyricsUrl?,genre?}]`,
 `playlists[{id,title,titleEn,description,coverUrl,items}]`,
 `sections[{id,title,titleEn,kind: featured|row|list|playlists,items,playlists}]`;
@@ -106,8 +106,13 @@ empty catalog; only publish songs you have the right to distribute.
 Mix, On Repeat, per-artist, per-genre, Fresh Arrivals, Rediscover. Same mixes
 all day, new ones the next day.
 
-**Telegram bot** (no server): `.github/workflows/telegram.yml` runs every
-10 minutes, reads new messages of your bot with `getUpdates`, takes audio
+**Telegram bot** (no server): `.github/workflows/telegram.yml` long-polls
+`getUpdates` (50 s waits) for about 5h45m per run and starts the next run as
+it ends (`workflow_dispatch` with the workflow's own token, `actions: write`);
+one concurrency group keeps a single listener, and a 15-minute schedule only
+restarts the chain if it stops. Network errors are retried with backoff, and
+Telegram keeps the offset: an update is confirmed only after it was handled.
+It takes audio
 files only from the ids in `TELEGRAM_ALLOWED_IDS`, adds them with
 `scripts/catalog/add_song.py --host repo` (caption lines `title:`, `artist:`,
 `album:`, `genre:`, `section:`), commits `catalog/` and answers in the chat.

@@ -243,9 +243,9 @@ def capture_config():
 def main():
     songs = make_songs()
     sh("rm", "-rf", "/sdcard/Music/smoke")
-    sh("mkdir", "-p", "/sdcard/Music/Beato")
+    sh("mkdir", "-p", "/sdcard/Music/AvikoBeat")
     for p in songs:
-        adb("push", p, "/sdcard/Music/Beato/" + os.path.basename(p))
+        adb("push", p, "/sdcard/Music/AvikoBeat/" + os.path.basename(p))
     sh("content", "call", "--method", "scan_volume", "--uri", "content://media", "--arg", "external_primary")
     time.sleep(4)
 

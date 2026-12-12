@@ -1,6 +1,6 @@
-# Telegram bot admin panel (Beato Music)
+# Telegram bot admin panel (Aviko Beat)
 
-The app is called «بیتو موزیک» / Beato Music in everything the bot says.
+The app is called «اویکو بیت» / Aviko Beat in everything the bot says.
 The repository, package and internal names stay as they are.
 
 The bot (`scripts/catalog/telegram_bot.py`, run by `.github/workflows/telegram.yml`)
@@ -24,9 +24,11 @@ Nobody types an id (`/addeditor id` still works as a shortcut).
 
 ## Using it
 
-`/start` (first time) shows a four-step tour to owners. `/admin`, the
-"منو" key or any key of the keyboard kept at the bottom of the chat opens
-the main menu:
+`/start` (first time) shows a four-step tour to owners. `/admin` or `/menu`
+opens the main menu (inline buttons on the message; typing "منو" or a section
+name works too). There is no keyboard at the bottom of the chat any more: the
+bot sends `remove_keyboard` once per chat so the one older versions left
+there goes away.
 
 | Button | What it does |
 |---|---|

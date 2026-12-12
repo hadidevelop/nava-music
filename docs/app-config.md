@@ -54,8 +54,8 @@ version:
 
 ```json
 "update": {
-  "latestVersionCode": 5, "latestVersionName": "1.4.0", "minVersionCode": 0,
-  "apkUrl": "https://github.com/hadidevelop/nava-music/releases/download/v1.4.0/Beato-Music-1.4.0-universal-release.apk",
+  "latestVersionCode": 6, "latestVersionName": "1.5.0", "minVersionCode": 0,
+  "apkUrl": "https://github.com/hadidevelop/nava-music/releases/download/v1.5.0/Aviko-Beat-1.5.0-universal-release.apk",
   "notes": "...",
   "myket": { "latestVersionCode": 5, "minVersionCode": 0 }
 }

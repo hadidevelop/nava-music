@@ -55,7 +55,7 @@ def raw_dump():
 # another app (seen: "Pixel Launcher isn't responding" during boot). It covers
 # the screen, so the dump holds only the dialog and every label is "missing".
 # Such a dialog is answered with Wait; one about this app is a failure.
-APP_LABELS = ("Beato Music", "بیتو موزیک")
+APP_LABELS = ("Aviko Beat", "اویکو بیت")
 
 
 def system_dialog(root):

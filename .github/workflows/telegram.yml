@@ -3,19 +3,21 @@ name: Telegram songs
 # Songs the owner sends to the Telegram bot are added to the Nava catalog,
 # and the bot's admin panel (/admin) edits the catalog and the app's remote
 # config (catalog/app-config.json); see docs/bot-admin.md.
-# Every 10 minutes (GitHub may start scheduled runs late) a run listens to
-# the bot for about nine minutes and publishes each song as it arrives.
+# One run listens to the bot (long polling) for about 5h45m, publishes each
+# song as it arrives, and starts the next run as it ends. The schedule is a
+# watchdog: if the chain ever stops, the next scheduled run starts it again
+# (runs share one concurrency group, so only one listens at a time).
 # Needs the repository secrets TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_IDS;
 # without them every run ends at once with nothing to do (see README).
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       listen_seconds:
         description: How long to listen to the bot (seconds)
-        default: '540'
+        default: '20700'
 
 permissions:
   contents: write
@@ -30,7 +32,7 @@ concurrency:
 jobs:
   poll:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - name: Secrets present
         id: check
@@ -49,14 +51,14 @@ jobs:
         if: steps.check.outputs.run == 'yes'
         with:
           python-version: '3.12'
-      # Listens to the bot for about nine minutes; each song is published
+      # Listens to the bot for about 5h45m; each song is published
       # (committed and pushed to main) as it arrives, with answers in the chat.
       - name: Listen and publish
         if: steps.check.outputs.run == 'yes'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_ALLOWED_IDS: ${{ secrets.TELEGRAM_ALLOWED_IDS }}
-          TELEGRAM_LISTEN_SECONDS: ${{ inputs.listen_seconds || '540' }}
+          TELEGRAM_LISTEN_SECONDS: ${{ inputs.listen_seconds || '20700' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional Iranian mirror, also checked by /status.
           NAVA_MIRROR_BASE: ${{ vars.NAVA_MIRROR_BASE }}
@@ -68,7 +70,7 @@ jobs:
       # The next listener is started as this one ends, so the bot is heard
       # all the time even when GitHub starts scheduled runs late or not at
       # all. Set the repository variable TELEGRAM_CONTINUOUS to false to stop
-      # this; the 10-minute schedule then remains.
+      # this; the 15-minute schedule then remains.
       - name: Start the next listener
         if: always() && steps.check.outputs.run == 'yes' && vars.TELEGRAM_CONTINUOUS != 'false'
         env:

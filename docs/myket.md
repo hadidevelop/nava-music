@@ -1,6 +1,6 @@
-# Beato Music on Myket (مایکت)
+# Aviko Beat on Myket (مایکت)
 
-Checklist for publishing «بیتو موزیک» / Beato Music on Myket, the Iranian
+Checklist for publishing «اویکو بیت» / Aviko Beat on Myket, the Iranian
 Android store. Rules checked against Myket's documentation in December 2026
 (https://myket.ir/docs/en/publishing-rules/ and
 https://myket.ir/docs/en/publishing-guide/).
@@ -10,7 +10,7 @@ https://myket.ir/docs/en/publishing-guide/).
 | Item | Value |
 |---|---|
 | Package name | `com.navamusic.app` (unchanged since 1.0, so installs from GitHub update in place) |
-| APK to upload | `Beato-Music-<version>-myket.apk` from the GitHub release (the `myket` build, universal: armeabi-v7a, arm64-v8a, x86_64) |
+| APK to upload | `Aviko-Beat-<version>-myket.apk` from the GitHub release (the `myket` build, universal: armeabi-v7a, arm64-v8a, x86_64) |
 | Signing | The same private release key as every earlier version (certificate SHA-256 `53018395…ef36`). Never an AOSP test key: Myket rejects those. v2 and v3 signatures, no v1 (minSdk 24). |
 | minSdk / targetSdk | 24 / 37 (Myket requires target 34 or higher since Aban 1405) |
 | versionCode | Must grow with every upload; Myket and GitHub builds share the numbers |
@@ -27,7 +27,7 @@ In `catalog/app-config.json`:
 
 ```json
 "update": {
-  "latestVersionCode": 5, "minVersionCode": 0, "apkUrl": "https://github.com/…/Beato-Music-1.4.0-universal-release.apk",
+  "latestVersionCode": 6, "minVersionCode": 0, "apkUrl": "https://github.com/…/Aviko-Beat-1.5.0-universal-release.apk",
   "myket": { "latestVersionCode": 5, "minVersionCode": 0 }
 }
 ```
@@ -40,7 +40,7 @@ the Myket build.
 
 ## Store page
 
-- **Title**: Persian «بیتو موزیک», English "Beato Music". Must be the same as
+- **Title**: Persian «اویکو بیت», English "Aviko Beat". Must be the same as
   the name on the installed app (it is: `app_name` in both languages).
 - **Icon**: square, `docs/store/beato-icon-512.png` (512×512). Must be the
   same as the launcher icon (it is: same mark on #FF5C39).
@@ -72,7 +72,7 @@ the Myket build.
 - **Permissions** (each needs a reason if Myket asks):
   - `READ_MEDIA_AUDIO` (Android 13+) / `READ_EXTERNAL_STORAGE` (up to
     Android 12, `maxSdkVersion 32`): play the songs on the phone.
-  - `INTERNET`, `ACCESS_NETWORK_STATE`: Beato songs, covers, lyrics; retry
+  - `INTERNET`, `ACCESS_NETWORK_STATE`: Aviko Beat songs, covers, lyrics; retry
     when the network comes back.
   - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`:
     playback with the screen off.
@@ -86,7 +86,7 @@ the Myket build.
   service (so the system, Bluetooth and car controls can reach the player).
   The cover-fill job service is not exported.
 - **Content rating / music rights**: Myket reviews content against Iranian
-  rules. Every song in the Beato catalog must be one you have the right to
+  rules. Every song in the Aviko Beat catalog must be one you have the right to
   distribute; explicit songs can be hidden from the app with the remote
   config (flag `explicit` set to false). Expect the reviewer to ask about the source and
   rights of the music; have the permissions ready. Choose the age rating

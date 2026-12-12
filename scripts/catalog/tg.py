@@ -68,8 +68,26 @@ def kb(rows):
     return {"inline_keyboard": out}
 
 
+# Chats whose old bottom keyboard (from earlier versions of the bot) was
+# already removed in this run.
+CLEARED = set()
+REMOVE_KEYBOARD = {"remove_keyboard": True}
+
+
+def clear_markup(chat):
+    """remove_keyboard the first time a message without buttons goes to a chat."""
+    if chat in CLEARED:
+        return None
+    CLEARED.add(chat)
+    return REMOVE_KEYBOARD
+
+
 def send(chat, text, keyboard=None, reply_to=None, force_reply=False, placeholder=None):
     markup = keyboard
+    if keyboard is REMOVE_KEYBOARD:
+        CLEARED.add(chat)
+    elif markup is None and not force_reply:
+        markup = clear_markup(chat)
     if force_reply:
         markup = {"force_reply": True, "selective": True}
         if placeholder:

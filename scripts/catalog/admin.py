@@ -40,7 +40,7 @@ LIST_KEY = {"s": "sections", "p": "playlists"}
 SEC_KIND_FA = {"row": "ردیف کاور", "featured": "کارت بزرگ", "list": "فهرست شماره‌دار"}
 MIRROR_FA = {"local": "آینهٔ ایران", "cdn": "jsDelivr cdn", "fastly": "jsDelivr fastly", "gcore": "jsDelivr gcore",
              "testingcf": "jsDelivr testingcf", "quantil": "jsDelivr quantil", "raw": "GitHub raw", "github": "GitHub"}
-COVER_FA = {"index": "فهرست کاور بیتو موزیک", "wordpress": "سایت‌های موسیقی ایرانی", "wsrv": "پراکسی تصویر",
+COVER_FA = {"index": "فهرست کاور اویکو بیت", "wordpress": "سایت‌های موسیقی ایرانی", "wsrv": "پراکسی تصویر",
             "itunes": "iTunes", "deezer": "Deezer", "musicbrainz": "MusicBrainz", "spotify": "Spotify"}
 
 # Callback heads only an owner may press (exact match on the part before ":").
@@ -237,17 +237,11 @@ MENU = [("add", "افزودن آهنگ"), ("sl:0", "آهنگ‌های من"), ("
 EDITOR_MENU = {"add", "sl:0", "cu", "ms", "sts"}
 MENU_LABELS = {label: data for data, label in MENU}
 MENU_LABELS["منو"] = "m"
+# Typing a section name (as the old bottom buttons did) still opens it.
 
 
 def menu_items(role):
     return [(d, label) for d, label in MENU if role == "owner" or d in EDITOR_MENU]
-
-
-def reply_keyboard(role):
-    """The main sections, always at the bottom of the chat."""
-    labels = [label for _, label in menu_items(role)] + ["منو"]
-    rows = [labels[i:i + 2] for i in range(0, len(labels), 2)]
-    return {"keyboard": [[{"text": x} for x in r] for r in rows], "resize_keyboard": True, "is_persistent": True}
 
 
 def main_menu(ctx, note=""):
@@ -255,11 +249,14 @@ def main_menu(ctx, note=""):
     _ASK.pop(ctx.user, None)
     items = menu_items(ctx.role)
     rows = [[(label, d) for d, label in items[i:i + 2]] for i in range(0, len(items), 2)]
-    ctx.show((note + "\n\n" if note else "") + "منوی بیتو موزیک. چه کاری انجام بدهیم؟", tg.kb(rows), nav=False)
+    ctx.show((note + "\n\n" if note else "") + "منوی اویکو بیت. چه کاری انجام بدهیم؟", tg.kb(rows), nav=False)
 
 
-def send_menu_keyboard(ctx):
-    tg.send(ctx.chat, "دکمه‌های اصلی پایین صفحه هم هستند.", reply_keyboard(ctx.role))
+def remove_old_keyboard(ctx, always=False):
+    """Earlier versions kept the main sections as buttons at the bottom of
+    the chat; this takes them away (the menu is the message itself)."""
+    if always or ctx.chat not in tg.CLEARED:
+        tg.send(ctx.chat, "منوی اصلی همین پیام است؛ هر وقت لازم شد /menu را بفرست.", tg.REMOVE_KEYBOARD)
 
 
 def add_song_help(ctx):
@@ -285,11 +282,11 @@ def advanced_menu(ctx):
 
 
 TOUR = [
-    "سلام! این ربات آهنگ‌ها و صفحه‌های برنامهٔ بیتو موزیک را مدیریت می‌کند. همه‌چیز با دکمه است و لازم نیست چیزی حفظ کنی.",
+    "سلام! این ربات آهنگ‌ها و صفحه‌های برنامهٔ اویکو بیت را مدیریت می‌کند. همه‌چیز با دکمه است و لازم نیست چیزی حفظ کنی.",
     "افزودن آهنگ: فایل صوتی را همین‌جا بفرست. اگر اول لینک اسپاتیفای آهنگ را بفرستی، اسم، کاور و متن آهنگ خودکار پر می‌شود.",
     "آهنگ‌های من: هر آهنگ را بزن تا اسم، کاور، متن یا زمان انتشارش را عوض کنی. برای عوض کردن یک نوشته، فقط نوشتهٔ تازه را بفرست.",
     "صفحهٔ اول برنامه و پیام به کاربران: چیدمان برنامه و بنرها. هر تغییر قبل از ذخیره یک بار نشانت داده می‌شود.\n"
-    "اشتباه شد؟ «پشتیبان و بازگردانی» آخرین تغییر را برمی‌گرداند. دکمه‌های اصلی همیشه پایین صفحه هستند.",
+    "اشتباه شد؟ «پشتیبان و بازگردانی» آخرین تغییر را برمی‌گرداند. منوی اصلی هر وقت با /menu باز می‌شود.",
 ]
 
 
@@ -304,7 +301,7 @@ def tour(ctx, step):
 
 
 def help_text(role):
-    lines = ["راهنمای ربات بیتو موزیک", "",
+    lines = ["راهنمای ربات اویکو بیت", "",
              "همه‌چیز با دکمه‌هاست: /admin را بزن یا از دکمه‌های پایین صفحه استفاده کن.", "",
              "افزودن آهنگ: فایل صوتی را بفرست. اگر اول لینک اسپاتیفای آهنگ را بفرستی، اسم، خواننده، کاور و متن خودکار پر می‌شود "
              "(لینک را در توضیح خود فایل هم می‌شود نوشت). برای آهنگی که منتشر شده، لینک را در جواب پیام «منتشر شد» بفرست یا در کارت آهنگ «از اسپاتیفای» را بزن. "
@@ -1351,7 +1348,7 @@ def backup(ctx):
         if os.path.exists(rp):
             z.write(rp, "bot/roles.json")
     try:
-        tg.send_document(ctx.chat, path, f"پشتیبان فهرست بیتو موزیک (json، کاورها، متن‌ها). {skipped} فایل صوتی داخلش نیست؛ آن‌ها در مخزن GitHub هستند.")
+        tg.send_document(ctx.chat, path, f"پشتیبان فهرست اویکو بیت (json، کاورها، متن‌ها). {skipped} فایل صوتی داخلش نیست؛ آن‌ها در مخزن GitHub هستند.")
         gh.audit(f"[{who(ctx)}] catalog backup sent")
     except Exception as e:
         ctx.say("فرستادن پشتیبان ممکن نشد: " + tg.clean(e)[:200])
@@ -1465,12 +1462,12 @@ def handle_command(ctx, cmd, arg):
     if cmd not in ("whoami", "start", "help") and not rl_allowed(ctx.role, "command", cmd):
         return ctx.say("این کار فقط برای مالک است.")
     if cmd == "start":
-        send_menu_keyboard(ctx)
+        remove_old_keyboard(ctx, always=True)
         if ctx.role == "owner":
             return tour(ctx, 0)
         return main_menu(ctx, "سلام! برای افزودن آهنگ فقط فایل صوتی را بفرست. بقیهٔ کارها با همین دکمه‌هاست.")
     if cmd in ("admin", "menu"):
-        send_menu_keyboard(ctx)
+        remove_old_keyboard(ctx)
         return main_menu(ctx)
     if cmd == "help":
         return ctx.say(help_text(ctx.role))

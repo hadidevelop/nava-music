@@ -97,22 +97,28 @@ class ButtonFlowTest(unittest.TestCase):
         msg.update(extra)
         return admin.handle_update_message(msg, role, 777)
 
-    def test_main_menu_and_reply_keyboard(self):
+    def test_main_menu_without_bottom_keyboard(self):
         self.command("/admin")
-        kb = [o for o in self.tg.out if o[3] and "keyboard" in o[3]][0][3]
-        labels = [b["text"] for row in kb["keyboard"] for b in row]
-        self.assertEqual(["افزودن آهنگ", "آهنگ‌های من", "صفحهٔ اول برنامه", "پیام به کاربران", "به‌روزرسانی برنامه",
-                          "آمار", "پشتیبان و بازگردانی", "پیشرفته", "منو"], labels)
+        marks = [o[3] for o in self.tg.out if o[3]]
+        self.assertFalse([m for m in marks if "keyboard" in m])
+        self.assertIn({"remove_keyboard": True}, marks)
         self.assertEqual(["add", "sl:0", "cu", "ms", "up", "sts", "bu", "adv"], self.buttons())
+        # A section name typed as text still opens it.
         self.assertTrue(self.plain("آهنگ‌های من"))
         self.assertIn("آهنگ‌های من", self.text())
         self.command("/admin", role="editor", user=ta.EDITOR)
         self.assertEqual(["add", "sl:0", "cu", "ms", "sts"], self.buttons())
 
+    def test_remove_keyboard_once_per_chat(self):
+        import tg
+        tg.CLEARED.clear()
+        self.assertEqual({"remove_keyboard": True}, tg.clear_markup(5))
+        self.assertIsNone(tg.clear_markup(5))
+
     def test_tour_on_start(self):
         self.command("/start")
         self.assertIn("راهنمای شروع (۱", self.text().replace("1", "۱"))
-        self.assertIn("بیتو موزیک", self.text())
+        self.assertIn("اویکو بیت", self.text())
         for i in range(1, len(admin.TOUR)):
             self.press(f"tour:{i}")
         self.assertEqual(["m"], self.buttons())
@@ -279,7 +285,7 @@ class ButtonFlowTest(unittest.TestCase):
 
     def test_help_mentions_buttons_and_new_name(self):
         text = admin.help_text("owner")
-        self.assertIn("بیتو موزیک", text)
+        self.assertIn("اویکو بیت", text)
         self.assertIn("/admin", text)
         self.assertNotRegex(text, "نوا(?!ر)")
         self.assertEqual(set(ac.FLAGS), set(ac.FLAGS))
