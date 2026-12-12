@@ -140,6 +140,22 @@
       "releaseDate": "2015-01-17",
       "lyricsSynced": true,
       "rev": "f0be5964622a7957d58d5ab72e26a3c7fdff3410"
+    },
+    {
+      "id": "reza-pishro-ghabrestoone-hiphop-2",
+      "title": "Ghabrestoone Hiphop 2",
+      "artist": "Reza Pishro",
+      "album": "Nirvana",
+      "audioUrl": "media/reza-pishro-ghabrestoone-hiphop-2.m4a",
+      "durationSec": 182,
+      "coverUrl": "media/reza-pishro-ghabrestoone-hiphop-2.jpg",
+      "lyricsUrl": "media/reza-pishro-ghabrestoone-hiphop-2.lrc",
+      "year": 2023,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/2S527NynUSv7wVhGphfPpg",
+      "trackNumber": 2,
+      "releaseDate": "2023-07-31",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -154,7 +170,7 @@
       ]
     }
   ],
-  "serial": 57,
+  "serial": 61,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
