@@ -1,31 +1,4 @@
 {
- "drafts": {
-  "fe3d142e": {
-   "created": 1797074870,
-   "info": {
-    "album": "Too Koocheye Ma Ham Aroosi Mishe",
-    "album_url": "https://open.spotify.com/album/70K4fZOmkxGbsIckY44Yl8",
-    "artists": [
-     "Amir Tataloo"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1c061473d4d3dbff54f2b9a73",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b273c061473d4d3dbff54f2b9a73",
-    "duration_ms": 220290,
-    "explicit": false,
-    "id": "6I0tr69Mw2jQO65uvURuVx",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2015-01-17",
-    "spotify_url": "https://open.spotify.com/track/6I0tr69Mw2jQO65uvURuVx",
-    "title": "Too Koocheye Ma Ham Aroosi Mishe",
-    "track_number": 1,
-    "year": 2015
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
