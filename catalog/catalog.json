@@ -211,6 +211,23 @@
       "trackNumber": 2,
       "releaseDate": "2015-08-18",
       "rev": "c0b654c3aea0c3739cc54aa899c6efd2f3d32847"
+    },
+    {
+      "id": "krs-one-sound-of-da-police",
+      "title": "Sound of da Police",
+      "artist": "KRS-One",
+      "album": "Return of the Boom Bap",
+      "audioUrl": "media/krs-one-sound-of-da-police.mp3",
+      "durationSec": 259,
+      "coverUrl": "media/krs-one-sound-of-da-police.jpg",
+      "lyricsUrl": "media/krs-one-sound-of-da-police.lrc",
+      "genre": "Rap/Hip Hop",
+      "year": 1993,
+      "spotifyUrl": "https://open.spotify.com/track/3Y6XWs8xMlCngyIxNOFnsp",
+      "isrc": "GBAHK9300100",
+      "trackNumber": 7,
+      "releaseDate": "1993-09-03",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -225,7 +242,7 @@
       ]
     }
   ],
-  "serial": 105,
+  "serial": 109,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
