@@ -92,6 +92,21 @@
       "releaseDate": "2015-11-18",
       "lyricsSynced": true,
       "rev": "42a17cb88ab400747c6c138487c05454110fc898"
+    },
+    {
+      "id": "poobon-behzad-leito-isam-miraghsidi-baam",
+      "title": "Miraghsidi baam",
+      "artist": "poobon, Behzad Leito & Isam",
+      "album": "Miraghsidi baam",
+      "audioUrl": "media/poobon-behzad-leito-isam-miraghsidi-baam.m4a",
+      "durationSec": 197,
+      "coverUrl": "media/poobon-behzad-leito-isam-miraghsidi-baam.jpg",
+      "genre": "Music",
+      "year": 2026,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/6yuFKGiSULqGs4kBchg8nE",
+      "trackNumber": 1,
+      "releaseDate": "2026-12-09"
     }
   ],
   "playlists": [],
@@ -106,7 +121,7 @@
       ]
     }
   ],
-  "serial": 36,
+  "serial": 39,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
