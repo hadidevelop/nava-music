@@ -512,6 +512,23 @@ object Artwork {
             ?: store.cached(trackKey(songId, artist, title))
             ?: File(coverDir, cacheName(artist, title) + ".jpg").takeIf { it.exists() }
 
+    // Where the cover shown for a phone song comes from, read from disk (call
+    // off the main thread). Embedded art wins over a saved online cover, so a
+    // song whose file has its own picture (or has not been looked at yet)
+    // never counts as ONLINE.
+    suspend fun songCoverOrigin(song: Song): CoverReport.Origin = withContext(io) {
+        if (!::appContext.isInitialized) return@withContext CoverReport.Origin.NONE
+        if (hasManual(song.id)) return@withContext CoverReport.Origin.MANUAL
+        val noOwnArt = knownWithoutArt(song) || embeddedBlocked(song)
+        val online = store.cached(trackKey(song.id, song.artist, song.title)) != null ||
+            File(coverDir, cacheName(song.artist, song.title) + ".jpg").exists()
+        when {
+            !noOwnArt -> CoverReport.Origin.EMBEDDED
+            online -> CoverReport.Origin.ONLINE
+            else -> CoverReport.Origin.NONE
+        }
+    }
+
     // ---- wrong covers ----
 
     // Bumped when a cover is reported or the saved covers are cleared, so

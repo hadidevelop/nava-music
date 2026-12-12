@@ -116,6 +116,10 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         onDismiss()
     }
     var pickMood by remember { mutableStateOf(false) }
+    // Read on IO: whether this song's cover came from an online lookup.
+    val coverOrigin by androidx.compose.runtime.produceState<com.navamusic.app.art.CoverReport.Origin?>(null, song.id) {
+        value = com.navamusic.app.art.Artwork.songCoverOrigin(song)
+    }
     if (toPlaylist) {
         AddToPlaylistSheet(vm, listOf(song), onDismiss)
         return
@@ -154,7 +158,7 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         }
         if (com.navamusic.app.art.Artwork.hasManual(song.id)) MenuRow(Ic.refresh, stringResource(R.string.cover_reset)) {
             com.navamusic.app.art.Artwork.clearManualCover(song.id); onDismiss()
-        } else MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+        } else if (com.navamusic.app.art.CoverReport.canReport(false, coverOrigin)) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
             Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(song) }
             vm.toast(res.getString(R.string.cover_reported)); onDismiss()
         }
@@ -278,6 +282,9 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
             vm.toast(res.getString(if (ok) R.string.lyrics_imported else R.string.lyrics_import_failed))
         }
     }
+    val playerCoverOrigin by androidx.compose.runtime.produceState<com.navamusic.app.art.CoverReport.Origin?>(null, now.song?.id) {
+        value = now.song?.let { com.navamusic.app.art.Artwork.songCoverOrigin(it) }
+    }
     NavaSheet(onDismiss) {
         SheetHeader(now.art, now.title, now.subtitle)
         now.song?.let { song ->
@@ -291,17 +298,12 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
             MenuRow(Ic.file, stringResource(R.string.action_import_lyrics)) {
                 onDismiss(); picker.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
             }
-            if (!com.navamusic.app.art.Artwork.hasManual(song.id)) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+            if (com.navamusic.app.art.CoverReport.canReport(false, playerCoverOrigin)) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
                 Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(song) }
                 vm.toast(res.getString(R.string.cover_reported)); onDismiss()
             }
         }
-        now.catalog?.takeIf { it.coverUrl.isNotBlank() }?.let { item ->
-            MenuRow(Ic.close, stringResource(R.string.cover_report)) {
-                Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item) }
-                vm.toast(res.getString(R.string.cover_reported)); onDismiss()
-            }
-        }
+        // Catalog songs: no "wrong cover" (the owner published that cover).
         MenuRow(Ic.sleep, stringResource(R.string.player_sleep)) { onDismiss(); onSleep() }
         MenuRow(Ic.speed, stringResource(R.string.player_speed)) { onDismiss(); onSpeed() }
         MenuRow(Ic.equalizer, stringResource(R.string.player_equalizer)) { onDismiss(); onCollapse(); vm.nav.push(Screen.Equalizer) }
