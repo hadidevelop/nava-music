@@ -80,6 +80,19 @@ android {
         buildConfig = true
     }
 
+    // Nothing in the APK that only build tools or a debugger read.
+    packaging {
+        resources {
+            excludes += listOf("DebugProbesKt.bin", "/META-INF/*.version", "/META-INF/**/*.kotlin_module", "/kotlin/**")
+        }
+    }
+
+    // No dependency list in the signing block (it is for Play, unused here).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -144,7 +157,6 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.compose.ui:ui-tooling-preview")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
