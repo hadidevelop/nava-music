@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,11 +60,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 // ---------- glass ----------
 //
 // A glass surface is the content behind it, blurred (Android 12+, through
-// Haze and RenderEffect), under a tint, a little grain, a soft highlight at
-// the top and a one-pixel light edge. Below Android 12, on low-RAM phones,
-// and when the backdrop is not available it is a nearly opaque tinted fill.
-// Blur runs on a downscaled copy (0.35x) with a modest radius, so a Helio
-// P35-class GPU keeps up while lists scroll underneath.
+// Haze and RenderEffect), under one even tint. There is no rim line, no
+// highlight band and no sheen: every glass surface (mini player, tab bar,
+// selected tab, round buttons, cards) is the same uniform tint from edge to
+// edge. Below Android 12, on low-RAM phones, in battery saver and when the
+// backdrop is not available it is a nearly opaque fill of the same tint.
+// Blur runs on a downscaled copy (0.35x, 0.25x on low-end phones) with a
+// modest radius, so a Helio P35-class GPU keeps up while lists scroll
+// underneath.
 
 // The app-wide backdrop: the screens under the tab bar and the mini player.
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
@@ -112,13 +114,7 @@ fun Modifier.glass(
     shape: Shape,
     state: HazeState? = null,
     tint: Color? = null,
-    edge: Boolean = true,
     blurRadius: Dp = 24.dp,
-    // Bend the backdrop at the edges (Android 13+). cornerFraction is the
-    // corner radius over the shorter side, for the shader's shape.
-    lens: Boolean = true,
-    cornerFraction: Float = 0.5f,
-    strong: Boolean = false,
 ): Modifier = composed {
     val extra = LocalExtra.current
     val haze = state ?: LocalHaze.current
@@ -126,30 +122,31 @@ fun Modifier.glass(
     val lowEnd = LocalLowEnd.current
     val bg = MaterialTheme.colorScheme.background
     val t = tint ?: extra.glassTint
-    val fallback = tint?.copy(alpha = (tint.alpha + 0.45f).coerceAtMost(0.96f)) ?: extra.glassFallback
+    val fallback = glassFallbackOf(tint, extra.glassFallback)
     val surface = if (blur) {
         Modifier.hazeEffect(haze) {
             backgroundColor = bg
             this.blurRadius = if (lowEnd) blurRadius * 0.7f else blurRadius
             tints = listOf(HazeTint(t))
             fallbackTint = HazeTint(fallback)
-            noiseFactor = if (lowEnd) 0f else 0.04f
+            // No grain: it made the glass look uneven.
+            noiseFactor = 0f
             inputScale = HazeInputScale.Fixed(if (lowEnd) 0.25f else 0.35f)
         }
     } else Modifier.background(fallback)
-    this
-        .then(if (edge) Modifier.glassLight(shape, extra.dark, strong) else Modifier)
-        .clip(shape)
-        .then(if (lens && blur) Modifier.liquidLens(cornerFraction) else Modifier)
-        .then(surface)
+    this.clip(shape).then(surface)
 }
 
-// A glass surface over a picture that is already soft (the player): a
-// translucent white veil with the light edge, no backdrop pass.
+// The opaque stand-in for a tint when there is no blur.
+fun glassFallbackOf(tint: Color?, default: Color): Color =
+    tint?.copy(alpha = (tint.alpha + 0.45f).coerceAtMost(0.96f)) ?: default
+
+// Glass over a picture that is already soft (the player, cover cards): one
+// even dark tint, no backdrop pass, no rim and no gradient.
+fun veilColor(alpha: Float): Color = Color(0xFF1E1E20).copy(alpha = (alpha * 2.2f).coerceIn(0f, 0.6f))
+
 fun Modifier.veil(shape: Shape, alpha: Float = 0.16f): Modifier =
-    glassLight(shape, dark = true, strong = true)
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = alpha * 1.25f), Color.White.copy(alpha = alpha * 0.7f))))
+    clip(shape).background(veilColor(alpha))
 
 // A round glass button (44dp to the eye, 48dp to the finger).
 @Composable

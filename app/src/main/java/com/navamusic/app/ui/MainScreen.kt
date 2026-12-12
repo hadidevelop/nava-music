@@ -120,18 +120,16 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
 
     val hazeState = remember { HazeState() }
     // Battery saver (the phone's, or a low battery not charging): the glass
-    // keeps its tint but drops the blur and the lens.
+    // keeps its tint but drops the blur.
     val saving by com.navamusic.app.power.PowerSaver.saving.collectAsState()
     val canBlur = rememberGlassBlur()
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val canLiquid = remember { liquidShaderSupported(ctx) }
     val blur = canBlur && !saving
-    val liquid = canLiquid && !saving
     val lowEnd = remember { isLowEndDevice(ctx) }
     val bg = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
 
-    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur, LocalLiquid provides liquid, LocalLowEnd provides lowEnd) {
+    CompositionLocalProvider(LocalHaze provides hazeState, LocalGlassBlur provides blur, LocalLowEnd provides lowEnd) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // The screens. While the player sheet is dragged they sink back like
         // a card under it.
@@ -218,7 +216,7 @@ private val TabBarHeight = 62.dp
 private val tabs = listOf(Screen.Home, Screen.New, Screen.Library)
 
 // A floating glass pill with the four tabs, and a round glass search
-// button beside it. The chosen tab sits in a lighter glass capsule that
+// button beside it. The chosen tab sits in a capsule of the same glass tint that
 // glides between tabs.
 @Composable
 private fun TabBar(nav: Navigator, modifier: Modifier) {
@@ -271,9 +269,10 @@ private fun TabBar(nav: Navigator, modifier: Modifier) {
                         scaleY = 1f - ((sx - 1f) * 0.12f).coerceAtMost(0.08f)
                         alpha = capAlpha
                     }
-                    .glassLight(RoundedCornerShape(27.dp), extra.dark, strong = false)
+                    // One more layer of the same glass tint: an even capsule,
+                    // no rim and no highlight.
                     .clip(RoundedCornerShape(27.dp))
-                    .background(if (extra.dark) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.50f)),
+                    .background(extra.glassTint),
             )
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Tab(nav, Screen.Home, Ic.home, Ic.homeFilled, R.string.nav_home)

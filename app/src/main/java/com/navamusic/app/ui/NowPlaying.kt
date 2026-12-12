@@ -570,12 +570,8 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
                 val r = CornerRadius(h / 2)
                 val inset = 6.dp.toPx() * (1f - grow)
                 val width = size.width - inset * 2
-                // Track: frosted glass with a light upper edge.
+                // Track: one even translucent fill, no lighter upper edge.
                 drawRoundRect(Color.White.copy(alpha = 0.18f + 0.08f * grow), topLeft = Offset(inset, top), size = Size(width, h), cornerRadius = r)
-                drawRoundRect(
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), startY = top, endY = top + h),
-                    topLeft = Offset(inset, top), size = Size(width, h), cornerRadius = r,
-                )
                 val w = (shown.value * width).coerceIn(if (shown.value > 0f) h else 0f, width)
                 if (w > 0f) {
                     // Glow under the fill, in the cover's color.

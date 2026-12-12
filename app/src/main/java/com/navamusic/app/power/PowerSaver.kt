@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 // Whether the app should go easy on the battery: the phone's own battery
 // saver is on, or the battery is low and not charging. The glass then drops
-// its blur and lens (a plain tinted fill instead), which is most of the GPU
+// its blur (a plain tinted fill instead), which is most of the GPU
 // work the app does while it is on screen.
 object PowerSaver {
     const val LOW_PERCENT = 15
