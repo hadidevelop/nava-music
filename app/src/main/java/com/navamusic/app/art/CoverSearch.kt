@@ -123,10 +123,12 @@ object CoverSearchJson {
 
     // Ways to fetch a picture: hosts that are often filtered from Iran go
     // through the wsrv.nl image proxy first.
-    fun imageUrls(url: String): List<String> {
+    // The remote config can turn the proxy off (proxy = false).
+    fun imageUrls(url: String, proxy: Boolean = true): List<String> {
+        val alts = com.navamusic.app.catalog.Mirrors.alternatives(url)
+        if (!proxy) return alts
         val proxied = "https://wsrv.nl/?url=" + URLEncoder.encode(url, "UTF-8") + "&output=jpg&w=720"
         val blockedHosts = listOf("coverartarchive.org", "archive.org", "mzstatic.com", "dzcdn.net", "deezer.com")
-        val alts = com.navamusic.app.catalog.Mirrors.alternatives(url)
         return if (blockedHosts.any { url.contains(it) }) listOf(proxied) + alts else alts + proxied
     }
 }

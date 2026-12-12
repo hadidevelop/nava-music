@@ -82,13 +82,22 @@ object CoverFinder {
     // up at its own timeout never keeps the answer waiting.
     private val lookups = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
+    // The remote config's name for a source (it may turn groups off).
+    fun group(name: String): String = when {
+        name == "spotify-link" -> "spotify"
+        name in CoverSearchJson.wordpressSites -> "wordpress"
+        else -> name
+    }
+
     suspend fun find(artist: String, title: String, durationSec: Int, album: String): Result {
-        val n = sources.size
+        val cfg = Nava.config
+        val active = sources.filter { it.name == "catalog" || cfg.coverSourceOn(group(it.name)) }
+        val n = active.size
         val done = arrayOfNulls<List<CoverMatch.Candidate>>(n)
         val finished = BooleanArray(n)
         val answered = BooleanArray(n)
         val events = kotlinx.coroutines.channels.Channel<Int>(n)
-        val jobs = sources.mapIndexed { i, s ->
+        val jobs = active.mapIndexed { i, s ->
             lookups.launch {
                 val r = withTimeoutOrNull(PER_SOURCE_MS) { runCatching { s.fetch(artist, title) }.getOrNull() }
                 done[i] = matches(artist, title, durationSec, album, r)

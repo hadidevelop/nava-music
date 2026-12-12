@@ -67,9 +67,15 @@ fun LyricsPane(vm: MainViewModel, ui: PlayerUi, now: NowItem, modifier: Modifier
     val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
-    val loaded by produceState<Pair<Boolean, Lyrics?>>(false to null, song?.id, reload) {
+    val cat = now.catalog
+    val catalogLyrics = Nava.config.flag("lyrics")
+    val loaded by produceState<Pair<Boolean, Lyrics?>>(false to null, song?.id, cat?.id, cat?.lyricsUrl, reload) {
         value = false to null
-        value = true to song?.let { Nava.lyrics.load(it) }
+        value = true to when {
+            song != null -> Nava.lyrics.load(song)
+            cat != null && catalogLyrics -> Nava.lyrics.loadCatalog(cat)
+            else -> null
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && song != null) scope.launch {

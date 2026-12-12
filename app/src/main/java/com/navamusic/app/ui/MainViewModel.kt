@@ -43,6 +43,7 @@ sealed interface Screen {
     data object New : Screen
     data class LibSection(val tab: LibTab) : Screen
     data class CatalogPlaylist(val id: String) : Screen
+    data class CatalogArtist(val name: String) : Screen
     data class AlbumDetail(val id: Long) : Screen
     data class ArtistDetail(val name: String) : Screen
     data class FolderDetail(val path: String) : Screen

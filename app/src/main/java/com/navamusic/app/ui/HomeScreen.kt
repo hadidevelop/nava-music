@@ -54,6 +54,8 @@ fun greeting(): String {
 @Composable
 fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
     val state by com.navamusic.app.Nava.catalog.flow.collectAsState()
+    val cfg by com.navamusic.app.Nava.remote.flow.collectAsState()
+    val dismissed by com.navamusic.app.Nava.remote.dismissed.collectAsState()
     val plays by com.navamusic.app.Nava.catalogPlays.flow.collectAsState()
     val ui by vm.player.flow.collectAsState()
     val tracker = rememberEnterTracker()
@@ -75,7 +77,9 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
                 GlassCircle(Ic.settings, stringResource(R.string.settings_title)) { vm.nav.push(Screen.SettingsScreen) }
             }
         }
+        remoteHomeCards(vm, cfg, dismissed)
         when {
+            cfg.maintenance.enabled -> item(key = "maint") { MaintenanceCard(cfg.maintenance.message) }
             c == null && state.loading -> item(key = "load") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -94,48 +98,55 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
                     NoteCard(Ic.offline, stringResource(R.string.nava_cached), null, stringResource(R.string.action_retry)) { com.navamusic.app.Nava.catalog.refresh(force = true) }
                 }
 
-                // Daily mix: one big card, then its songs.
-                mix.firstOrNull()?.let { first ->
-                    item(key = "mixCard") {
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).enterAnim(tracker, "mixCard", 1)) {
-                            TopPickCard(
-                                stringResource(R.string.home_daily_mix_sub), stringResource(R.string.home_daily_mix),
-                                mix.take(3).joinToString("، ") { it.artist },
-                                catalogArt(first), Brand.Accent,
-                                onClick = { vm.player.playCatalog(mix, 0) }, onPlay = { vm.player.playCatalog(mix, 0) },
-                                modifier = Modifier.fillMaxWidth(), width = 360.dp,
-                            )
-                        }
-                    }
-                    item(key = "mixRow") {
-                        LazyRow(Modifier.enterAnim(tracker, "mixRow", 2), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            itemsIndexed(mix, key = { _, it -> "m-" + it.id }) { i, it ->
-                                AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(mix, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                // The sections in the owner's order (remote config); the
+                // ones turned off are left out.
+                for (sec in cfg.visibleHome()) when (sec) {
+                    "featured" -> featuredSection(vm, c, onItemMore)
+                    "pinned" -> pinnedSection(vm, c, onItemMore)
+                    "mix" -> {
+                        mix.firstOrNull()?.let { first ->
+                            item(key = "mixCard") {
+                                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).enterAnim(tracker, "mixCard", 1)) {
+                                    TopPickCard(
+                                        stringResource(R.string.home_daily_mix_sub), stringResource(R.string.home_daily_mix),
+                                        mix.take(3).joinToString("، ") { it.artist },
+                                        catalogArt(first), Brand.Accent,
+                                        onClick = { vm.player.playCatalog(mix, 0) }, onPlay = { vm.player.playCatalog(mix, 0) },
+                                        modifier = Modifier.fillMaxWidth(), width = 360.dp,
+                                    )
+                                }
+                            }
+                            item(key = "mixRow") {
+                                LazyRow(Modifier.enterAnim(tracker, "mixRow", 2), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    itemsIndexed(mix, key = { _, it -> "m-" + it.id }) { i, it ->
+                                        AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(mix, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                                    }
+                                }
                             }
                         }
                     }
-                }
-
-                if (most.isNotEmpty()) {
-                    item(key = "mostH") { SectionHeader(stringResource(R.string.home_most_played), Modifier.enterAnim(tracker, "mostH", 3)) }
-                    itemsIndexed(most.take(8), key = { _, it -> "p-" + it.id }) { i, it ->
-                        CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(most, i) }, { onItemMore(it) }, index = i)
-                    }
-                }
-
-                if (added.isNotEmpty()) {
-                    item(key = "addedH") { SectionHeader(stringResource(R.string.home_recently_added), Modifier.enterAnim(tracker, "addedH", 5), stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.New) } }
-                    item(key = "added") {
-                        LazyRow(Modifier.enterAnim(tracker, "added", 6), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            itemsIndexed(added, key = { _, it -> "a-" + it.id }) { i, it ->
-                                AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(added, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                    "most" -> {
+                        if (most.isNotEmpty()) {
+                            item(key = "mostH") { SectionHeader(stringResource(R.string.home_most_played), Modifier.enterAnim(tracker, "mostH", 3)) }
+                            itemsIndexed(most.take(8), key = { _, it -> "p-" + it.id }) { i, it ->
+                                CatalogRow(it, it.id == currentCat, ui.isPlaying, { vm.player.playCatalog(most, i) }, { onItemMore(it) }, index = i)
                             }
                         }
                     }
+                    "added" -> {
+                        if (added.isNotEmpty()) {
+                            item(key = "addedH") { SectionHeader(stringResource(R.string.home_recently_added), Modifier.enterAnim(tracker, "addedH", 5), stringResource(R.string.home_more)) { vm.nav.switchTab(Screen.New) } }
+                            item(key = "added") {
+                                LazyRow(Modifier.enterAnim(tracker, "added", 6), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    itemsIndexed(added, key = { _, it -> "a-" + it.id }) { i, it ->
+                                        AlbumTile(catalogArt(it), it.title, it.artist, { vm.player.playCatalog(added, i) }, Modifier.width(150.dp), 150.dp, onLongClick = { onItemMore(it) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "shelves" -> catalogOwnerSections(vm, c, currentCat, ui.isPlaying, onItemMore)
                 }
-
-                // The owner's own shelves and playlists, when the catalog has them.
-                catalogOwnerSections(vm, c, currentCat, ui.isPlaying, onItemMore)
             }
         }
         item(key = "pad") { Spacer(Modifier.size(24.dp)) }
@@ -160,6 +171,7 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }
             when {
+                com.navamusic.app.Nava.config.maintenance.enabled -> item(key = "maint") { MaintenanceCard(com.navamusic.app.Nava.config.maintenance.message) }
                 c == null && state.loading -> item(key = "load") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

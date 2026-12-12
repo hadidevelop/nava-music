@@ -21,7 +21,18 @@ data class CatalogItem(
     val genre: String? = null,
     // The same song on Spotify, if the owner adds it (used for its cover).
     val spotifyUrl: String? = null,
+    val year: Int? = null,
+    val explicit: Boolean = false,
+    // The lyrics file has time tags (LRC).
+    val lyricsSynced: Boolean = false,
 )
+
+@Immutable
+data class CatalogArtist(val name: String, val bio: String = "", val photoUrl: String = "")
+
+// The owner's song and artist of the day.
+@Immutable
+data class CatalogFeatured(val songId: String? = null, val artist: String? = null, val date: String = "")
 
 @Immutable
 data class CatalogSection(
@@ -53,8 +64,32 @@ data class Catalog(
     val playlists: List<CatalogPlaylist> = emptyList(),
     // Raised by the publishing tools on every change; a higher one is newer.
     val serial: Int = 0,
+    val featured: CatalogFeatured? = null,
+    val pinned: List<String> = emptyList(),
+    val artists: List<CatalogArtist> = emptyList(),
 ) {
     val byId: Map<String, CatalogItem> by lazy { items.associateBy { it.id } }
+    val artistByName: Map<String, CatalogArtist> by lazy { artists.associateBy { it.name } }
+
+    // Sections the app draws itself (from featured and pinned); older apps
+    // see them as ordinary shelves.
+    val ownSections: List<CatalogSection> get() = sections.filter { it.id !in RESERVED_SECTIONS }
+
+    fun itemsByArtist(name: String): List<CatalogItem> = items.filter { it.artist == name }
+
+    // The catalog without explicit songs (when the remote config hides them).
+    fun withoutExplicit(): Catalog {
+        if (items.none { it.explicit }) return this
+        val keep = items.filter { !it.explicit }
+        val ids = keep.map { it.id }.toSet()
+        return copy(
+            items = keep,
+            sections = sections.map { it.copy(itemIds = it.itemIds.filter { i -> i in ids }) }.filter { it.itemIds.isNotEmpty() || it.playlistIds.isNotEmpty() },
+            playlists = playlists.map { it.copy(itemIds = it.itemIds.filter { i -> i in ids }) },
+            pinned = pinned.filter { it in ids },
+            featured = featured?.copy(songId = featured.songId?.takeIf { it in ids }),
+        )
+    }
     val playlistById: Map<String, CatalogPlaylist> by lazy { playlists.associateBy { it.id } }
     val isEmpty get() = items.isEmpty()
 
@@ -62,6 +97,7 @@ data class Catalog(
 
     companion object {
         val Empty = Catalog(1, "", emptyList())
+        val RESERVED_SECTIONS = setOf("today", "pinned")
     }
 }
 
@@ -129,9 +165,12 @@ object CatalogJson {
                     id = id, title = title, artist = it.optString("artist").trim(), album = it.optString("album").trim(),
                     coverUrl = absAt(it.optString("coverUrl").trim(), rev), audioUrl = audio,
                     durationSec = it.optInt("durationSec", 0).coerceAtLeast(0),
-                    lyricsUrl = it.optString("lyricsUrl").trim().takeIf { s -> s.isNotEmpty() }?.let(::abs),
+                    lyricsUrl = it.optString("lyricsUrl").trim().takeIf { s -> s.isNotEmpty() }?.let { u -> absAt(u, rev) },
                     genre = it.optString("genre").trim().takeIf { s -> s.isNotEmpty() },
                     spotifyUrl = it.optString("spotifyUrl").trim().takeIf { s -> s.startsWith("https://open.spotify.com/track/") },
+                    year = it.optInt("year", 0).takeIf { y -> y in 1800..2200 },
+                    explicit = it.optBoolean("explicit", false),
+                    lyricsSynced = it.optBoolean("lyricsSynced", false),
                 )
             }.distinctBy { it.id }
         }.orEmpty()
@@ -156,7 +195,22 @@ object CatalogJson {
                 )
             }.filter { it.itemIds.isNotEmpty() || it.playlistIds.isNotEmpty() }
         }.orEmpty()
-        return Catalog(o.optInt("version", 1), o.optString("updated"), items, sections, playlists, o.optInt("serial", 0))
+        val featured = o.optJSONObject("featured")?.let { f ->
+            CatalogFeatured(
+                f.optString("songId").trim().takeIf { it in known }, f.optString("artist").trim().ifEmpty { null }, f.optString("date").trim(),
+            ).takeIf { it.songId != null || it.artist != null }
+        }
+        val pinned = ids(o.optJSONArray("pinned")).filter { it in known }.distinct()
+        val artists = o.optJSONArray("artists")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                val a = arr.optJSONObject(i) ?: return@mapNotNull null
+                val name = a.optString("name").trim()
+                if (name.isEmpty()) null
+                else CatalogArtist(name, a.optString("bio").trim(), absAt(a.optString("photoUrl").trim(),
+                    a.optString("rev").trim().takeIf { r -> Regex("^[0-9a-f]{7,40}$").matches(r) }.orEmpty()))
+            }.distinctBy { it.name }
+        }.orEmpty()
+        return Catalog(o.optInt("version", 1), o.optString("updated"), items, sections, playlists, o.optInt("serial", 0), featured, pinned, artists)
     }
 }
 
@@ -180,18 +234,37 @@ object Mirrors {
     fun localBase(raw: String): String? =
         raw.trim().takeIf { it.startsWith("https://") && it.length > "https://".length }?.let { if (it.endsWith("/")) it else "$it/" }
 
-    // The mirror holds a copy of catalog/ as it is on main; a song pinned to
-    // a commit has the same files there, since songs never change.
+    // The default order: the mirror (a copy of catalog/ as it is on main; a
+    // song pinned to a commit has the same files there, since songs never
+    // change), then jsDelivr, then GitHub.
     fun basesFor(local: String?, ref: String): List<String> =
         listOfNotNull(local) +
             JSD_HOSTS.map { "https://$it.jsdelivr.net/gh/$REPO@$ref/" } +
             listOf("https://raw.githubusercontent.com/$REPO/$ref/", "https://github.com/$REPO/raw/$ref/")
 
-    fun bases(ref: String = "main"): List<String> = basesFor(LOCAL, ref)
+    // Order and disabled mirrors from the remote config (names as in
+    // RemoteConfig.MIRRORS); GitHub stays usable whatever it says.
+    @Volatile private var order: List<String> = RemoteConfig.MIRRORS
+    @Volatile private var disabled: Set<String> = emptySet()
 
-    private val BASES = bases()
-    val CATALOG_URLS = BASES.map { it + "catalog/catalog.json" }
-    val COVER_INDEX_URLS = BASES.map { it + "catalog/covers-index.json" }
+    fun applyPolicy(order: List<String>, disabled: Set<String>) {
+        this.order = order.filter { it in RemoteConfig.MIRRORS }.distinct().let { o -> o + RemoteConfig.MIRRORS.filter { it !in o } }
+        this.disabled = disabled - RemoteConfig.ALWAYS_ON
+    }
+
+    private fun base(name: String, ref: String): String? = when (name) {
+        "local" -> LOCAL
+        "raw" -> "https://raw.githubusercontent.com/$REPO/$ref/"
+        "github" -> "https://github.com/$REPO/raw/$ref/"
+        in JSD_HOSTS -> "https://$name.jsdelivr.net/gh/$REPO@$ref/"
+        else -> null
+    }
+
+    fun bases(ref: String = "main"): List<String> = order.filter { it !in disabled }.mapNotNull { base(it, ref) }
+
+    val CATALOG_URLS: List<String> get() = bases().map { it + "catalog/catalog.json" }
+    val COVER_INDEX_URLS: List<String> get() = bases().map { it + "catalog/covers-index.json" }
+    val CONFIG_URLS: List<String> get() = bases().map { it + "catalog/app-config.json" }
 
     private val jsd = Regex("^https://[a-z]+\\.jsdelivr\\.net/gh/${Regex.escape(REPO)}@([^/]+)/(.+)$")
     private val raw = Regex("^https://raw\\.githubusercontent\\.com/${Regex.escape(REPO)}/([^/]+)/(.+)$")
