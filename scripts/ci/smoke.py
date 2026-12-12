@@ -223,7 +223,15 @@ def main():
             back(name)
     tap("جستجو", "08-search")
     tap("خانه", "09-home")
-    tap("تنظیمات", "10-settings", required=False)
+    if tap("تنظیمات", "10-settings", required=False):
+        # The end of Settings (the footer).
+        size = (re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size", check=False)) or [("1080", "2280")])[-1]
+        w, h = int(size[0]), int(size[1])
+        for _ in range(6):
+            adb("shell", "input", "swipe", str(w // 2), str(int(h * 0.80)), str(w // 2), str(int(h * 0.20)), "250")
+            time.sleep(0.6)
+        time.sleep(1)
+        shot("11-settings-end")
     back("settings")
 
     finish()
