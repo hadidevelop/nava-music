@@ -71,16 +71,19 @@ object MoodScoring {
     private fun norm(s: String) = s.lowercase().replace('ي', 'ی').replace('ك', 'ک').replace('\u200c', ' ')
         .replace(Regex("[\\p{Punct}«»،؛]"), " ").replace(Regex("\\s+"), " ").trim()
 
-    // Words in the song's names: a whole-word match in the title counts the
-    // most, then the album, then the genre.
+    // Whole words: " word " against " text ".
+    private val normHints: Map<Mood, List<String>> by lazy { hints.mapValues { (_, ws) -> ws.map { " " + norm(it) + " " }.distinct() } }
+
+    // Whole words in the song's names: the genre and the title count fully,
+    // the album half.
     fun fromText(title: String, album: String = "", genre: String = ""): Map<Mood, Float> {
         val out = HashMap<Mood, Float>()
         val fields = listOf(norm(title) to 1.0f, norm(album) to 0.5f, norm(genre) to 1.2f)
-        for ((mood, words) in hints) for (w in words) {
-            val nw = norm(w)
-            for ((text, weight) in fields) {
-                if (text.isEmpty()) continue
-                if (Regex("(^| )" + Regex.escape(nw) + "( |$)").containsMatchIn(text)) out[mood] = (out[mood] ?: 0f) + weight
+        for ((text, weight) in fields) {
+            if (text.isEmpty()) continue
+            val padded = " $text "
+            for ((mood, words) in normHints) for (w in words) {
+                if (padded.contains(w)) out[mood] = (out[mood] ?: 0f) + weight
             }
         }
         return out

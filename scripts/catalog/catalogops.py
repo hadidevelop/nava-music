@@ -28,6 +28,35 @@ def all_songs(cat):
     return cat.get("items", []) + cat.get("hiddenItems", []) + cat.get("scheduled", [])
 
 
+# Song moods the app knows (the app's Mood keys), by their Persian, Finglish
+# and English names.
+MOODS = {
+    "sad": "sad", "غمگین": "sad", "غم": "sad", "ghamgin": "sad",
+    "happy": "happy", "شاد": "happy", "shad": "happy",
+    "romantic": "romantic", "عاشقانه": "romantic", "asheghane": "romantic", "love": "romantic",
+    "calm": "calm", "آرام": "calm", "ارام": "calm", "aram": "calm", "chill": "calm",
+    "energetic": "energetic", "پرانرژی": "energetic", "پر انرژی": "energetic", "energy": "energetic",
+}
+MOOD_FA = {"sad": "غمگین", "happy": "شاد", "romantic": "عاشقانه", "calm": "آرام", "energetic": "پرانرژی"}
+
+
+def mood_key(text):
+    """The mood key for a caption value, or None."""
+    return MOODS.get((text or "").strip().lower().replace("ي", "ی").replace("\u200c", " "))
+
+
+def set_mood(cat, key, mood):
+    c = copy.deepcopy(cat)
+    s, _ = find(c, key)
+    if s is None:
+        raise ValueError("آهنگ پیدا نشد")
+    m = mood_key(mood)
+    if m is None:
+        raise ValueError("حال‌وهوا یکی از این‌هاست: " + "، ".join(MOOD_FA.values()))
+    s["mood"] = m
+    return c
+
+
 def find(cat, key):
     """(song, where) by id or short key; where is items, hiddenItems or scheduled."""
     for where in ("items", "hiddenItems", "scheduled"):

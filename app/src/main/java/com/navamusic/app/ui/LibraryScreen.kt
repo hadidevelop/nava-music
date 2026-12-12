@@ -77,6 +77,7 @@ fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit
     val list = rememberLazyListState()
     val title = stringResource(R.string.nav_library)
     val added = remember(lib.albums) { recentlyAdded(lib.albums).take(12).chunked(2) }
+    val moods = rememberMoodGroups(vm)
     TabPage(title, list) { collapse ->
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }
@@ -90,6 +91,7 @@ fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit
                     LibRow(Ic.download, libTabLabel(LibTab.DOWNLOADS), last = true) { vm.nav.push(Screen.LibSection(LibTab.DOWNLOADS)) }
                 }
             }
+            if (moods.isNotEmpty()) item(key = "moods") { MoodShelf(vm, moods) }
             if (!lib.hasPermission && !lib.loading) {
                 item(key = "perm") {
                     EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body), action = stringResource(R.string.action_grant), onAction = onGrant)

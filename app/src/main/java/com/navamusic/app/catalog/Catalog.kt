@@ -25,6 +25,8 @@ data class CatalogItem(
     val explicit: Boolean = false,
     // The lyrics file has time tags (LRC).
     val lyricsSynced: Boolean = false,
+    // The owner's mood for the song (a com.navamusic.app.mood.Mood key).
+    val mood: String? = null,
 )
 
 @Immutable
@@ -171,6 +173,7 @@ object CatalogJson {
                     year = it.optInt("year", 0).takeIf { y -> y in 1800..2200 },
                     explicit = it.optBoolean("explicit", false),
                     lyricsSynced = it.optBoolean("lyricsSynced", false),
+                    mood = com.navamusic.app.mood.Mood.parse(it.optString("mood"))?.key,
                 )
             }.distinctBy { it.id }
         }.orEmpty()

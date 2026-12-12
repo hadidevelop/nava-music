@@ -70,6 +70,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
     val mix = remember(items, day) { com.navamusic.app.catalog.NavaHome.dailyMix(items, day) }
     val most = remember(items, plays) { com.navamusic.app.catalog.NavaHome.mostPlayed(items, plays) }
     val added = remember(items) { com.navamusic.app.catalog.NavaHome.recentlyAdded(items) }
+    val moods = rememberMoodGroups(vm)
     // Covers of the Home sections, read as soon as the catalog is here (from
     // disk, or the mirrors), so the tiles have them when they scroll in.
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -159,6 +160,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
                     }
                     "shelves" -> catalogOwnerSections(vm, c, currentCat, ui.isPlaying, onItemMore)
                 }
+                if (moods.isNotEmpty()) item(key = "moods") { MoodShelf(vm, moods) }
             }
         }
         item(key = "pad") { Spacer(Modifier.size(24.dp)) }

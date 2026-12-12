@@ -184,6 +184,7 @@ fun MainScreen(vm: MainViewModel, onGrant: () -> Unit, openPlayer: Int) {
                     is Screen.ArtistDetail -> ArtistScreen(vm, screen.name, onMore)
                     is Screen.PlaylistDetail -> PlaylistScreen(vm, screen.id) { s, pid, i -> menu = MenuTarget(s, pid, i) }
                     is Screen.MixDetail -> MixScreen(vm, screen.id, onMore)
+                    is Screen.MoodDetail -> MoodScreen(vm, screen.key, onMore) { catMenu = it }
                     is Screen.Smart -> SmartScreen(vm, screen.kind, onMore)
                     Screen.SettingsScreen -> SettingsScreen(vm)
                     Screen.Equalizer -> EqualizerScreen(vm)

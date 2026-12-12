@@ -250,7 +250,7 @@ fun SmartScreen(vm: MainViewModel, kind: SmartKind, onMore: (Song) -> Unit) {
 private data class Quad(val a: Int, val b: Int, val c: List<Color>, val d: Int)
 
 @Composable
-private fun Missing(vm: MainViewModel) {
+internal fun Missing(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopBar("", { vm.nav.back() })
         EmptyState(Ic.note, stringResource(R.string.empty_folder), null)

@@ -266,4 +266,15 @@
     <string name="catalog_updated">فهرست به‌روز شد</string>
     <string name="catalog_up_to_date">فهرست به‌روز است؛ آهنگ تازه‌ای نیست</string>
     <string name="catalog_no_connection">اتصال برقرار نشد. دوباره امتحان کن</string>
+    <string name="mood_sad">غمگین</string>
+    <string name="mood_happy">شاد</string>
+    <string name="mood_romantic">عاشقانه</string>
+    <string name="mood_calm">آرام</string>
+    <string name="mood_energetic">پرانرژی</string>
+    <string name="mood_mixes">میکس‌های حال‌وهوا</string>
+    <string name="mood_mix_sub">از روی صدا، اسم و سبک آهنگ‌ها، روی همین گوشی. حال‌وهوای هر آهنگ را با نگه داشتن انگشت رویش عوض کن.</string>
+    <string name="mood_empty">هنوز آهنگی با این حال‌وهوا نیست</string>
+    <string name="mood_phone_songs">آهنگ‌های گوشی</string>
+    <string name="mood_pick_title">حال‌وهوا</string>
+    <string name="mood_auto">خودکار</string>
 </resources>

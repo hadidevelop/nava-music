@@ -265,4 +265,15 @@
     <string name="catalog_updated">Updated with the latest songs</string>
     <string name="catalog_up_to_date">Already up to date</string>
     <string name="catalog_no_connection">No connection. Try again</string>
+    <string name="mood_sad">Sad</string>
+    <string name="mood_happy">Happy</string>
+    <string name="mood_romantic">Romantic</string>
+    <string name="mood_calm">Calm</string>
+    <string name="mood_energetic">Energetic</string>
+    <string name="mood_mixes">Mood mixes</string>
+    <string name="mood_mix_sub">From the sound, names and genres of the songs, on this phone. Long-press a song to change its mood.</string>
+    <string name="mood_empty">No songs with this mood yet</string>
+    <string name="mood_phone_songs">Songs on your phone</string>
+    <string name="mood_pick_title">Mood</string>
+    <string name="mood_auto">Automatic</string>
 </resources>

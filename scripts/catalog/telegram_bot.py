@@ -82,6 +82,7 @@ KEYS = {
     "schedule": "schedule", "زمان": "schedule", "زمان انتشار": "schedule",
     "explicit": "explicit", "بزرگسال": "explicit",
     "hidden": "hidden", "پنهان": "hidden",
+    "mood": "mood", "حال": "mood", "حال‌وهوا": "mood", "حال و هوا": "mood", "حس": "mood",
 }
 YES = {"yes", "y", "true", "1", "بله", "آره", "اره"}
 GROUP_CAPTIONS = {}
@@ -569,6 +570,12 @@ def handle(msg, bot_id=None):
             cat = nc.load(nc.CATALOG)
             if fields.get("year"):
                 cat = co.edit_field(cat, item["id"], "year", fields["year"])
+            if fields.get("mood"):
+                if co.mood_key(fields["mood"]):
+                    cat = co.set_mood(cat, item["id"], fields["mood"])
+                    extra.append("حال‌وهوا: " + co.MOOD_FA[co.mood_key(fields["mood"])])
+                else:
+                    extra.append("حال‌وهوا ثبت نشد (یکی از: " + "، ".join(co.MOOD_FA.values()) + ")")
             if spot:
                 mask = sum(1 << i for i, (p, _) in enumerate(si.PARTS) if p in ("info",) or (p == "explicit" and "explicit" not in fields))
                 cat = si.apply_info(cat, item["id"], spot, mask)

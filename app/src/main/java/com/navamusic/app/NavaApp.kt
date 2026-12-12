@@ -36,9 +36,11 @@ object Nava {
         Settings.init(app)
         com.navamusic.app.art.Artwork.init(app)
         com.navamusic.app.power.PowerSaver.init(app)
+        com.navamusic.app.mood.Moods.init(app)
         // Missing covers are filled in the background while charging on Wi-Fi.
         if (android.os.Build.FINGERPRINT != "robolectric") scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.navamusic.app.art.CoverFillJob.schedule(app) }
+            runCatching { com.navamusic.app.mood.MoodJob.schedule(app) }
         }
         // New Nava songs show up when the app comes back to the front.
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {

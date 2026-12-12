@@ -63,5 +63,11 @@
             android:name=".art.CoverFillJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Measures the sound of phone songs for the mood mixes, while charging (JobScheduler). -->
+        <service
+            android:name=".mood.MoodJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

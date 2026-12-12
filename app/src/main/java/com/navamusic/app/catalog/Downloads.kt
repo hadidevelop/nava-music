@@ -41,6 +41,7 @@ object DownloadIndex {
         item.spotifyUrl?.let { put("spotifyUrl", it) }
         item.year?.let { put("year", it) }
         put("explicit", item.explicit); put("lyricsSynced", item.lyricsSynced)
+        item.mood?.let { put("mood", it) }
         put("downloadedAt", at)
     }.toString()
 
@@ -59,6 +60,7 @@ object DownloadIndex {
                 spotifyUrl = o.optString("spotifyUrl").takeIf { it.isNotBlank() },
                 year = o.optInt("year", 0).takeIf { it > 0 },
                 explicit = o.optBoolean("explicit", false), lyricsSynced = o.optBoolean("lyricsSynced", false),
+                mood = o.optString("mood").takeIf { it.isNotBlank() },
             ),
             o.optLong("downloadedAt", 0L),
         )

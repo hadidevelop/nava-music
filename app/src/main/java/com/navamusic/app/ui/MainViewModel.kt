@@ -48,6 +48,7 @@ sealed interface Screen {
     data class ArtistDetail(val name: String) : Screen
     data class PlaylistDetail(val id: Long) : Screen
     data class MixDetail(val id: String) : Screen
+    data class MoodDetail(val key: String) : Screen
     data class Smart(val kind: SmartKind) : Screen
     data object SettingsScreen : Screen
     data object Equalizer : Screen

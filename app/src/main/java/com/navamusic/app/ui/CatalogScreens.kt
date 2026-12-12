@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -219,6 +220,11 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
     val res = androidx.compose.ui.platform.LocalResources.current
     val downloaded by Nava.downloads.downloaded.collectAsState()
     val progress by Nava.downloads.progress.collectAsState()
+    var pickMood by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (pickMood) {
+        MoodPickSheet(com.navamusic.app.mood.Moods.ref(item), com.navamusic.app.mood.Moods.of(item), onDismiss)
+        return
+    }
     NavaSheet(onDismiss) {
         SheetHeader(catalogArt(item), item.title, item.artist)
         MenuRow(Ic.playNext, stringResource(R.string.action_play_next)) {
@@ -237,6 +243,7 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
                 Nava.downloads.start(item); vm.toast(res.getString(R.string.nava_download_started)); onDismiss()
             }
         }
+        MenuRow(Ic.wave, stringResource(R.string.mood_pick_title)) { pickMood = true }
         if (item.coverUrl.isNotBlank()) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
             Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item) }
             vm.toast(res.getString(R.string.cover_reported)); onDismiss()
