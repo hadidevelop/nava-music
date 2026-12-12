@@ -73,4 +73,15 @@ object QueueLogic {
         } else 0
         return Snapshot(kept, idx.coerceIn(0, kept.size - 1), if (idx == 0 && playing != null && !exists(playing)) 0 else s.positionMs)
     }
+
+    // "Next" at the end of the queue: the songs that follow the playing one
+    // in its list (the catalog's order, or the library in its saved sort),
+    // then from the top of that list, leaving out what is already queued.
+    // Empty when the list has nothing else.
+    fun <T> continuation(all: List<T>, current: T?, queued: Set<T>, max: Int = 20): List<T> {
+        if (all.isEmpty() || max <= 0) return emptyList()
+        val at = if (current == null) -1 else all.indexOf(current)
+        val order = if (at < 0) all else all.subList(at + 1, all.size) + all.subList(0, at)
+        return order.asSequence().filter { it != current && it !in queued }.distinct().take(max).toList()
+    }
 }

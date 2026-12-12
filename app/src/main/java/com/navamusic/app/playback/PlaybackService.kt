@@ -80,12 +80,15 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_OPEN_PLAYER, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        session = MediaSession.Builder(this, SessionPlayer(player, ::continuation))
             .setSessionActivity(open)
             .setCallback(callback)
             .build()
 
         scope.launch { Settings.flow.collectLatest { AudioEffects.apply() } }
+        // A cover saved after the song started (a late lookup or download)
+        // reaches the notification too.
+        scope.launch { com.navamusic.app.art.Artwork.arrived.collect { fillArtwork() } }
         scope.launch {
             SleepTimer.flow.collectLatest { s ->
                 player.pauseAtEndOfMediaItems = s.endOfTrack
@@ -111,6 +114,14 @@ class PlaybackService : MediaSessionService() {
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // The same song with its cover added (fillArtwork): nothing else changed.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId == lastMediaId) {
+                fillArtwork()
+                return
+            }
+            dropArtwork()
+            lastMediaId = mediaItem?.mediaId
+            fillArtwork()
             counted = false
             autoTransition = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
             if (!autoTransition) player.volume = 1f
@@ -134,6 +145,79 @@ class PlaybackService : MediaSessionService() {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             AudioEffects.attach(audioSessionId)
         }
+    }
+
+    private var lastMediaId: String? = null
+    private var artJob: Job? = null
+    // The item that got cover bytes, so they are taken off when it is left
+    // (a long queue does not keep a picture for every song it played).
+    private var artItem: String? = null
+
+    // The playing item's cover as bytes for the session (NotificationArt),
+    // from the same source as the covers in the app.
+    private fun fillArtwork() {
+        val item = player.currentMediaItem ?: return
+        if (item.mediaMetadata.artworkData != null) {
+            artItem = item.mediaId
+            return
+        }
+        val index = player.currentMediaItemIndex
+        if (artJob?.isActive == true && artItem == item.mediaId) return
+        artJob?.cancel()
+        artItem = item.mediaId
+        artJob = scope.launch {
+            val bmp = runCatching { coverOf(item) }.getOrNull() ?: return@launch
+            val bytes = withContext(Dispatchers.Default) { NotificationArt.jpeg(bmp) } ?: return@launch
+            if (index >= player.mediaItemCount) return@launch
+            val cur = player.getMediaItemAt(index)
+            if (cur.mediaId != item.mediaId || cur.mediaMetadata.artworkData != null) return@launch
+            val meta = cur.mediaMetadata.buildUpon()
+                .setArtworkData(bytes, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                .build()
+            player.replaceMediaItem(index, cur.buildUpon().setMediaMetadata(meta).build())
+        }
+    }
+
+    private suspend fun coverOf(item: MediaItem): android.graphics.Bitmap? {
+        val px = NotificationArt.MAX
+        MediaItems.songId(item)?.let { id ->
+            val song = Nava.library.flow.value.byId[id] ?: return null
+            return com.navamusic.app.art.Artwork.song(song, px, priority = true)
+        }
+        val cat = MediaItems.catalogItem(item) ?: return null
+        return if (cat.coverUrl.isNotBlank()) com.navamusic.app.art.Artwork.catalog(cat.id, cat.coverUrl, px)
+        else com.navamusic.app.art.Artwork.byName(cat.artist, cat.title, px)
+    }
+
+    private fun dropArtwork() {
+        val id = artItem ?: return
+        artItem = null
+        artJob?.cancel()
+        for (i in 0 until player.mediaItemCount) {
+            val it = player.getMediaItemAt(i)
+            if (it.mediaId == id && it.mediaMetadata.artworkData != null && i != player.currentMediaItemIndex) {
+                player.replaceMediaItem(i, it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setArtworkData(null, null).build()).build())
+            }
+        }
+    }
+
+    // What "Next" plays at the end of the queue: the rest of the playing
+    // song's list (the catalog in its order, or the library in its saved sort).
+    private fun continuation(p: Player): List<MediaItem> {
+        val item = p.currentMediaItem ?: return emptyList()
+        val queued = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId }.toSet()
+        MediaItems.songId(item)?.let { id ->
+            val lib = Nava.library.flow.value
+            val sort = com.navamusic.app.data.ListSorts.songSort(Nava.listSorts.flow.value ?: emptyMap())
+            val ids = com.navamusic.app.data.LibraryGrouping.sortSongs(lib.songs, sort).map { it.id }
+            val queuedIds = queued.mapNotNull { m -> m.removePrefix("song:").toLongOrNull().takeIf { m.startsWith("song:") } }.toSet()
+            return QueueLogic.continuation(ids, id, queuedIds).mapNotNull { lib.byId[it] }.map { MediaItems.of(it) }
+        }
+        val catId = MediaItems.catalogId(item) ?: return emptyList()
+        val cat = Nava.catalog.current() ?: return emptyList()
+        val queuedCat = queued.filter { it.startsWith("cat:") }.map { it.removePrefix("cat:") }.toSet()
+        val next = QueueLogic.continuation(cat.items.map { it.id }, catId, queuedCat).mapNotNull { cat.byId[it] }
+        return next.map { MediaItems.of(it, Nava.downloads.file(it.id)) }
     }
 
     private fun startTick() {
