@@ -106,6 +106,15 @@ empty catalog; only publish songs you have the right to distribute.
 Mix, On Repeat, per-artist, per-genre, Fresh Arrivals, Rediscover. Same mixes
 all day, new ones the next day.
 
+**Mood mixes** (غمگین، شاد، عاشقانه، آرام، پرانرژی) on Home and in the
+Library, made on the phone with no network: words in the title, album and
+genre (Persian, Finglish, English), the catalog's `mood` field, and for phone
+songs the sound of a 30 s excerpt (tempo, loudness, brightness, major/minor),
+measured by a JobScheduler job while the phone charges and kept per file and
+change time. A song with no clear mood is left out. Long-press a song,
+"Mood", to set it by hand; that always wins. The bot takes `mood: عاشقانه`
+(or `حال: ...`) in a caption.
+
 **Telegram bot** (no server): `.github/workflows/telegram.yml` long-polls
 `getUpdates` (50 s waits) for about 5h45m per run and starts the next run as
 it ends (`workflow_dispatch` with the workflow's own token, `actions: write`);
