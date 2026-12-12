@@ -66,6 +66,38 @@ data class Catalog(
 }
 
 object CatalogJson {
+    // A large catalog may come as an index plus pages of songs:
+    //   "pages": [{"path": "pages/0001.json", "sha1": "<sha1 of the file>"}, ...]
+    // each page being {"items": [...]}, with paths relative to the catalog
+    // file. A page whose sha1 has not changed is never downloaded again.
+    data class PageRef(val path: String, val sha1: String)
+
+    fun pageRefs(json: String): List<PageRef> {
+        val arr = JSONObject(json).optJSONArray("pages") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val p = arr.optJSONObject(i) ?: return@mapNotNull null
+            val path = p.optString("path").trim().trimStart('/')
+            if (path.isEmpty() || path.contains("..")) null
+            else PageRef(path, p.optString("sha1").trim().lowercase())
+        }
+    }
+
+    // The index with every page's songs added to its own, as one catalog text.
+    fun merge(index: String, pages: List<String>): String {
+        if (pages.isEmpty()) return index
+        val o = JSONObject(index)
+        val items = o.optJSONArray("items") ?: JSONArray().also { o.put("items", it) }
+        for (p in pages) {
+            val arr = JSONObject(p).optJSONArray("items") ?: continue
+            for (i in 0 until arr.length()) items.put(arr.get(i))
+        }
+        o.remove("pages")
+        return o.toString()
+    }
+
+    fun sha1(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
     // Relative urls ("media/x.jpg") are resolved against the folder the
     // catalog itself came from, so they follow whichever mirror worked.
     fun parse(json: String, baseUrl: String = Mirrors.CATALOG_URLS.first()): Catalog {
@@ -237,14 +269,14 @@ object Mirrors {
     // A filtered host (which often hangs rather than refusing) costs nothing
     // when another mirror answers.
     suspend fun <T> race(urls: List<String>, limitMs: Long, fetch: (String) -> String, parse: (String, String) -> T): Pair<T, String>? =
-        raceBest(urls, limitMs, 0L, fetch, parse) { _, _ -> false }
+        raceBest<String, T>(urls, limitMs, 0L, fetch, parse) { _, _ -> false }
 
     // All mirrors at once; after the first good answer the others get
     // settleMs more, and the best answer by isBetter wins (a CDN may still
     // hold an older copy of a file that changed).
-    suspend fun <T> raceBest(
+    suspend fun <F, T> raceBest(
         urls: List<String>, limitMs: Long, settleMs: Long,
-        fetch: (String) -> String, parse: (String, String) -> T, isBetter: (T, T) -> Boolean,
+        fetch: (String) -> F, parse: (F, String) -> T, isBetter: (T, T) -> Boolean,
     ): Pair<T, String>? {
         val answers = kotlinx.coroutines.channels.Channel<Pair<T, String>?>(urls.size)
         val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)

@@ -43,4 +43,37 @@ object Http {
 
     fun text(url: String, max: Int = 1024 * 1024, connectMs: Int = 4000, readMs: Int = 6000): String =
         String(bytes(url, max, connectMs, readMs), Charsets.UTF_8)
+
+    // A text file asked for with the ETag of the copy already kept: a host
+    // that still has the same file answers 304 and sends nothing.
+    class Conditional(val text: String?, val etag: String?) {
+        val notModified get() = text == null
+    }
+
+    fun conditionalText(url: String, etag: String?, max: Int = 1024 * 1024, connectMs: Int = 4000, readMs: Int = 6000): Conditional {
+        val c = open(url, connectMs, readMs)
+        try {
+            if (!etag.isNullOrBlank()) c.setRequestProperty("If-None-Match", etag)
+            val code = c.responseCode
+            val tag = c.getHeaderField("ETag")?.takeIf { it.isNotBlank() }
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                if (etag.isNullOrBlank()) throw IOException("HTTP 304 without a validator $url")
+                return Conditional(null, tag ?: etag)
+            }
+            if (code !in 200..299) throw IOException("HTTP $code $url")
+            val out = ByteArrayOutputStream()
+            c.inputStream.use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > max) throw IOException("too big")
+                }
+            }
+            return Conditional(String(out.toByteArray(), Charsets.UTF_8), tag)
+        } finally {
+            c.disconnect()
+        }
+    }
 }

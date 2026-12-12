@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
 data class CatalogUi(
@@ -22,12 +24,17 @@ data class CatalogUi(
     val failed: Boolean = false,
 )
 
-// Fetches the catalog through the mirrors in order and keeps the last good
-// copy on disk, so the Home tab still has something without internet.
+// Fetches the catalog through the mirrors and keeps the last good copy on
+// disk, so the Home tab still has something without internet. Each mirror is
+// asked with the ETag of the copy it gave last time; one that still has the
+// same file answers 304 with no body. A catalog in pages fetches only the
+// pages whose checksum changed.
 class CatalogRepository(private val context: Context, private val scope: CoroutineScope) {
     private val dir = File(context.filesDir, "catalog").apply { mkdirs() }
     private val cacheFile = File(dir, "catalog.json")
     private val baseFile = File(dir, "catalog.base")
+    private val etagFile = File(dir, "etags.json")
+    private val pageDir = File(dir, "pages")
     private val state = MutableStateFlow(CatalogUi())
     val flow: StateFlow<CatalogUi> = state.asStateFlow()
     private var job: Job? = null
@@ -41,6 +48,10 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
         lastFetch = System.currentTimeMillis()
     }
 
+    // One mirror's answer: the index text (null when it answered 304, the
+    // copy on disk then stands) and the catalog it makes.
+    private class Answer(val catalog: Catalog, val text: String?, val etag: String?)
+
     // Asked on opening Home or New and when the app comes back to the front;
     // at most once a minute unless forced. The saved copy shows meanwhile.
     fun refresh(force: Boolean = false) {
@@ -52,30 +63,89 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
                 state.value = state.value.copy(catalog = cached)
             }
             state.value = state.value.copy(loading = true, failed = false)
+            val onDisk = state.value.catalog?.takeIf { cacheFile.exists() }
+            val etags = withContext(Dispatchers.IO) { if (onDisk != null) readEtags() else emptyMap() }
+            // What each mirror answered (serial and ETag), to keep the ETags
+            // of every mirror that has the copy that wins.
+            val heard = ConcurrentHashMap<String, Pair<Int, String>>()
             // Every mirror at once; a CDN can still hold an older copy, so the
             // newest answer within a moment of the first one wins.
             val fresh = Mirrors.raceBest(
                 Mirrors.CATALOG_URLS, 15_000, 1_500,
-                { Http.text(it, 4 * 1024 * 1024, 3000, 6000) },
-                { text, url -> CatalogJson.parse(text, url) to text },
-            ) { a, b -> newer(a.first, b.first) }
+                { url -> Http.conditionalText(url, etags[url], 4 * 1024 * 1024, 3000, 6000) },
+                { got, url ->
+                    val a = if (got.notModified) Answer(onDisk ?: error("no copy for 304"), null, got.etag)
+                    else Answer(CatalogJson.parse(got.text!!, url), got.text, got.etag)
+                    a.etag?.let { heard[url] = a.catalog.serial to it }
+                    a
+                },
+            ) { a, b -> newer(a.catalog, b.catalog) }
             val current = state.value.catalog
             state.value = if (fresh != null) {
                 lastFetch = System.currentTimeMillis()
-                val (c, text) = fresh.first
-                if (current == null || !newer(current, c)) {
-                    withContext(Dispatchers.IO) { save(text, fresh.second) }
-                    CatalogUi(c)
-                } else CatalogUi(current)
+                val answer = fresh.first
+                val text = answer.text
+                val winner = if (text == null) {
+                    current
+                } else if (current == null || !newer(current, answer.catalog)) {
+                    withContext(Dispatchers.IO) { withPages(text, fresh.second) }
+                } else null
+                if (winner != null) {
+                    withContext(Dispatchers.IO) {
+                        writeEtags(heard.filterValues { it.first == winner.serial }.mapValues { it.value.second }, keep = if (text == null) etags else emptyMap())
+                    }
+                    CatalogUi(winner)
+                } else if (current != null) CatalogUi(current)
+                else CatalogUi(null, failed = true)
             } else {
                 CatalogUi(current, loading = false, offline = current != null, failed = current == null)
             }
         }
     }
 
+    // The full catalog for an index text: its pages from disk when their
+    // checksum matches, otherwise from the mirrors (raced, like the index).
+    // Saved only when every page came; null when one is missing.
+    private suspend fun withPages(index: String, url: String): Catalog? {
+        val refs = runCatching { CatalogJson.pageRefs(index) }.getOrDefault(emptyList())
+        val texts = ArrayList<String>(refs.size)
+        val base = url.substringBeforeLast('/') + "/"
+        for (r in refs) {
+            val local = pageFile(r)
+            val kept = local?.takeIf { it.exists() }?.let { f -> runCatching { f.readText() }.getOrNull() }
+                ?.takeIf { r.sha1.isEmpty() || CatalogJson.sha1(it) == r.sha1 }
+            if (kept != null) { texts += kept; continue }
+            val got = Mirrors.race(Mirrors.alternatives(base + r.path), 15_000, { Http.text(it, 4 * 1024 * 1024, 3000, 6000) }) { t, _ ->
+                if (r.sha1.isNotEmpty() && CatalogJson.sha1(t) != r.sha1) error("page checksum")
+                JSONObject(t)
+                t
+            } ?: return null
+            texts += got.first
+            local?.let { f -> runCatching { f.parentFile?.mkdirs(); val tmp = File(f.path + ".tmp"); tmp.writeText(got.first); tmp.renameTo(f) } }
+        }
+        val merged = CatalogJson.merge(index, texts)
+        val c = runCatching { CatalogJson.parse(merged, url) }.getOrNull() ?: return null
+        save(index, url)
+        prunePages(refs)
+        return c
+    }
+
+    private fun pageFile(r: CatalogJson.PageRef): File? =
+        if (r.sha1.isEmpty()) null else File(pageDir, r.sha1 + ".json")
+
+    private fun prunePages(refs: List<CatalogJson.PageRef>) {
+        val keep = refs.map { it.sha1 + ".json" }.toSet()
+        pageDir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
     private fun readCache(): Catalog? = runCatching {
         if (!cacheFile.exists()) null
-        else CatalogJson.parse(cacheFile.readText(), runCatching { baseFile.readText() }.getOrDefault(Mirrors.CATALOG_URLS.first()))
+        else {
+            val index = cacheFile.readText()
+            val base = runCatching { baseFile.readText() }.getOrDefault(Mirrors.CATALOG_URLS.first())
+            val pages = CatalogJson.pageRefs(index).map { r -> pageFile(r)?.readText() ?: error("page not kept") }
+            CatalogJson.parse(CatalogJson.merge(index, pages), base)
+        }
     }.getOrNull()
 
     private fun save(text: String, url: String) {
@@ -84,6 +154,21 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
             tmp.writeText(text)
             tmp.renameTo(cacheFile)
             baseFile.writeText(url)
+        }
+    }
+
+    private fun readEtags(): Map<String, String> = runCatching {
+        val o = JSONObject(etagFile.readText())
+        o.keys().asSequence().associateWith { o.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    // The ETags of mirrors that hold the saved copy. After a 304 the ones
+    // already kept stay; after a new copy only the new ones are valid.
+    private fun writeEtags(fresh: Map<String, String>, keep: Map<String, String>) {
+        runCatching {
+            val o = JSONObject()
+            (keep + fresh).forEach { (k, v) -> o.put(k, v) }
+            etagFile.writeText(o.toString())
         }
     }
 
