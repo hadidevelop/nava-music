@@ -357,6 +357,20 @@
       "trackNumber": 2,
       "releaseDate": "1993-06-14",
       "rev": "56b2faf64c2d8cf1619f6c4037933432c01b927f"
+    },
+    {
+      "id": "tab-bazi-oon-roza",
+      "title": "Oon Roza",
+      "artist": "Tab Bazi",
+      "album": "Oon Roza",
+      "audioUrl": "media/tab-bazi-oon-roza.mp3",
+      "durationSec": 160,
+      "coverUrl": "media/tab-bazi-oon-roza.jpg",
+      "genre": "Alternative & Indie Rock",
+      "year": 2025,
+      "spotifyUrl": "https://open.spotify.com/track/6jENmtEmJpyntwm8JoV1o0",
+      "trackNumber": 1,
+      "releaseDate": "2025-12-11"
     }
   ],
   "playlists": [],
@@ -371,7 +385,7 @@
       ]
     }
   ],
-  "serial": 152,
+  "serial": 155,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
