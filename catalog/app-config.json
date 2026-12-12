@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "serial": 6,
-  "updated": "2026-12-12T10:04:53Z",
+  "serial": 7,
+  "updated": "2026-12-12T10:05:26Z",
   "update": {
     "latestVersionCode": 0,
     "latestVersionName": "",
@@ -36,14 +36,6 @@
   "coverSources": {
     "disabled": []
   },
-  "messages": [
-    {
-      "id": "m16282142",
-      "kind": "banner",
-      "title": "تست",
-      "body": "تست",
-      "start": "2026-12-12T13:34+03:30"
-    }
-  ],
+  "messages": [],
   "changelog": []
 }
