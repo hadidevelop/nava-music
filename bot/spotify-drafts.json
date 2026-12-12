@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "db8ec717": {
+   "created": 1797103010,
+   "info": {
+    "album": "Navazesh",
+    "album_url": "https://open.spotify.com/album/1suX7RHugdaQlYvqgqHt1O",
+    "artists": [
+     "Amir Tataloo"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1bee683cdf2539f57ce01b9bb",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273bee683cdf2539f57ce01b9bb",
+    "duration_ms": 242232,
+    "explicit": false,
+    "id": "7atsKtq14sRd7c78ChDFjh",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2017-07-01",
+    "spotify_url": "https://open.spotify.com/track/7atsKtq14sRd7c78ChDFjh",
+    "title": "Navazesh",
+    "track_number": 1,
+    "year": 2017
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
