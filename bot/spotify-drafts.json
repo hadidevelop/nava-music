@@ -1,31 +1,4 @@
 {
- "drafts": {
-  "0bff74e7": {
-   "created": 1797103106,
-   "info": {
-    "album": "ghol bede hamin emshab (freestyle) live [Live]",
-    "album_url": "https://open.spotify.com/album/6dg4V7ZLAxoIace3lHBAlq",
-    "artists": [
-     "Hoomaan"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c13994a84f9e19e8f64317cc51",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b2733994a84f9e19e8f64317cc51",
-    "duration_ms": 157074,
-    "explicit": false,
-    "id": "79HthW5HwHKUD3dpDCRRfA",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2023-10-09",
-    "spotify_url": "https://open.spotify.com/track/79HthW5HwHKUD3dpDCRRfA",
-    "title": "ghol bede hamin emshab (freestyle) live - Live",
-    "track_number": 1,
-    "year": 2023
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
