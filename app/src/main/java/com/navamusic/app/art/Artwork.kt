@@ -265,7 +265,7 @@ object Artwork {
     // A new picture was saved (a catalog cover downloaded, a lookup found
     // one). Covers still on the placeholder elsewhere (the player, the mini
     // bar, the notification) ask again; several arrivals close together are
-    // one bump, so a list filling in does not recompose everything each time.
+    // one bump.
     private val arrivedFlow = MutableStateFlow(0)
     val arrived: StateFlow<Int> = arrivedFlow.asStateFlow()
     private var arrivedJob: Job? = null
@@ -274,8 +274,11 @@ object Artwork {
         if (arrivedJob?.isActive == true) return
         arrivedJob = scope.launch {
             delay(600)
+            // Only the player, the mini bar and the notification listen to
+            // this. Lists keep the 1.4.0 rule (they ask again only after a
+            // network change or a timed retry): restarting every cover still
+            // loading on each arrival cancelled their loads over and over.
             arrivedFlow.value++
-            tick.value++
         }
     }
 

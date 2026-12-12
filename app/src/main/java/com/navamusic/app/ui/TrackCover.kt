@@ -55,9 +55,10 @@ fun TrackCover(
         val alpha = remember { Animatable(if (cached != null) 1f else 0f) }
         val opaque by remember { derivedStateOf { alpha.value >= 1f } }
         val tick by Artwork.retryTick.collectAsState()
+        val arrived by Artwork.arrived.collectAsState()
         // The parent hears about the new track at once: its picture, or none.
         LaunchedEffect(Unit) { report(cached) }
-        LaunchedEffect(if (image == null) tick else -1) {
+        LaunchedEffect(if (image == null) tick to arrived else null) {
             if (image != null) return@LaunchedEffect
             val b = load(model, px)
             currentCoroutineContext().ensureActive()
