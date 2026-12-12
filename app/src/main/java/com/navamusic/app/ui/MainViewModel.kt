@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navamusic.app.Nava
 import com.navamusic.app.Settings
-import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Mix
 import com.navamusic.app.data.Mixes
 import com.navamusic.app.data.PlayStat
@@ -220,9 +219,4 @@ class MainViewModel : ViewModel() {
     }
 
     fun clearHistory() = viewModelScope.launch { dao.clearStats() }
-
-    fun searchLibrary(q: String): LibraryGrouping.SearchResult {
-        val lib = library.value
-        return LibraryGrouping.search(q, lib.songs, lib.albums, lib.artists)
-    }
 }

@@ -113,11 +113,8 @@
     <string name="eq_khz">%1$s کیلوهرتز</string>
     <string name="search_hint">آهنگ، خواننده یا آلبوم</string>
     <string name="search_empty_title">دنبال چه آهنگی هستی؟</string>
-    <string name="search_empty_body">هم آهنگ‌های گوشی، هم آهنگ‌های اویکو بیت. فارسی یا فینگلیش فرقی نمی‌کند.</string>
+    <string name="search_empty_body">فقط آهنگ‌های اویکو بیت. فارسی یا فینگلیش فرقی نمی‌کند.</string>
     <string name="search_no_results">برای «%1$s» چیزی پیدا نشد</string>
-    <string name="search_songs">آهنگ‌ها</string>
-    <string name="search_albums">آلبوم‌ها</string>
-    <string name="search_artists">هنرمندان</string>
     <string name="settings_title">تنظیمات</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_theme">پوسته</string>

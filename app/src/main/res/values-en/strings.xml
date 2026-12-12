@@ -113,11 +113,8 @@
     <string name="eq_khz">%1$s kHz</string>
     <string name="search_hint">Songs, artists or albums</string>
     <string name="search_empty_title">What are you looking for?</string>
-    <string name="search_empty_body">Your phone’s songs and Aviko Beat songs. Persian or Finglish both work.</string>
+    <string name="search_empty_body">Aviko Beat songs only. Persian or Finglish both work.</string>
     <string name="search_no_results">Nothing found for “%1$s”</string>
-    <string name="search_songs">Songs</string>
-    <string name="search_albums">Albums</string>
-    <string name="search_artists">Artists</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
