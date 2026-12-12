@@ -101,10 +101,16 @@ android {
         buildConfig = true
     }
 
-    // Nothing in the APK that only build tools or a debugger read.
+    // Nothing in the APK that only build tools or a debugger read. The
+    // AndroidX libraries each bring the same Apache 2.0 text as
+    // META-INF/androidx/<group>/<artifact>/LICENSE.txt (about 3.6 KB packed
+    // each); one copy ships as assets/licenses/Apache-2.0.txt instead.
     packaging {
         resources {
-            excludes += listOf("DebugProbesKt.bin", "/META-INF/*.version", "/META-INF/**/*.kotlin_module", "/kotlin/**")
+            excludes += listOf(
+                "DebugProbesKt.bin", "/META-INF/*.version", "/META-INF/**/*.kotlin_module", "/kotlin/**",
+                "/META-INF/androidx/**/LICENSE.txt",
+            )
         }
     }
 
