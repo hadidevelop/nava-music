@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "8ec56937": {
+   "created": 1797103488,
+   "info": {
+    "album": "Kash Boodi",
+    "album_url": "https://open.spotify.com/album/1x8kdM3zWnfDfgW2Pmuydl",
+    "artists": [
+     "Arta"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1f20dbd3bb6104e79c611a13d",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273f20dbd3bb6104e79c611a13d",
+    "duration_ms": 226586,
+    "explicit": false,
+    "id": "5LVDX800WlAkLA7PgvEP6n",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2018-03-30",
+    "spotify_url": "https://open.spotify.com/track/5LVDX800WlAkLA7PgvEP6n",
+    "title": "Kash Boodi",
+    "track_number": 1,
+    "year": 2018
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
