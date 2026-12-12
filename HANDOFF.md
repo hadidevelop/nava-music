@@ -1,4 +1,83 @@
-# 1.5.1 handoff
+# 1.5.2 handoff
+
+Repo hadidevelop/nava-music. App Aviko Beat (اویکو بیت). applicationId com.navamusic.app and the release
+key (cert SHA-256 53018395...ef36) are unchanged on purpose; signing happens only in release.yml from
+NAVA_KEYSTORE_*. Work branch: `wip-1.5.2`, from main cedf992 (v1.5.1 a35eee7 plus bot commits). The bot
+commits to main all the time: merge main into the branch again before fast-forwarding main.
+
+## Done in 1.5.2 (branch wip-1.5.2)
+- ffcd12b Seek line (user report, Galaxy A04, «Baz Mano Kashti», lyrics open: flat white line, 4:50 and
+  -0:00, not moving). Cause: GlassSeekBar's glide is a LaunchedEffect(Unit) collecting
+  snapshotFlow { target }, and target was a derivedStateOf remembered with durationMs as key. A new
+  length made a new derived state, but the running glide still read the first one (Kotlin delegated
+  local captured by the lambda). Opened while a stream had no length (0) the line stayed empty; opened
+  on a shorter song (e.g. 2:44) it went full early on the next song (4:51) and stayed white, and the
+  labels (which used the current length) read 4:50 / -0:00. Fix: the length is read through
+  rememberUpdatedState; SeekMath (duration falls back to the item's metadata length while the player
+  reports C.TIME_UNSET, fraction never NaN, elapsed clamped, no "-0:00" while the length is unknown);
+  PlayToggle (at STATE_ENDED playWhenReady stays true, so play went back to the start and paused again:
+  now seek + play). The line exposes ProgressBarRangeInfo. GlassSeekBarTest fails on the 1.5.1 code
+  (checked by reverting the fix locally), SeekMathTest, PlayToggleTest.
+- dd65473 Spotify 403 ("Active premium subscription required for the owner of the app") with the new
+  SPOTIFY_CLIENT_ID/SECRET secrets: Spotify.Backoff pauses the Web API search (403 and refused token
+  12 h, 429 Retry-After or 1 h, 5xx 10 min), kept in SharedPreferences "spotify" (only a time stamp,
+  never the secrets); while paused search() makes no request and CoverFinder.available() leaves the
+  "spotify" source out of the race (it neither delays nor fails a lookup). spotify-link (oEmbed) and
+  the other sources unchanged. Nothing user-visible, nothing logged. SpotifyBackoffTest.
+- f4666a0 Song categories off (owner: "for now remove the song categorization"). One flag:
+  catalog/Categorization.kt, DEFAULT = false; remote override "flags": {"categories": true} in
+  catalog/app-config.json brings it back without an update. Off: CatalogMixes.tagMixes / moodMixes /
+  daily return nothing (Home hashtag and mood shelves, Library mood shelf, Home "mix" section via
+  RemoteConfig.visibleHome), automatic genre shelves (catalogSections) and the genre label on featured
+  cards, mood entry in the catalog song menu. Bot tag/mood parsing and catalog data untouched.
+  CatalogMixesTest runs with the flag on and checks the default; RemoteConfigTest expects no "mix".
+- a240130 Like for catalog songs (user report: heart broken). Causes: favorites keyed by MediaStore id
+  (Long) only, and NowItem.song is null for a catalog song, so the heart did nothing; the cover double
+  tap sat in pointerInput(Unit) and kept the first NowItem (liked the wrong song after a skip); the heart
+  waited for Room. Fix: table catalog_likes (id + title/artist/album/cover/audio/duration, so a liked
+  song that leaves the catalog still shows and plays); library/Likes.kt keys song:<id> / cat:<id>;
+  MainViewModel.liked = saved keys + pending taps (heart fills on the tap, overrides dropped when Room
+  agrees); toggleLike(now) for the player heart and double tap (rememberUpdatedState); catalog song menu
+  and player menu rows; Library > Liked songs lists catalog likes (CatalogRow, play/shuffle) above phone
+  songs, count includes them. Room version 3, migration 2->3 only CREATE TABLE catalog_likes and
+  catalog_lyrics. LikesTest, LikesAndLyricsDbTest (opens a hand-made 1.5.1 v2 database, migrates, keeps
+  favorites and lyrics, catalog like and lyrics survive close/reopen).
+- a32e267 Lyrics for catalog and phone songs: «افزودن متن» in the empty lyrics view, the player more menu
+  and the catalog song menu (becomes «ویرایش متن ترانه» once own lyrics exist). LyricsEditorSheet: paste,
+  or pick .lrc/.txt (text shown in the box first; NUL/control bytes refused, 512 KB / 64 K chars max),
+  save, remove with confirm. LRC tags = synced, otherwise plain. Stored per song: phone songs in lyrics,
+  catalog songs in catalog_lyrics. LyricsRepository.loadCatalog: own lyrics first, then the catalog's
+  lyricsUrl (was already shown when present; still behind the remote "lyrics" flag, default on).
+  Empty-state copy: separate phone / catalog hints. LyricsInputTest.
+- 72a93b6 Search (catalog only): CatalogSearch.find with fold (ي/ك, ZWNJ, marks, digits, punctuation),
+  per-word exact / prefix / sound (SoundSearch, both scripts) / typo (Damerau-Levenshtein 1 from 4
+  letters, 2 from 8) over title, artist, album, tags; tiers EXACT > PREFIX > WORD_PREFIX > SOUND > FUZZY;
+  artists grouped (max 5) above songs; highlight ranges mapped back to the original text (FitText
+  AnnotatedString overload, highlighted()); index folded once per Catalog object; 150 ms debounce off the
+  main thread; RecentSearches (SharedPreferences "search", 8, newest first, clear all / remove one).
+  CatalogSearchTest (+9 tests, incl. 5000 songs), RecentSearchesTest.
+- eec2e53 Version 1.5.2 (code 8), docs/release-notes/v1.5.2.md (Persian first, then English).
+- 88a60a7 Bot /search: a 403 from Spotify now says the app owner's Spotify account needs Premium and to
+  send the link meanwhile (was "Spotify did not answer"). test_spsearch ForbiddenTest.
+
+## Checked locally for 1.5.2 (sandbox, ARM, aapt2 override; work/nv152.sh, nv152c.sh)
+- Every commit above compiles (main + unit test sources, built from git archive of each commit).
+- JVM + Robolectric unit tests (:app:testGithubDebugUnitTest): 238 tests in 53 classes, 0 failures.
+- Bot: pyflakes clean, 113 unittest tests OK, scripts/catalog/check.py valid.
+- Lint (githubDebug): 0 errors, 0 fatal; warnings only (UnusedResources from older strings, UseKtx,
+  ObsoleteSdkInt, VectorPath, AppBundleLocaleChanges) and AutoboxingStateCreation hints.
+- R8 release builds (assembleGithubRelease, assembleMyketRelease, unsigned locally): see Released.
+
+## Remaining / not verified
+- No real device here: the seek line, heart, lyrics sheet (keyboard over a bottom sheet on A04),
+  search speed with a real catalog, all only in Robolectric/JVM tests.
+- The Spotify Web API search stays off in practice until the Spotify app owner has Premium; covers come
+  from the other sources. The bot's /search says so.
+- Categories come back with "flags": {"categories": true} in app-config.json or DEFAULT = true.
+- Older items from 1.5.1 remain: baseline profile not copied into app/src/main/baseline-prof.txt;
+  mood-tuning branch unpushed.
+
+# 1.5.1 handoff (history)
 
 Repo hadidevelop/nava-music. App Aviko Beat (اویکو بیت). applicationId com.navamusic.app and the release
 key (cert SHA-256 53018395...ef36) are unchanged on purpose. Signing happens only in release.yml from
