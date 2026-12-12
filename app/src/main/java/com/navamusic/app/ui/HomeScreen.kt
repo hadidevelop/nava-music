@@ -69,6 +69,16 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
     val mix = remember(items, day) { com.navamusic.app.catalog.NavaHome.dailyMix(items, day) }
     val most = remember(items, plays) { com.navamusic.app.catalog.NavaHome.mostPlayed(items, plays) }
     val added = remember(items) { com.navamusic.app.catalog.NavaHome.recentlyAdded(items) }
+    // Covers of the Home sections, read as soon as the catalog is here (from
+    // disk, or the mirrors), so the tiles have them when they scroll in.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(c, mix, added) {
+        if (c == null) return@LaunchedEffect
+        val tile = with(density) { 150.dp.roundToPx() }
+        val row = with(density) { 50.dp.roundToPx() }
+        com.navamusic.app.art.Artwork.prefetchCatalog(mix.take(8) + added.take(8), tile, tag = "home")
+        com.navamusic.app.art.Artwork.prefetchCatalog(most.take(8), row, tag = "homeRows")
+    }
 
     TabPage(title, list) { collapse ->
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
@@ -167,6 +177,15 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
     val c = state.catalog
     val fresh = remember(c) { c?.items.orEmpty().asReversed() }
     val pagedFresh = remember(fresh) { com.navamusic.app.data.ListPagingSource.pager(fresh) }.collectAsLazyPagingItems()
+    // Covers of the rows on screen and the next ones, read ahead.
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 50.dp.roundToPx() }
+    LaunchedEffect(list, fresh) {
+        androidx.compose.runtime.snapshotFlow { list.firstVisibleItemIndex }
+            .collect { first ->
+                val from = (first - 3).coerceIn(0, fresh.size)
+                com.navamusic.app.art.Artwork.prefetchCatalog(fresh.subList(from, (from + 20).coerceAtMost(fresh.size)), rowPx, tag = "new")
+            }
+    }
     TabPage(title, list) { collapse ->
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }

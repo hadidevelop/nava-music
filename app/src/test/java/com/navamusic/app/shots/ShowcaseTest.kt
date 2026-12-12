@@ -166,6 +166,7 @@ class ShowcaseTest {
         val items = catTitles.mapIndexed { i, (t, a) ->
             val url = "https://cdn.jsdelivr.net/gh/example/demo@main/c$i.jpg"
             Artwork.putUrlForTest(url, art(albums[(i + 2) % albums.size]))
+            Artwork.putCatalogForTest("c$i", url, art(albums[(i + 2) % albums.size]))
             com.navamusic.app.catalog.CatalogItem("c$i", t, a, coverUrl = url, audioUrl = "https://example.com/c$i.mp3", durationSec = 180 + i * 7, genre = if (i % 2 == 0) "Pop" else "Chill")
         }
         val playlists = listOf(

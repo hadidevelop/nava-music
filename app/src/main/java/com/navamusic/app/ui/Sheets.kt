@@ -292,7 +292,7 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
         }
         now.catalog?.takeIf { it.coverUrl.isNotBlank() }?.let { item ->
             MenuRow(Ic.close, stringResource(R.string.cover_report)) {
-                Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item.coverUrl) }
+                Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item) }
                 vm.toast(res.getString(R.string.cover_reported)); onDismiss()
             }
         }

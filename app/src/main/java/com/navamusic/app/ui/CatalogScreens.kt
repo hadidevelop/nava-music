@@ -238,7 +238,7 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
             }
         }
         if (item.coverUrl.isNotBlank()) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
-            Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item.coverUrl) }
+            Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item) }
             vm.toast(res.getString(R.string.cover_reported)); onDismiss()
         }
     }

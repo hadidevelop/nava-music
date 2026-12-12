@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.navamusic.app.net.Http
+import com.navamusic.app.catalog.Mirrors
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -84,24 +85,48 @@ object Artwork {
     // Tests and screenshots: a ready picture for a song, both sizes.
     @androidx.annotation.VisibleForTesting
     fun putForTest(songId: Long, bitmap: Bitmap) {
-        memory.put("s:$songId:720", bitmap)
-        memory.put("s:$songId:200", Bitmap.createScaledBitmap(bitmap, 200, 200, true))
+        memory.put("s:$songId:$MAX_BUCKET", bitmap)
     }
 
     @androidx.annotation.VisibleForTesting
     fun putUrlForTest(url: String, bitmap: Bitmap) {
-        memory.put("u:$url:720", bitmap)
-        memory.put("u:$url:200", Bitmap.createScaledBitmap(bitmap, 200, 200, true))
+        CatalogCovers.urlKey(url)?.let { memory.put("${it.id}:$MAX_BUCKET", bitmap) }
     }
 
-    fun peekSong(id: Long, sizePx: Int): Bitmap? = memory.get("s:$id:${if (sizePx > 256) 720 else 200}")
-    fun peekUrl(url: String, sizePx: Int): Bitmap? = memory.get("u:$url:${if (sizePx > 256) 720 else 200}")
+    @androidx.annotation.VisibleForTesting
+    fun putCatalogForTest(id: String, coverUrl: String, bitmap: Bitmap) {
+        CatalogCovers.songKey(id, coverUrl)?.let { memory.put("${it.id}:$MAX_BUCKET", bitmap) }
+    }
+
+    // Pictures are decoded at the size they are drawn, rounded up to one of
+    // these steps, so a 50dp row never holds a full-size bitmap.
+    private val BUCKETS = intArrayOf(128, 192, 256, 384, 512, 720)
+    private const val MAX_BUCKET = 720
+
+    fun bucket(sizePx: Int): Int = BUCKETS.firstOrNull { it >= sizePx } ?: MAX_BUCKET
+
+    // The picture in memory at this size or any larger one (drawn scaled
+    // down), without waiting: what a screen shows on its first frame.
+    private fun peek(prefix: String, sizePx: Int): Bitmap? {
+        val b = bucket(sizePx)
+        for (s in BUCKETS) if (s >= b) memory.get("$prefix:$s")?.let { return it }
+        return null
+    }
+
+    private fun dropAll(prefix: String) {
+        for (s in BUCKETS) memory.remove("$prefix:$s")
+    }
+
+    fun peekSong(id: Long, sizePx: Int): Bitmap? = peek("s:$id", sizePx)
+    fun peekUrl(url: String, sizePx: Int): Bitmap? = CatalogCovers.urlKey(url)?.let { peek(it.id, sizePx) }
+    fun peekCatalog(id: String, coverUrl: String, sizePx: Int): Bitmap? = CatalogCovers.songKey(id, coverUrl)?.let { peek(it.id, sizePx) }
 
     // priority: the cover on screen in the player (or its neighbours); asked
     // at once, without the small delay list rows wait.
     suspend fun song(song: Song, sizePx: Int, online: Boolean = true, priority: Boolean = false): Bitmap? {
-        val bucket = if (sizePx > 256) 720 else 200
+        val bucket = bucket(sizePx)
         val key = "s:${song.id}:$bucket"
+        peek("s:${song.id}", sizePx)?.let { return it }
         memory.get(key)?.let { return it }
         // A cover the user chose wins; then the one inside the file.
         val embedded = withContext(io) {
@@ -367,8 +392,7 @@ object Artwork {
     }
 
     private fun forget(songId: Long) {
-        memory.remove("s:$songId:720")
-        memory.remove("s:$songId:200")
+        dropAll("s:$songId")
         noEmbedded -= songId
         noEmbeddedKeys.removeAll { it.startsWith("$songId:") }
         tick.value++
@@ -382,36 +406,100 @@ object Artwork {
 
     // ---- pictures by url (station logos) and by artist/title (links) ----
 
+    // Catalog songs, playlists and artist photos all come through here: one
+    // file per song on disk, found by the song and its cover's path in the
+    // repo (never by mirror), memory first, then disk, then the mirrors
+    // raced for the picture. A cover loaded on one screen shows at once on
+    // every other.
+    private val catalogDir by lazy { File(coverDir, "catalog") }
+    private val covers by lazy { CatalogCovers(catalogDir, ::raceImage, ::shrinkForDisk) }
+    private val disk = Dispatchers.IO.limitedParallelism(3)
+    private val downloads = kotlinx.coroutines.sync.Semaphore(4)
+
     suspend fun url(url: String, sizePx: Int): Bitmap? {
-        if (url.isBlank() || url in blockedUrls()) return null
-        val key = "u:$url:${if (sizePx > 256) 720 else 200}"
-        memory.get(key)?.let { return it }
-        val name = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
-        val file = File(appContext.cacheDir, "logos/$name").apply { parentFile?.mkdirs() }
-        val bmp = withContext(net) {
-            try {
-                if (!file.exists()) {
-                    if (!isOnline()) return@withContext null
-                    val bytes = CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv")).firstNotNullOfOrNull { u -> runCatching { Http.bytes(u, 4 * 1024 * 1024) }.getOrNull() }
-                        ?: return@withContext null
-                    val tmp = File(file.path + ".tmp")
-                    tmp.writeBytes(bytes)
-                    tmp.renameTo(file)
-                }
-                decodeFile(file, if (sizePx > 256) 720 else 200)
-            } catch (_: Exception) {
-                null
-            }
+        if (url.isBlank() || isBlocked(url)) return null
+        return picture(CatalogCovers.urlKey(url) ?: return null, url, sizePx, legacyName = url)
+    }
+
+    suspend fun catalog(id: String, coverUrl: String, sizePx: Int): Bitmap? {
+        if (coverUrl.isBlank() || isBlocked(coverUrl)) return null
+        return picture(CatalogCovers.songKey(id, coverUrl) ?: return null, coverUrl, sizePx, legacyName = coverUrl)
+    }
+
+    private suspend fun picture(k: CatalogCovers.Key, url: String, sizePx: Int, legacyName: String?): Bitmap? {
+        peek(k.id, sizePx)?.let { return it }
+        val bucket = bucket(sizePx)
+        // Disk first, on its own threads, so a saved cover never waits
+        // behind downloads.
+        val onDisk = withContext(disk) {
+            covers.cached(k) ?: legacyName?.let { n -> covers.adopt(k, File(appContext.cacheDir, "logos/" + CatalogCovers.sha1(n))) }
+        }
+        val file = onDisk ?: run {
+            if (!isOnline()) return null
+            covers.get(k, imageSources(url), scope)
         } ?: return null
-        memory.put(key, bmp)
+        val bmp = withContext(disk) { decodeFile(file, bucket) } ?: return null
+        memory.put("${k.id}:$bucket", bmp)
+        if (onDisk == null) trimSoon()
         return bmp
+    }
+
+    // Every place the picture can come from: for a repo file each mirror
+    // (the one that answered last time first), otherwise the url and the
+    // image proxy.
+    private fun imageSources(url: String): List<String> {
+        val all = if (Mirrors.split(url) != null) Mirrors.alternatives(url)
+        else CoverSearchJson.imageUrls(url, com.navamusic.app.Nava.config.coverSourceOn("wsrv"))
+        val good = goodHost ?: return all
+        return all.sortedBy { if (it.startsWith(good)) 0 else 1 }
+    }
+
+    @Volatile private var goodHost: String? = null
+
+    // All sources at once (each a moment after the one before); the first
+    // real image wins. At most four pictures download at a time.
+    private suspend fun raceImage(urls: List<String>): ByteArray? = downloads.withPermit {
+        val r = Mirrors.raceBest<ByteArray, ByteArray>(
+            urls, 12_000, 0L,
+            { Http.bytes(it, 4 * 1024 * 1024, 2500, 5000) },
+            { b, _ -> if (isImage(b)) b else throw IOException("not an image") },
+        ) { _, _ -> false } ?: return@withPermit null
+        goodHost = r.second.split("/").take(3).joinToString("/") + "/"
+        r.first
+    }
+
+    private fun isImage(b: ByteArray): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        return bounds.outWidth >= 64 && bounds.outHeight >= 64
+    }
+
+    // Reads covers of what is about to show into memory (from disk, or the
+    // mirrors when not saved yet): the Home sections right after the catalog
+    // loads, and the next rows of a list.
+    // A newer request with the same tag replaces the one still running.
+    private val prefetchJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    fun prefetchCatalog(items: List<com.navamusic.app.catalog.CatalogItem>, sizePx: Int, tag: String = "list") {
+        if (!::appContext.isInitialized || items.isEmpty()) return
+        prefetchJobs.put(tag, scope.launch {
+            for (it in items) {
+                if (it.coverUrl.isBlank() || peekCatalog(it.id, it.coverUrl, sizePx) != null) continue
+                try {
+                    catalog(it.id, it.coverUrl, sizePx)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        })?.cancel()
     }
 
     suspend fun byName(artist: String, title: String, sizePx: Int): Bitmap? {
         val f = onlineCover(artist, title) ?: return null
-        val key = "n:${f.name}:${if (sizePx > 256) 720 else 200}"
+        val key = "n:${f.name}:${bucket(sizePx)}"
         memory.get(key)?.let { return it }
-        return withContext(io) { decodeFile(f, if (sizePx > 256) 720 else 200) }?.also { memory.put(key, it) }
+        return withContext(io) { decodeFile(f, bucket(sizePx)) }?.also { memory.put(key, it) }
     }
 
     // The saved online cover file of a song, for the notification.
@@ -444,6 +532,12 @@ object Artwork {
     private fun blockedUrls(): Set<String> {
         if (!::appContext.isInitialized) return emptySet()
         return urlBlocks ?: readSet(urlBlockFile).also { urlBlocks = it }
+    }
+
+    // A reported picture, by its path in the repo (any mirror) or its url.
+    private fun isBlocked(url: String): Boolean {
+        val set = blockedUrls()
+        return set.isNotEmpty() && (url in set || com.navamusic.app.catalog.Mirrors.cacheKey(url) in set)
     }
 
     private fun logReport(what: String, source: String) {
@@ -483,14 +577,23 @@ object Artwork {
         gen.value += 1
     }
 
-    // The same for a Nava song: its cover url is not shown again.
+    // The same for a catalog song: its cover (on every mirror) is not shown
+    // again, and the song's saved copy goes.
+    suspend fun reportWrongCover(item: com.navamusic.app.catalog.CatalogItem) = withContext(io) {
+        CatalogCovers.songKey(item.id, item.coverUrl)?.let { k ->
+            covers.remove(k)
+            dropAll(k.id)
+        }
+        reportWrongCover(item.coverUrl)
+    }
+
     suspend fun reportWrongCover(url: String) = withContext(io) {
         if (url.isBlank()) return@withContext
-        runCatching { synchronized(this@Artwork) { urlBlockFile.appendText(url + "\n") } }
-        urlBlocks = blockedUrls() + url
+        val path = com.navamusic.app.catalog.Mirrors.cacheKey(url)
+        runCatching { synchronized(this@Artwork) { urlBlockFile.appendText(path + "\n") } }
+        urlBlocks = blockedUrls() + path
         logReport("url", url)
-        memory.remove("u:$url:720")
-        memory.remove("u:$url:200")
+        CatalogCovers.urlKey(url)?.let { covers.remove(it); dropAll(it.id) }
         gen.value += 1
     }
 
@@ -503,12 +606,13 @@ object Artwork {
     // Bytes used by covers found online (not the ones the user picked).
     suspend fun savedCoverBytes(): Long = withContext(io) {
         if (!::appContext.isInitialized) return@withContext 0L
-        store.usedBytes() + legacyCovers().sumOf { it.length() } + (logoDir.listFiles()?.sumOf { it.length() } ?: 0L)
+        store.usedBytes() + covers.usedBytes() + legacyCovers().sumOf { it.length() } + (logoDir.listFiles()?.sumOf { it.length() } ?: 0L)
     }
 
     // Deletes every cover found online; they are looked up again when shown.
     suspend fun clearSavedCovers() = withContext(io) {
         store.clear()
+        covers.clear()
         legacyCovers().forEach { it.delete() }
         logoDir.listFiles()?.forEach { it.delete() }
         memory.evictAll()
@@ -526,7 +630,11 @@ object Artwork {
         if (now - lastTrim < 30_000) return
         lastTrim = now
         val cap = Settings.value.coverCacheMb.coerceAtLeast(10) * 1024L * 1024L
-        runCatching { store.trimTo(cap) }
+        // Songs found online and catalog covers share the space.
+        runCatching {
+            store.trimTo((cap - covers.usedBytes()).coerceAtLeast(cap / 4))
+            covers.trimTo((cap - store.usedBytes()).coerceAtLeast(cap / 4))
+        }
     }
 
     suspend fun applyCoverLimit() = withContext(io) {
@@ -580,11 +688,11 @@ object Artwork {
     }
 
     // Decoded no bigger than drawn: power-of-two sampling first, then an exact
-    // scale when that still leaves it well over the size. List sizes use
+    // scale when that still leaves it well over the size. List and tile sizes use
     // 16-bit pixels (covers have no transparency), half the memory.
     private fun options(w: Int, h: Int, size: Int) = BitmapFactory.Options().apply {
         inSampleSize = sample(w, h, size)
-        if (size <= 256) inPreferredConfig = Bitmap.Config.RGB_565
+        if (size <= 384) inPreferredConfig = Bitmap.Config.RGB_565
     }
 
     private fun fit(b: Bitmap?, size: Int): Bitmap? {

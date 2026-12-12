@@ -53,9 +53,16 @@ sealed interface ArtModel {
         override val title get() = song.title
     }
 
-    // A picture at a url (catalog songs and playlists).
+    // A catalog song: its own cover, known by the song's id and the cover's
+    // path in the repo, so every screen shares one copy whatever mirror the
+    // url came from.
+    @Immutable data class OfCatalog(val id: String, val coverUrl: String, override val title: String, val artist: String) : ArtModel {
+        override val key get() = "c:$id|" + com.navamusic.app.catalog.Mirrors.cacheKey(coverUrl)
+    }
+
+    // A picture at a url (playlists, artist photos).
     @Immutable data class OfUrl(val url: String, override val title: String) : ArtModel {
-        override val key get() = "u:$url|$title"
+        override val key get() = "u:" + com.navamusic.app.catalog.Mirrors.cacheKey(url) + "|$title"
     }
 
     // A link or anything else known by artist and title.
@@ -66,12 +73,16 @@ sealed interface ArtModel {
 
 fun peekArt(model: ArtModel, px: Int): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.peekSong(model.song.id, px)
+    is ArtModel.OfCatalog -> Artwork.peekCatalog(model.id, model.coverUrl, px)
     is ArtModel.OfUrl -> Artwork.peekUrl(model.url, px)
     is ArtModel.OfName -> null
 }
 
 suspend fun loadArt(model: ArtModel, px: Int, priority: Boolean = false): Bitmap? = when (model) {
     is ArtModel.OfSong -> Artwork.song(model.song, px, priority = priority)
+    // A catalog song without a cover of its own is looked up by name.
+    is ArtModel.OfCatalog -> if (model.coverUrl.isNotBlank()) Artwork.catalog(model.id, model.coverUrl, px)
+        else Artwork.byName(model.artist, model.title, px)
     is ArtModel.OfUrl -> Artwork.url(model.url, px)
     is ArtModel.OfName -> Artwork.byName(model.artist, model.title, px)
 }
@@ -96,12 +107,17 @@ fun Cover(
     var bitmap by remember(model.key, px, gen) { mutableStateOf<ImageBitmap?>(initial?.asImageBitmap()) }
     val alpha = remember(model.key, px, gen) { Animatable(if (initial != null) 1f else 0f) }
     val tick by Artwork.retryTick.collectAsState()
+    // A row reused for another song never shows the previous song's cover:
+    // a load that finishes after the row moved on is dropped.
+    val shownKey by androidx.compose.runtime.rememberUpdatedState(model.key)
     LaunchedEffect(model.key, px, gen, if (bitmap == null) tick else -1) {
         if (bitmap != null) {
             if (initial != null) onBitmap?.invoke(initial)
             return@LaunchedEffect
         }
+        val asked = model.key
         val b = loadArt(model, px)
+        if (asked != shownKey) return@LaunchedEffect
         onBitmap?.invoke(b)
         if (b != null) {
             bitmap = b.asImageBitmap()
@@ -145,4 +161,4 @@ fun GeneratedCover(model: ArtModel, modifier: Modifier = Modifier) {
 
 fun songArt(song: Song): ArtModel = ArtModel.OfSong(song)
 
-fun catalogArt(item: com.navamusic.app.catalog.CatalogItem): ArtModel = ArtModel.OfUrl(item.coverUrl, item.title)
+fun catalogArt(item: com.navamusic.app.catalog.CatalogItem): ArtModel = ArtModel.OfCatalog(item.id, item.coverUrl, item.title, item.artist)
