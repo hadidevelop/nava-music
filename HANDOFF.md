@@ -59,6 +59,31 @@ commits to main all the time: merge main into the branch again before fast-forwa
 - eec2e53 Version 1.5.2 (code 8), docs/release-notes/v1.5.2.md (Persian first, then English).
 - 88a60a7 Bot /search: a 403 from Spotify now says the app owner's Spotify account needs Premium and to
   send the link meanwhile (was "Spotify did not answer"). test_spsearch ForbiddenTest.
+- 856b008 Slow and unstable internet (Iran, Galaxy A04): one download gate. net/NetScheduler.kt with
+  priorities AUDIO > COVER > PREFETCH: at most 2 cover jobs (catalog picture download or phone-song
+  cover lookup) at a time; while the playing song buffers, covers wait (6 s each, then one at a time)
+  and prefetch waits; prefetch runs only when nothing else runs or waits, one at a time; a cover whose
+  row left the screen leaves the queue, and a catalog picture download is cancelled once nobody waits
+  for it (CatalogCovers). playback/NetPlayback.kt: buffer 30-120 s, 8 s before playing again after a
+  stall, load errors retried 8 times (1-16 s, then 20 s), a song stopped by a network error restarts by
+  itself after 2, 4, 8, 16, 30, 30 s while the user wants it to play, connect timeout 5 s. After the
+  playing song is fully buffered only the next queue item is read into the disk cache (CacheWriter,
+  same cache keys), only on an unmetered network without Data Saver, cancelled on a song change. The
+  player shows «اینترنت کند است...» after 4 s of buffering or while retrying instead of an error; the
+  error with retry only when it gave up or for non-network errors. NetSchedulerTest, NetPlaybackTest.
+- 7ded930 Mirror fallback: catalog/MirrorHealth.kt orders our own mirrors (Mirrors.bases): the one that
+  answered last first, one that failed in the last 5 minutes last; every mirror is still asked. The
+  last working mirror's name is kept in SharedPreferences "net" (lastMirror) across restarts and
+  forgotten on a network change (Artwork.changed, the first callback at start does not count). Reports
+  come only from the real network layer (Http.bytes, the Mirrors probe, MirrorDataSource); off in
+  unit and Robolectric tests (enabled only when Build.FINGERPRINT != "robolectric"). NetResilienceTest.
+- c3f0894 Resumable downloads (Library Downloads): the .part file is kept and the next try asks for the
+  rest with Range; appended only on a 206 for exactly our range (ResumableDownload.plan), 200 or another
+  range starts over, 416 drops the part. Every mirror in up to 4 rounds, 2/4/8 s pauses, cancel stops
+  at once; the part is deleted only when every round failed. NetResilienceTest.
+- Release notes v1.5.2 cover the slow-internet gate, mirror fallback, resumable downloads, search,
+  categories off, lyrics add, likes, seek line and the quiet Spotify 403 handling. No OkHttp or Happy
+  Eyeballs in 1.5.2 (owner: out of scope for now).
 
 ## Checked locally for 1.5.2 (sandbox, ARM, aapt2 override; work/nv152.sh, nv152c.sh)
 - Every commit above compiles (main + unit test sources, built from git archive of each commit).
@@ -71,6 +96,9 @@ commits to main all the time: merge main into the branch again before fast-forwa
 ## Remaining / not verified
 - No real device here: the seek line, heart, lyrics sheet (keyboard over a bottom sheet on A04),
   search speed with a real catalog, all only in Robolectric/JVM tests.
+- Not tried on real Iranian networks (MCI, Irancell, Rightel, TCI, filtered Wi-Fi) or a throttled
+  link: the download gate, playback retries, mirror order and resumed downloads are checked only in
+  JVM tests; the 30-120 s buffer and the next-song read-ahead cost on a weak A04 are unmeasured.
 - The Spotify Web API search stays off in practice until the Spotify app owner has Premium; covers come
   from the other sources. The bot's /search says so.
 - Categories come back with "flags": {"categories": true} in app-config.json or DEFAULT = true.
