@@ -155,7 +155,16 @@ class PlaybackService : MediaSessionService() {
 
     // The playing item's cover as bytes for the session (NotificationArt),
     // from the same source as the covers in the app.
+    // The cover is extra: whatever goes wrong here, playback goes on.
     private fun fillArtwork() {
+        try {
+            fillArtworkNow()
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "notification cover", e)
+        }
+    }
+
+    private fun fillArtworkNow() {
         val item = player.currentMediaItem ?: return
         if (item.mediaMetadata.artworkData != null) {
             artItem = item.mediaId
@@ -166,6 +175,7 @@ class PlaybackService : MediaSessionService() {
         artJob?.cancel()
         artItem = item.mediaId
         artJob = scope.launch {
+          try {
             val bmp = runCatching { coverOf(item) }.getOrNull() ?: return@launch
             val bytes = withContext(Dispatchers.Default) { NotificationArt.jpeg(bmp) } ?: return@launch
             if (index >= player.mediaItemCount) return@launch
@@ -175,6 +185,11 @@ class PlaybackService : MediaSessionService() {
                 .setArtworkData(bytes, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                 .build()
             player.replaceMediaItem(index, cur.buildUpon().setMediaMetadata(meta).build())
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            android.util.Log.w(TAG, "notification cover", e)
+          }
         }
     }
 
@@ -189,7 +204,13 @@ class PlaybackService : MediaSessionService() {
         else com.navamusic.app.art.Artwork.byName(cat.artist, cat.title, px)
     }
 
-    private fun dropArtwork() {
+    private fun dropArtwork() = try {
+        dropArtworkNow()
+    } catch (e: Exception) {
+        android.util.Log.w(TAG, "notification cover", e)
+    }
+
+    private fun dropArtworkNow() {
         val id = artItem ?: return
         artItem = null
         artJob?.cancel()
@@ -350,5 +371,9 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "AvikoPlayback"
     }
 }
