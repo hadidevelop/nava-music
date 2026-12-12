@@ -196,6 +196,8 @@ fun SettingsScreen(vm: MainViewModel) {
     val res = androidx.compose.ui.platform.LocalResources.current
     var clearAsk by remember { mutableStateOf(false) }
     var clearCoversAsk by remember { mutableStateOf(false) }
+    var aboutOpen by remember { mutableStateOf(false) }
+    var licensesOpen by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Space the saved covers take, read again after a change.
     var coverTick by remember { mutableStateOf(0) }
@@ -203,26 +205,6 @@ fun SettingsScreen(vm: MainViewModel) {
     androidx.compose.runtime.LaunchedEffect(coverTick) { coverBytes = com.navamusic.app.art.Artwork.savedCoverBytes() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 180.dp)) {
         TopBar(stringResource(R.string.settings_title), { vm.nav.back() }, Modifier.statusBarsPadding())
-
-        // Who and what: the app, its version, and how many songs it knows.
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF1E1450), Color(0xFF5B23B0), Color(0xFFE0336A))))
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                NIcon(Ic.wave, null, tint = Color.White, size = 30.dp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Text(
-                    stringResource(R.string.about_version, localDigits(BuildConfig.VERSION_NAME)) + " · " + stringResource(R.string.settings_rescan_done, num(lib.songs.size)),
-                    style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f),
-                )
-            }
-        }
 
         Group(stringResource(R.string.settings_appearance), stringResource(R.string.settings_sub_appearance)) {
             PickRow(
@@ -277,7 +259,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 Nava.library.refresh()
             }
             Divider()
-            OnOffRow(Ic.globe, Blue, stringResource(R.string.settings_online_covers), stringResource(R.string.settings_online_covers_sub), s.onlineCovers) { v -> Settings.update { it.copy(onlineCovers = v) } }
+            OnOffRow(Ic.globe, Blue, stringResource(R.string.settings_online_covers), null, s.onlineCovers) { v -> Settings.update { it.copy(onlineCovers = v) } }
             Divider()
             PickRow(
                 Ic.image, Blue, stringResource(R.string.settings_cover_limit),
@@ -295,18 +277,19 @@ fun SettingsScreen(vm: MainViewModel) {
         }
 
         Group(stringResource(R.string.nava_songs), null) {
-            ActionRow(
-                Ic.refresh, Violet, stringResource(R.string.settings_nava_refresh),
-                stringResource(if (catalog.offline || catalog.failed) R.string.nava_cached else R.string.settings_nava_refresh_sub),
-            ) { Nava.catalog.refresh(force = true) }
+            CatalogRefreshRow(catalog) { Nava.catalog.refresh(force = true) }
         }
 
         Group(stringResource(R.string.settings_about), null) {
             InfoBlock(Ic.shield, stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_body))
             Divider()
-            InfoBlock(Ic.info, stringResource(R.string.about_licenses), stringResource(R.string.about_licenses_body))
+            ActionRow(Ic.info, Gray, stringResource(R.string.settings_about), null) { aboutOpen = true }
+            Divider()
+            ActionRow(Ic.file, Gray, stringResource(R.string.about_licenses), stringResource(R.string.about_licenses_sub)) { licensesOpen = true }
         }
     }
+    if (aboutOpen) AboutSheet { aboutOpen = false }
+    if (licensesOpen) LicensesSheet { licensesOpen = false }
     if (clearCoversAsk) ConfirmDialog(stringResource(R.string.settings_cover_clear) + "?", stringResource(R.string.action_clear), { clearCoversAsk = false }) {
         clearCoversAsk = false
         scope.launch {
@@ -318,6 +301,95 @@ fun SettingsScreen(vm: MainViewModel) {
     if (clearAsk) ConfirmDialog(stringResource(R.string.settings_clear_history) + "?", stringResource(R.string.action_clear), { clearAsk = false }) {
         vm.clearHistory()
         vm.toast(res.getString(R.string.settings_history_cleared))
+    }
+}
+
+// Checking for new songs: a spinner while it runs, then what it found.
+@Composable
+fun CatalogRefreshRow(ui: com.navamusic.app.catalog.CatalogUi, onRefresh: () -> Unit) {
+    val status = when {
+        ui.loading -> stringResource(R.string.catalog_checking)
+        ui.result == com.navamusic.app.catalog.RefreshResult.UPDATED -> stringResource(R.string.catalog_updated)
+        ui.result == com.navamusic.app.catalog.RefreshResult.UP_TO_DATE -> stringResource(R.string.catalog_up_to_date)
+        ui.result == com.navamusic.app.catalog.RefreshResult.OFFLINE -> stringResource(R.string.catalog_no_connection)
+        else -> stringResource(R.string.settings_nava_refresh_sub)
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(enabled = !ui.loading, onClick = onRefresh).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            if (ui.loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+            else IconTile(Ic.refresh, Violet)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_nava_refresh), style = MaterialTheme.typography.titleSmall)
+            Text(
+                status, style = MaterialTheme.typography.bodySmall,
+                color = if (!ui.loading && ui.result == com.navamusic.app.catalog.RefreshResult.OFFLINE) MaterialTheme.colorScheme.error else muted,
+            )
+        }
+        if (!ui.loading && ui.result == com.navamusic.app.catalog.RefreshResult.OFFLINE) {
+            androidx.compose.material3.TextButton(onRefresh, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_retry)) }
+        }
+    }
+}
+
+// About: the app's name, a line on privacy and the version, small.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AboutSheet(onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.about_privacy_body), style = MaterialTheme.typography.bodyMedium, color = muted)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.about_version, localDigits(BuildConfig.VERSION_NAME)), style = MaterialTheme.typography.labelSmall, color = muted)
+        }
+    }
+}
+
+// The notices of the libraries and the font the app ships with, as their
+// licenses ask.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LicensesSheet(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val texts by androidx.compose.runtime.produceState<List<Pair<String, String>>>(emptyList()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            listOf("licenses/Apache-2.0.txt", "licenses/Estedad-OFL.txt").map { path ->
+                path.substringAfter('/').removeSuffix(".txt") to runCatching { ctx.assets.open(path).bufferedReader().use { it.readText() } }.getOrDefault("")
+            }
+        }
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
+            Text(stringResource(R.string.about_licenses), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.about_licenses_body), style = MaterialTheme.typography.bodyMedium, color = muted)
+            for ((name, body) in texts) {
+                if (body.isBlank()) continue
+                Spacer(Modifier.height(20.dp))
+                Text(name, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                // Legal text stays left to right whatever the app's language.
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                    Text(body, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+            }
+        }
     }
 }
 

@@ -642,7 +642,7 @@ object Artwork {
         trimSoon()
     }
 
-    // ---- background fill (CoverFillWorker) ----
+    // ---- background fill (CoverFillJob) ----
 
     // Songs whose file is known to have its own picture, kept across starts
     // so the background fill does not open them again.

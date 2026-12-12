@@ -22,7 +22,11 @@ data class CatalogUi(
     // Showing the last saved copy because no mirror answered.
     val offline: Boolean = false,
     val failed: Boolean = false,
+    // What the last check found, for the refresh controls.
+    val result: RefreshResult = RefreshResult.NONE,
 )
+
+enum class RefreshResult { NONE, UPDATED, UP_TO_DATE, OFFLINE }
 
 // Fetches the catalog through the mirrors and keeps the last good copy on
 // disk, so the Home tab still has something without internet. Each mirror is
@@ -113,11 +117,12 @@ class CatalogRepository(private val context: Context, private val scope: Corouti
                     withContext(Dispatchers.IO) {
                         writeEtags(heard.filterValues { it.first == winner.serial }.mapValues { it.value.second }, keep = if (text == null) etags else emptyMap())
                     }
-                    CatalogUi(winner)
-                } else if (current != null) CatalogUi(current)
-                else CatalogUi(null, failed = true)
+                    val changed = current == null || winner.serial != current.serial || newer(winner, current)
+                    CatalogUi(winner, result = if (changed) RefreshResult.UPDATED else RefreshResult.UP_TO_DATE)
+                } else if (current != null) CatalogUi(current, result = RefreshResult.UP_TO_DATE)
+                else CatalogUi(null, failed = true, result = RefreshResult.OFFLINE)
             } else {
-                CatalogUi(current, loading = false, offline = current != null, failed = current == null)
+                CatalogUi(current, loading = false, offline = current != null, failed = current == null, result = RefreshResult.OFFLINE)
             }
         }
     }

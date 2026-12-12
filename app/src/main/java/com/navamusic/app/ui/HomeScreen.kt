@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
     }
 
     TabPage(title, list) { collapse ->
+    CatalogPull(vm, state) {
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
         item(key = "head") {
             LargeTitle(title, subtitle = greeting(), collapse = collapse) {
@@ -162,6 +164,7 @@ fun HomeScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit, o
         item(key = "pad") { Spacer(Modifier.size(24.dp)) }
     }
     }
+    }
 }
 
 // "New": the Nava songs only (what the app itself offers), newest first.
@@ -187,6 +190,7 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
             }
     }
     TabPage(title, list) { collapse ->
+        CatalogPull(vm, state) {
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = ScreenBottomPadding) {
             item(key = "head") { LargeTitle(title, collapse = collapse) }
             when {
@@ -229,5 +233,36 @@ fun NewScreen(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogI
                 }
             }
         }
+    }
+    }
+}
+
+// Pull down to check for new songs: the same spinner as Settings, then a
+// short note with what was found.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun CatalogPull(vm: MainViewModel, ui: com.navamusic.app.catalog.CatalogUi, content: @Composable () -> Unit) {
+    var pulled by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val res = androidx.compose.ui.platform.LocalResources.current
+    LaunchedEffect(ui.loading) {
+        if (pulled && !ui.loading) {
+            pulled = false
+            when (ui.result) {
+                com.navamusic.app.catalog.RefreshResult.UPDATED -> vm.toast(res.getString(R.string.catalog_updated))
+                com.navamusic.app.catalog.RefreshResult.UP_TO_DATE -> vm.toast(res.getString(R.string.catalog_up_to_date))
+                com.navamusic.app.catalog.RefreshResult.OFFLINE -> vm.toast(res.getString(R.string.catalog_no_connection))
+                else -> {}
+            }
+        }
+    }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = pulled && ui.loading,
+        onRefresh = {
+            pulled = true
+            com.navamusic.app.Nava.catalog.refresh(force = true)
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        content()
     }
 }
