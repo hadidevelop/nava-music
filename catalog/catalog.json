@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "items": [
     {
       "id": "amir-tataloo-reza-pishro-marg",
@@ -10,7 +10,8 @@
       "audioUrl": "media/amir-tataloo-reza-pishro-marg.mp3",
       "durationSec": 385,
       "coverUrl": "media/amir-tataloo-reza-pishro-marg.jpg",
-      "rev": "0a65c58704921fb8d5e22240b39d979dc9996da7"
+      "rev": "0a65c58704921fb8d5e22240b39d979dc9996da7",
+      "lyricsUrl": "media/amir-tataloo-reza-pishro-marg-261212065803.lrc"
     },
     {
       "id": "mehrad-hidden-nakhla",
@@ -36,5 +37,5 @@
   ],
   "playlists": [],
   "sections": [],
-  "serial": 7
+  "serial": 9
 }
