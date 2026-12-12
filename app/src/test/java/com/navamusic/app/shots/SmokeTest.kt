@@ -74,7 +74,7 @@ class SmokeTest {
             fun back() { rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle() }
             click("آلبوم‌ها"); click("آلبوم 1"); back(); back()
             click("هنرمندان"); click("محسن یگانه"); back(); back()
-            click("پوشه‌ها"); click("Music"); back(); back()
+            click("دانلودها"); back()
             click("پلی‌لیست‌ها"); click("پسندیده‌ها"); back(); back()
             click("آهنگ‌ها"); back()
 

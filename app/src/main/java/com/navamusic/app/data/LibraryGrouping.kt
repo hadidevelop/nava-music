@@ -3,7 +3,7 @@ package com.navamusic.app.data
 import java.text.Collator
 import java.util.Locale
 
-// Turns the flat list of songs into albums, artists and folders, and searches
+// Turns the flat list of songs into albums and artists, and searches
 // it. Pure: no Android here, so it is unit-tested.
 object LibraryGrouping {
 
@@ -71,12 +71,6 @@ object LibraryGrouping {
                 Artist(name = name, songs = sorted, albumCount = list.map { it.albumId }.distinct().size)
             }
             .sortedWith(compareBy<Artist> { isUnknown(it.name) }.thenBy(byTitle) { it.name })
-
-    fun folders(songs: List<Song>): List<Folder> =
-        songs.filter { it.folder.isNotEmpty() }
-            .groupBy { it.folder }
-            .map { (path, list) -> Folder(path, list.sortedWith(compareBy(byTitle) { it.title })) }
-            .sortedWith(compareBy(byTitle) { it.name })
 
     fun genres(songs: List<Song>): Map<String, List<Song>> =
         songs.filter { !isUnknown(it.genre) }

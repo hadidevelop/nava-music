@@ -31,7 +31,7 @@
     <string name="lib_songs">آهنگ‌ها</string>
     <string name="lib_albums">آلبوم‌ها</string>
     <string name="lib_artists">هنرمندان</string>
-    <string name="lib_folders">پوشه‌ها</string>
+    <string name="lib_downloads">دانلودها</string>
     <string name="lib_playlists">پلی‌لیست‌ها</string>
     <string name="lib_favorites">پسندیده‌ها</string>
     <string name="lib_recent">اخیراً پخش‌شده</string>
@@ -165,6 +165,8 @@
     <string name="empty_favorites">روی هر آهنگ قلب بزنی، این‌جا می‌آید</string>
     <string name="empty_playlists">هنوز پلی‌لیستی نساخته‌ای.</string>
     <string name="empty_recent">هنوز چیزی گوش نداده‌ای</string>
+    <string name="empty_downloads_title">هنوز آهنگی دانلود نشده</string>
+    <string name="empty_downloads_body">آهنگ‌های اویکو بیت را با «دانلود برای بی‌اینترنتی» این‌جا داشته باش؛ بی‌اینترنت هم پخش می‌شوند.</string>
     <string name="empty_folder">این‌جا آهنگی نیست</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="unknown_album">آلبوم ناشناس</string>
@@ -198,7 +200,6 @@
     <string name="new_genres">بر اساس سبک</string>
     <string name="player_output">خروجی صدا</string>
     <string name="lib_recently_added">تازه افزوده‌شده</string>
-    <string name="lib_downloaded">پوشه‌ها و دانلودها</string>
     <string name="nava_songs">آهنگ‌های اویکو بیت</string>
     <string name="phone_songs">آهنگ‌های گوشی</string>
     <string name="nava_loading">آهنگ‌های اویکو بیت در راه است</string>

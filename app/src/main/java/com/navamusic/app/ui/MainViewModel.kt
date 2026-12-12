@@ -46,7 +46,6 @@ sealed interface Screen {
     data class CatalogArtist(val name: String) : Screen
     data class AlbumDetail(val id: Long) : Screen
     data class ArtistDetail(val name: String) : Screen
-    data class FolderDetail(val path: String) : Screen
     data class PlaylistDetail(val id: Long) : Screen
     data class MixDetail(val id: String) : Screen
     data class Smart(val kind: SmartKind) : Screen

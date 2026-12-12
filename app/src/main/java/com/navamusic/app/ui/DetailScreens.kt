@@ -183,22 +183,6 @@ fun ArtistScreen(vm: MainViewModel, name: String, onMore: (Song) -> Unit) {
 }
 
 @Composable
-fun FolderScreen(vm: MainViewModel, path: String, onMore: (Song) -> Unit) {
-    val lib by vm.library.collectAsState()
-    val folder = lib.folders.firstOrNull { it.path == path } ?: return Missing(vm)
-    CollectionScreen(
-        vm, folder.name, "", pluralStringResource(R.plurals.count_songs, folder.songs.size, num(folder.songs.size)),
-        folder.songs, { s, _ -> onMore(s) },
-        art = { m ->
-            Box(m.background(Brush.linearGradient(listOf(Brand.Violet, Brand.Pink)), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                NIcon(Ic.folder, null, tint = Color.White, size = 88.dp)
-            }
-        },
-        empty = stringResource(R.string.empty_folder),
-    )
-}
-
-@Composable
 fun PlaylistScreen(vm: MainViewModel, id: Long, onMore: (Song, Long, Int) -> Unit) {
     val playlists by vm.playlists.collectAsState()
     val p = playlists.firstOrNull { it.id == id } ?: return Missing(vm)

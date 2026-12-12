@@ -57,7 +57,7 @@ import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
 import com.navamusic.app.playback.MediaItems
 
-enum class LibTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
+enum class LibTab { SONGS, ALBUMS, ARTISTS, DOWNLOADS, PLAYLISTS }
 
 @Composable
 fun libTabLabel(t: LibTab): String = stringResource(
@@ -65,7 +65,7 @@ fun libTabLabel(t: LibTab): String = stringResource(
         LibTab.SONGS -> R.string.lib_songs
         LibTab.ALBUMS -> R.string.lib_albums
         LibTab.ARTISTS -> R.string.lib_artists
-        LibTab.FOLDERS -> R.string.lib_folders
+        LibTab.DOWNLOADS -> R.string.lib_downloads
         LibTab.PLAYLISTS -> R.string.lib_playlists
     },
 )
@@ -87,7 +87,7 @@ fun LibraryScreen(vm: MainViewModel, onMore: (Song) -> Unit, onGrant: () -> Unit
                     LibRow(Ic.album, libTabLabel(LibTab.ALBUMS)) { vm.nav.push(Screen.LibSection(LibTab.ALBUMS)) }
                     LibRow(Ic.note, libTabLabel(LibTab.SONGS)) { vm.nav.push(Screen.LibSection(LibTab.SONGS)) }
                     LibRow(Ic.heart, stringResource(R.string.lib_favorites)) { vm.nav.push(Screen.Smart(SmartKind.FAVORITES)) }
-                    LibRow(Ic.folder, libTabLabel(LibTab.FOLDERS), last = true) { vm.nav.push(Screen.LibSection(LibTab.FOLDERS)) }
+                    LibRow(Ic.download, libTabLabel(LibTab.DOWNLOADS), last = true) { vm.nav.push(Screen.LibSection(LibTab.DOWNLOADS)) }
                 }
             }
             if (!lib.hasPermission && !lib.loading) {
@@ -124,7 +124,7 @@ private fun LibRow(icon: Int, label: String, last: Boolean = false, onClick: () 
 
 // One part of the library (songs, albums, ...) on its own page.
 @Composable
-fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit, onGrant: () -> Unit) {
+fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit, onGrant: () -> Unit, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit = {}) {
     val lib by vm.library.collectAsState()
     var sort by rememberSaveable { mutableStateOf(LibraryGrouping.SongSort.TITLE) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -150,7 +150,7 @@ fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit,
                 }
             }
         }
-        if (!lib.hasPermission && !lib.loading && tab != LibTab.PLAYLISTS) {
+        if (!lib.hasPermission && !lib.loading && tab != LibTab.PLAYLISTS && tab != LibTab.DOWNLOADS) {
             EmptyState(Ic.lock, stringResource(R.string.perm_denied_title), stringResource(R.string.perm_denied_body), action = stringResource(R.string.action_grant), onAction = onGrant)
             return@Column
         }
@@ -159,7 +159,7 @@ fun LibrarySectionScreen(vm: MainViewModel, tab: LibTab, onMore: (Song) -> Unit,
                 LibTab.SONGS -> SongsTab(vm, lib.songs, sort, onMore)
                 LibTab.ALBUMS -> AlbumsTab(vm, lib.albums)
                 LibTab.ARTISTS -> ArtistsTab(vm, lib.artists)
-                LibTab.FOLDERS -> FoldersTab(vm, lib.folders)
+                LibTab.DOWNLOADS -> DownloadsTab(vm, onItemMore)
                 LibTab.PLAYLISTS -> PlaylistsTab(vm)
             }
         }
@@ -255,26 +255,45 @@ private fun ArtistsTab(vm: MainViewModel, artists: List<com.navamusic.app.data.A
     }
 }
 
+// Songs downloaded from the app's catalog, newest first; they play from
+// the phone without the network.
 @Composable
-private fun FoldersTab(vm: MainViewModel, folders: List<com.navamusic.app.data.Folder>) {
+private fun DownloadsTab(vm: MainViewModel, onItemMore: (com.navamusic.app.catalog.CatalogItem) -> Unit) {
+    val ui by vm.player.flow.collectAsState()
+    val downloads by com.navamusic.app.Nava.downloads.list.collectAsState()
+    val catalog by com.navamusic.app.Nava.catalog.flow.collectAsState()
+    // Names downloads made before their details were kept with them.
+    androidx.compose.runtime.LaunchedEffect(catalog.catalog) {
+        catalog.catalog?.let { com.navamusic.app.Nava.downloads.learn(it.items) }
+    }
+    val items = remember(downloads) { downloads.map { it.item } }
     val tracker = rememberEnterTracker()
+    if (items.isEmpty()) {
+        EmptyState(Ic.download, stringResource(R.string.empty_downloads_title), stringResource(R.string.empty_downloads_body))
+        return
+    }
+    val currentId = MediaItems.catalogId(ui.current)
+    var removeAsk by remember { mutableStateOf<com.navamusic.app.catalog.CatalogItem?>(null) }
     LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = ScreenBottomPadding) {
-        itemsIndexed(folders, key = { _, f -> f.path }) { i, f ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 68.dp).enterAnim(tracker, f.path, i).clickable { vm.nav.push(Screen.FolderDetail(f.path)) }.padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(LocalExtra.current.cardStrong), contentAlignment = Alignment.Center) {
-                    NIcon(Ic.folder, null, tint = MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    FitText(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                    FitText(f.path, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, minSize = 9.sp())
-                }
-                Text(num(f.songs.size), style = MaterialTheme.typography.labelLarge, color = muted)
-                Spacer(Modifier.width(12.dp))
+        item(key = "play") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                GradientButton(stringResource(R.string.action_play), Modifier.weight(1f), icon = Ic.play) { vm.player.playCatalog(items) }
+                SoftButton(stringResource(R.string.action_shuffle), Modifier.weight(1f), icon = Ic.shuffle) { vm.player.playCatalog(items.shuffled()) }
             }
+            Text(pluralStringResource(R.plurals.count_songs, items.size, num(items.size)), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = muted)
+        }
+        itemsIndexed(items, key = { _, it -> it.id }) { i, it ->
+            Row(Modifier.fillMaxWidth().enterAnim(tracker, it.id, i), verticalAlignment = Alignment.CenterVertically) {
+                CatalogRow(it, it.id == currentId, ui.isPlaying, { vm.player.playCatalog(items, i) }, { onItemMore(it) }, Modifier.weight(1f))
+                IconBtn(Ic.delete, stringResource(R.string.nava_remove_download), tint = muted, size = 22.dp) { removeAsk = it }
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+    }
+    removeAsk?.let { item ->
+        ConfirmDialog(stringResource(R.string.nava_remove_download) + "?", stringResource(R.string.action_delete), { removeAsk = null }) {
+            removeAsk = null
+            com.navamusic.app.Nava.downloads.remove(item.id)
         }
     }
 }

@@ -42,7 +42,6 @@ object Ic {
     val libraryFilled = R.drawable.ic_library_music_filled
     val album = R.drawable.ic_album
     val person = R.drawable.ic_person
-    val folder = R.drawable.ic_folder
     val playlistAdd = R.drawable.ic_playlist_add
     val playlistPlay = R.drawable.ic_playlist_play
     val playlistRemove = R.drawable.ic_playlist_remove

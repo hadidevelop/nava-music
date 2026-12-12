@@ -15,14 +15,12 @@ data class Song(
     val track: Int = 0,
     val year: Int = 0,
     val genre: String = "",
-    // Absolute path when MediaStore gives one (for the folder view and .lrc sidecars).
+    // Absolute path when MediaStore gives one (for .lrc sidecars).
     val path: String = "",
     val dateAddedSec: Long = 0,
     val sizeBytes: Long = 0,
     val mimeType: String = "",
 ) {
-    // The folder the file sits in, "" when the path is unknown.
-    val folder: String get() = path.substringBeforeLast('/', "")
     val disc: Int get() = if (track >= 1000) track / 1000 else 1
     val trackInDisc: Int get() = if (track >= 1000) track % 1000 else track
 }
@@ -46,14 +44,6 @@ data class Artist(
     val albumCount: Int,
 ) {
     val coverSongId: Long get() = songs.firstOrNull()?.id ?: -1
-}
-
-@Immutable
-data class Folder(
-    val path: String,
-    val songs: List<Song>,
-) {
-    val name: String get() = path.substringAfterLast('/').ifEmpty { path }
 }
 
 // How often and how recently a song was played (Room keeps these).

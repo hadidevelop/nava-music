@@ -31,7 +31,7 @@
     <string name="lib_songs">Songs</string>
     <string name="lib_albums">Albums</string>
     <string name="lib_artists">Artists</string>
-    <string name="lib_folders">Folders</string>
+    <string name="lib_downloads">Downloads</string>
     <string name="lib_playlists">Playlists</string>
     <string name="lib_favorites">Liked songs</string>
     <string name="lib_recent">Recently played</string>
@@ -165,6 +165,8 @@
     <string name="empty_favorites">Tap the heart on any song to fill this up</string>
     <string name="empty_playlists">No playlists yet. Make your first one.</string>
     <string name="empty_recent">Nothing played yet</string>
+    <string name="empty_downloads_title">No downloads yet</string>
+    <string name="empty_downloads_body">Use “Download for offline” on an Aviko Beat song to keep it here; it plays without the internet.</string>
     <string name="empty_folder">No songs here</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>
@@ -198,7 +200,6 @@
     <string name="new_genres">By genre</string>
     <string name="player_output">Audio output</string>
     <string name="lib_recently_added">Recently Added</string>
-    <string name="lib_downloaded">Folders and downloads</string>
     <string name="nava_songs">Aviko Beat songs</string>
     <string name="phone_songs">On your phone</string>
     <string name="nava_loading">Loading Aviko Beat songs</string>

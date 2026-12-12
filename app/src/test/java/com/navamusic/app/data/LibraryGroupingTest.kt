@@ -47,12 +47,6 @@ class LibraryGroupingTest {
         assertEquals("Solo", LibraryGrouping.primaryArtist("Solo"))
     }
 
-    @Test fun foldersGroupByDirectory() {
-        val folders = LibraryGrouping.folders(songs)
-        assertTrue(folders.any { it.path == "/sdcard/Persian" && it.name == "Persian" })
-        assertEquals(2, folders.first { it.path == "/music/Nafas" }.songs.size)
-    }
-
     @Test fun searchFoldsPersianVariants() {
         val albums = LibraryGrouping.albums(songs)
         val artists = LibraryGrouping.artists(songs)

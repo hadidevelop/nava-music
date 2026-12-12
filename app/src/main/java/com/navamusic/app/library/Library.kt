@@ -16,7 +16,6 @@ import com.navamusic.app.Settings
 import com.navamusic.app.data.Album
 import com.navamusic.app.data.Artist
 import com.navamusic.app.data.FilenameParser
-import com.navamusic.app.data.Folder
 import com.navamusic.app.data.LibraryGrouping
 import com.navamusic.app.data.Song
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +35,6 @@ data class LibraryState(
     val songs: List<Song> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
-    val folders: List<Folder> = emptyList(),
     val byId: Map<Long, Song> = emptyMap(),
 )
 
@@ -222,7 +220,7 @@ class Library(private val context: Context, private val scope: CoroutineScope) {
         hasPermission = true, loading = false,
         songs = LibraryGrouping.sortSongs(songs, LibraryGrouping.SongSort.TITLE),
         albums = LibraryGrouping.albums(songs), artists = LibraryGrouping.artists(songs),
-        folders = LibraryGrouping.folders(songs), byId = songs.associateBy { it.id },
+        byId = songs.associateBy { it.id },
     )
 
     fun refresh(debounceMs: Long = 0) {

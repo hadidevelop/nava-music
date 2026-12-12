@@ -423,16 +423,19 @@ object Artwork {
 
     suspend fun catalog(id: String, coverUrl: String, sizePx: Int): Bitmap? {
         if (coverUrl.isBlank() || isBlocked(coverUrl)) return null
-        return picture(CatalogCovers.songKey(id, coverUrl) ?: return null, coverUrl, sizePx, legacyName = coverUrl)
+        return picture(CatalogCovers.songKey(id, coverUrl) ?: return null, coverUrl, sizePx, legacyName = coverUrl, saved = id)
     }
 
-    private suspend fun picture(k: CatalogCovers.Key, url: String, sizePx: Int, legacyName: String?): Bitmap? {
+    // saved: a catalog song whose picture was kept with its download, used
+    // when the cover cache no longer has it (offline, or after a clear).
+    private suspend fun picture(k: CatalogCovers.Key, url: String, sizePx: Int, legacyName: String?, saved: String? = null): Bitmap? {
         peek(k.id, sizePx)?.let { return it }
         val bucket = bucket(sizePx)
         // Disk first, on its own threads, so a saved cover never waits
         // behind downloads.
         val onDisk = withContext(disk) {
             covers.cached(k) ?: legacyName?.let { n -> covers.adopt(k, File(appContext.cacheDir, "logos/" + CatalogCovers.sha1(n))) }
+                ?: saved?.let { id -> runCatching { com.navamusic.app.Nava.downloads.cover(id) }.getOrNull() }
         }
         val file = onDisk ?: run {
             if (!isOnline()) return null

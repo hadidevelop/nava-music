@@ -199,7 +199,7 @@ def main():
 
     tap("تازه‌ها", "02-new")
     tap("کتابخانه", "03-library")
-    for i, (label, name) in enumerate([("آهنگ‌ها", "songs"), ("آلبوم‌ها", "albums"), ("هنرمندان", "artists"), ("پوشه‌ها", "folders"), ("پلی‌لیست‌ها", "playlists")]):
+    for i, (label, name) in enumerate([("آهنگ‌ها", "songs"), ("آلبوم‌ها", "albums"), ("هنرمندان", "artists"), ("دانلودها", "downloads"), ("پلی‌لیست‌ها", "playlists")]):
         if tap(label, f"04-{i}-{name}"):
             if name == "songs":
                 # Play the first song, open the player, drag it halfway and let go.
