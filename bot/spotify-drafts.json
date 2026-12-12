@@ -1,32 +1,4 @@
 {
- "drafts": {
-  "018de57d": {
-   "created": 1797071457,
-   "info": {
-    "album": "Ba Man Miraghsi (feat. Sami Beigi)",
-    "album_url": "https://open.spotify.com/album/6l9VwgzQK6U84eqpA5jHxA",
-    "artists": [
-     "Tohi",
-     "Sami Beigi"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1d1f3986d960941c6a0ffef51",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b273d1f3986d960941c6a0ffef51",
-    "duration_ms": 169743,
-    "explicit": false,
-    "id": "4GRCEbNhhgpHZOBMIyvFeJ",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2015-11-18",
-    "spotify_url": "https://open.spotify.com/track/4GRCEbNhhgpHZOBMIyvFeJ",
-    "title": "Ba Man Miraghsi (feat. Sami Beigi)",
-    "track_number": 1,
-    "year": 2015
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
