@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "serial": 4,
-  "updated": "2026-12-12T07:50:54Z",
+  "serial": 5,
+  "updated": "2026-12-12T07:57:34Z",
   "update": {
     "latestVersionCode": 0,
     "latestVersionName": "",
@@ -10,8 +10,8 @@
     "notes": ""
   },
   "maintenance": {
-    "enabled": true,
-    "message": "تا ساعت ۲۰ درحال به رور رسانی هستیم"
+    "enabled": false,
+    "message": ""
   },
   "killSwitch": {
     "enabled": false,
