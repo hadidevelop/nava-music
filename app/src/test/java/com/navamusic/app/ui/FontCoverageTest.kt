@@ -81,7 +81,8 @@ class FontCoverageTest {
                     .replace(Regex("&#([0-9]+);")) { String(Character.toChars(it.groupValues[1].toInt())) }
                     .replace(Regex("&(amp|lt|gt|quot|apos);"), "")
                     .replace(Regex("\\\\[nt'\"@?]"), "")
-                v.codePoints().forEach { if (it >= 0x20) chars += it }
+                // Emoji (one approved string) come from the system emoji font.
+                v.codePoints().forEach { if (it >= 0x20 && !Emoji.isEmojiPart(it)) chars += it }
             }
         }
         return chars

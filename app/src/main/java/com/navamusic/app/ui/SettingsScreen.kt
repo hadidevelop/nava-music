@@ -355,36 +355,34 @@ private fun AboutSheet(onDismiss: () -> Unit) {
     }
 }
 
-// The last thing in Settings: the outline of Iran with a line of text in
-// it, both in the theme's text color; inside and outside stay see-through.
+// The last thing in Settings: a dedication in a glass card of the same
+// even tint as the rest of the app's glass. The emoji in it are drawn a
+// little smaller than the words.
 @Composable
 private fun IranFooter(modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onBackground
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val w = (maxWidth * 0.8f).coerceAtMost(340.dp)
-        // The drawing is 890 x 805; the text sits in the widest open part.
-        val h = w * (805f / 890f)
-        Box(Modifier.size(w, h)) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.fillMaxSize(),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
-            )
-            Box(
-                // absolute: the map is not mirrored in right-to-left layouts.
-                Modifier.size(w * 0.62f, h * 0.23f).align(androidx.compose.ui.AbsoluteAlignment.TopLeft)
-                    .absoluteOffset(x = w * (0.456f - 0.31f), y = h * (0.363f - 0.115f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                FitText(
-                    stringResource(R.string.footer_made_for_iran), Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)),
-                    color = ink, maxLines = 2, minSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
+    val text = stringResource(R.string.footer_made_for_iran)
+    val style = MaterialTheme.typography.titleSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp))
+    val emojiSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)
+    val shaped = remember(text) { smallEmoji(text, emojiSize) }
+    Box(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .glass(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            shaped, Modifier.fillMaxWidth(), style = style, color = MaterialTheme.colorScheme.onBackground,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3,
+        )
     }
 }
+
+// Text with every emoji run set to a smaller size.
+internal fun smallEmoji(text: String, size: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        for (r in Emoji.runs(text)) addStyle(androidx.compose.ui.text.SpanStyle(fontSize = size), r.first, r.last + 1)
+    }
 
 // Megabytes with one decimal, in the app's digits.
 private fun megabytes(bytes: Long): String =
