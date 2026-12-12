@@ -225,6 +225,14 @@
     <string name="cover_reset">برگرداندن کاور قبلی</string>
     <string name="cover_changed">کاور عوض شد</string>
     <string name="cover_failed">این عکس باز نشد</string>
+    <string name="cover_report">کاور اشتباه است</string>
+    <string name="cover_reported">این کاور دیگر برای این آهنگ نشان داده نمی‌شود</string>
+    <string name="settings_cover_limit">فضای کاورها</string>
+    <string name="settings_cover_limit_sub">%1$s مگابایت استفاده شده</string>
+    <string name="settings_cover_mb">%1$s مگابایت</string>
+    <string name="settings_cover_clear">پاک کردن کاورهای ذخیره‌شده</string>
+    <string name="settings_cover_clear_sub">کاورهای اینترنتی موقع نمایش دوباره پیدا می‌شوند؛ کاورهایی که خودت انتخاب کرده‌ای می‌مانند.</string>
+    <string name="settings_covers_cleared">کاورهای ذخیره‌شده پاک شدند</string>
     <string name="settings_sub_appearance">رنگ، زبان و حس برنامه</string>
     <string name="settings_sub_playback">صدا و رفتن از یک آهنگ به آهنگ بعدی</string>
     <string name="settings_sub_library">آهنگ‌های روی گوشی، کاورها و سابقه</string>

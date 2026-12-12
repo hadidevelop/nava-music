@@ -47,7 +47,8 @@ fun TrackCover(
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(400)
     val shownKey by rememberUpdatedState(model.key)
     val report by rememberUpdatedState(onBitmap)
-    key(model.key, px) {
+    val gen by Artwork.generation.collectAsState()
+    key(model.key, px, gen) {
         val trackKey = model.key
         val cached = remember { peek(model, px) }
         var image by remember { mutableStateOf(cached?.asImageBitmap()) }

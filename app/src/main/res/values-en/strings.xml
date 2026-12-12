@@ -225,6 +225,14 @@
     <string name="cover_reset">Restore the previous cover</string>
     <string name="cover_changed">Cover changed</string>
     <string name="cover_failed">Couldn’t open that image</string>
+    <string name="cover_report">Wrong cover</string>
+    <string name="cover_reported">This cover won’t be shown for this song again</string>
+    <string name="settings_cover_limit">Cover storage</string>
+    <string name="settings_cover_limit_sub">%1$s MB used</string>
+    <string name="settings_cover_mb">%1$s MB</string>
+    <string name="settings_cover_clear">Clear saved covers</string>
+    <string name="settings_cover_clear_sub">Online covers are found again when shown; covers you picked stay.</string>
+    <string name="settings_covers_cleared">Saved covers cleared</string>
     <string name="settings_sub_appearance">Colors, language and feel</string>
     <string name="settings_sub_playback">Sound and moving between songs</string>
     <string name="settings_sub_library">Songs on the phone, covers and history</string>

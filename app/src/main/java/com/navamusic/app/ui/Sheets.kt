@@ -148,6 +148,9 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         }
         if (com.navamusic.app.art.Artwork.hasManual(song.id)) MenuRow(Ic.refresh, stringResource(R.string.cover_reset)) {
             com.navamusic.app.art.Artwork.clearManualCover(song.id); onDismiss()
+        } else MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+            Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(song) }
+            vm.toast(res.getString(R.string.cover_reported)); onDismiss()
         }
     }
 }
@@ -281,6 +284,16 @@ fun PlayerMenu(vm: MainViewModel, now: NowItem, onDismiss: () -> Unit, onSleep: 
             }
             MenuRow(Ic.file, stringResource(R.string.action_import_lyrics)) {
                 onDismiss(); picker.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
+            }
+            if (!com.navamusic.app.art.Artwork.hasManual(song.id)) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+                Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(song) }
+                vm.toast(res.getString(R.string.cover_reported)); onDismiss()
+            }
+        }
+        now.catalog?.takeIf { it.coverUrl.isNotBlank() }?.let { item ->
+            MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+                Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item.coverUrl) }
+                vm.toast(res.getString(R.string.cover_reported)); onDismiss()
             }
         }
         MenuRow(Ic.sleep, stringResource(R.string.player_sleep)) { onDismiss(); onSleep() }

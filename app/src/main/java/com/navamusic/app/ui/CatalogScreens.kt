@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.navamusic.app.Nava
 import com.navamusic.app.R
+import kotlinx.coroutines.launch
 import com.navamusic.app.catalog.Catalog
 import com.navamusic.app.catalog.CatalogItem
 import com.navamusic.app.catalog.CatalogPlaylist
@@ -232,6 +233,10 @@ fun CatalogMenuSheet(vm: MainViewModel, item: CatalogItem, onDismiss: () -> Unit
             else -> MenuRow(Ic.download, stringResource(R.string.nava_download)) {
                 Nava.downloads.start(item); vm.toast(res.getString(R.string.nava_download_started)); onDismiss()
             }
+        }
+        if (item.coverUrl.isNotBlank()) MenuRow(Ic.close, stringResource(R.string.cover_report)) {
+            Nava.scope.launch { com.navamusic.app.art.Artwork.reportWrongCover(item.coverUrl) }
+            vm.toast(res.getString(R.string.cover_reported)); onDismiss()
         }
     }
 }

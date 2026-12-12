@@ -90,11 +90,13 @@ fun Cover(
 ) {
     val px = with(LocalDensity.current) { size.roundToPx() }
     val motion = LocalMotion.current
-    val initial = remember(model.key, px) { peekArt(model, px) }
-    var bitmap by remember(model.key, px) { mutableStateOf<ImageBitmap?>(initial?.asImageBitmap()) }
-    val alpha = remember(model.key, px) { Animatable(if (initial != null) 1f else 0f) }
+    // A reported or cleared cover makes every cover load again.
+    val gen by Artwork.generation.collectAsState()
+    val initial = remember(model.key, px, gen) { peekArt(model, px) }
+    var bitmap by remember(model.key, px, gen) { mutableStateOf<ImageBitmap?>(initial?.asImageBitmap()) }
+    val alpha = remember(model.key, px, gen) { Animatable(if (initial != null) 1f else 0f) }
     val tick by Artwork.retryTick.collectAsState()
-    LaunchedEffect(model.key, px, if (bitmap == null) tick else -1) {
+    LaunchedEffect(model.key, px, gen, if (bitmap == null) tick else -1) {
         if (bitmap != null) {
             if (initial != null) onBitmap?.invoke(initial)
             return@LaunchedEffect

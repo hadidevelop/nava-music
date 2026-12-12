@@ -31,6 +31,9 @@ data class AppSettings(
     val onlineCovers: Boolean = true,
     // Calmer motion; also on when the phone's animations are off.
     val reduceMotion: Boolean = false,
+    // Covers found online are kept on disk up to this size; the least
+    // recently shown go first.
+    val coverCacheMb: Int = 200,
 )
 
 // Small settings, kept in SharedPreferences and offered as a StateFlow.
@@ -61,6 +64,7 @@ object Settings {
         bassBoost = prefs.getInt("bassBoost", 0),
         onlineCovers = prefs.getBoolean("onlineCovers", true),
         reduceMotion = prefs.getBoolean("reduceMotion", false),
+        coverCacheMb = prefs.getInt("coverCacheMb", 200),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -83,6 +87,7 @@ object Settings {
             .putInt("bassBoost", next.bassBoost)
             .putBoolean("onlineCovers", next.onlineCovers)
             .putBoolean("reduceMotion", next.reduceMotion)
+            .putInt("coverCacheMb", next.coverCacheMb)
             .apply()
     }
 

@@ -113,6 +113,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.palette:palette-ktx:1.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
     // Backdrop blur for the glass bars (RenderEffect on Android 12+, tinted fallback below).
     implementation("dev.chrisbanes.haze:haze-android:1.7.3")
 

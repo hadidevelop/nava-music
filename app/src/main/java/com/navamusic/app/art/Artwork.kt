@@ -106,7 +106,7 @@ object Artwork {
         // A cover the user chose wins; then the one inside the file.
         val embedded = withContext(io) {
             if (hasManual(song.id)) decodeFile(manualFile(song.id), bucket)?.let { return@withContext it }
-            if (knownWithoutArt(song)) null
+            if (knownWithoutArt(song) || embeddedBlocked(song)) null
             else embedded(song, bucket) ?: run { markWithoutArt(song); null }
         }
         if (embedded != null) {
@@ -298,6 +298,7 @@ object Artwork {
             fetch = ::fetchImage,
             encode = ::shrinkForDisk,
         )
+        if (r.file != null) trimSoon()
         val miss = r.miss
         if (r.file == null && miss != null && !miss.allAnswered) {
             // List rows wait a little after a network failure; the player does not.
@@ -382,7 +383,7 @@ object Artwork {
     // ---- pictures by url (station logos) and by artist/title (links) ----
 
     suspend fun url(url: String, sizePx: Int): Bitmap? {
-        if (url.isBlank()) return null
+        if (url.isBlank() || url in blockedUrls()) return null
         val key = "u:$url:${if (sizePx > 256) 720 else 200}"
         memory.get(key)?.let { return it }
         val name = MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -419,6 +420,156 @@ object Artwork {
         else (if (songId >= 0) manualFile(songId).takeIf { it.exists() } else null)
             ?: store.cached(trackKey(songId, artist, title))
             ?: File(coverDir, cacheName(artist, title) + ".jpg").takeIf { it.exists() }
+
+    // ---- wrong covers ----
+
+    // Bumped when a cover is reported or the saved covers are cleared, so
+    // covers on screen drop what they show and load again.
+    private val gen = MutableStateFlow(0)
+    val generation: StateFlow<Int> = gen.asStateFlow()
+
+    private val embeddedBlockFile by lazy { File(coverDir, "embedded-blocked.txt") }
+    private val urlBlockFile by lazy { File(coverDir, "url-blocked.txt") }
+    @Volatile private var embeddedBlocks: Set<String>? = null
+    @Volatile private var urlBlocks: Set<String>? = null
+
+    private fun readSet(f: File): Set<String> =
+        runCatching { if (f.exists()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() else emptySet() }.getOrDefault(emptySet())
+
+    private fun embeddedBlocked(song: Song): Boolean {
+        val set = embeddedBlocks ?: readSet(embeddedBlockFile).also { embeddedBlocks = it }
+        return artKey(song) in set
+    }
+
+    private fun blockedUrls(): Set<String> {
+        if (!::appContext.isInitialized) return emptySet()
+        return urlBlocks ?: readSet(urlBlockFile).also { urlBlocks = it }
+    }
+
+    private fun logReport(what: String, source: String) {
+        runCatching { File(coverDir, "reports.txt").appendText("${System.currentTimeMillis()}\t$what\t$source\n") }
+    }
+
+    // The user says this song's cover is wrong. Whatever it came from (the
+    // online source, the picture inside the file, a cover saved by an older
+    // version) is kept on record and never shown for this song again; the
+    // song shows the placeholder until a different cover is found. A cover
+    // the user picked is simply removed. Nothing is sent anywhere.
+    suspend fun reportWrongCover(song: Song) = withContext(io) {
+        if (hasManual(song.id)) {
+            manualFile(song.id).delete()
+            logReport("id:${song.id}", "manual")
+        } else {
+            val track = trackKey(song.id, song.artist, song.title)
+            val online = store.report(track, System.currentTimeMillis())
+            val legacy = File(coverDir, cacheName(song.artist, song.title) + ".jpg")
+            when {
+                online != null -> {
+                    if (legacy.exists()) legacy.delete()
+                }
+                legacy.exists() -> {
+                    legacy.delete()
+                    logReport(track, "legacy")
+                }
+                else -> {
+                    val k = artKey(song)
+                    runCatching { synchronized(this@Artwork) { embeddedBlockFile.appendText(k + "\n") } }
+                    embeddedBlocks = (embeddedBlocks ?: readSet(embeddedBlockFile)) + k
+                    logReport(track, "embedded")
+                }
+            }
+        }
+        forget(song.id)
+        gen.value += 1
+    }
+
+    // The same for a Nava song: its cover url is not shown again.
+    suspend fun reportWrongCover(url: String) = withContext(io) {
+        if (url.isBlank()) return@withContext
+        runCatching { synchronized(this@Artwork) { urlBlockFile.appendText(url + "\n") } }
+        urlBlocks = blockedUrls() + url
+        logReport("url", url)
+        memory.remove("u:$url:720")
+        memory.remove("u:$url:200")
+        gen.value += 1
+    }
+
+    // ---- disk space ----
+
+    private val logoDir get() = File(appContext.cacheDir, "logos")
+
+    private fun legacyCovers(): List<File> = coverDir.listFiles()?.filter { it.isFile && it.name.endsWith(".jpg") }.orEmpty()
+
+    // Bytes used by covers found online (not the ones the user picked).
+    suspend fun savedCoverBytes(): Long = withContext(io) {
+        if (!::appContext.isInitialized) return@withContext 0L
+        store.usedBytes() + legacyCovers().sumOf { it.length() } + (logoDir.listFiles()?.sumOf { it.length() } ?: 0L)
+    }
+
+    // Deletes every cover found online; they are looked up again when shown.
+    suspend fun clearSavedCovers() = withContext(io) {
+        store.clear()
+        legacyCovers().forEach { it.delete() }
+        logoDir.listFiles()?.forEach { it.delete() }
+        memory.evictAll()
+        colors.evictAll()
+        gen.value += 1
+        tick.value += 1
+    }
+
+    @Volatile private var lastTrim = 0L
+
+    // Keeps the saved covers under the size set in Settings, checked at
+    // most every half minute while covers are being saved.
+    private fun trimSoon() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTrim < 30_000) return
+        lastTrim = now
+        val cap = Settings.value.coverCacheMb.coerceAtLeast(10) * 1024L * 1024L
+        runCatching { store.trimTo(cap) }
+    }
+
+    suspend fun applyCoverLimit() = withContext(io) {
+        lastTrim = 0L
+        trimSoon()
+    }
+
+    // ---- background fill (CoverFillWorker) ----
+
+    // Songs whose file is known to have its own picture, kept across starts
+    // so the background fill does not open them again.
+    private val withArtFile by lazy { File(coverDir, "hasart.txt") }
+    @Volatile private var withArt: MutableSet<String>? = null
+
+    private fun knownWithArt(song: Song): Boolean {
+        val set = withArt ?: java.util.concurrent.ConcurrentHashMap.newKeySet<String>().also { set ->
+            set += readSet(withArtFile)
+            withArt = set
+        }
+        return artKey(song) in set
+    }
+
+    private fun markWithArt(song: Song) {
+        knownWithArt(song)
+        val k = artKey(song)
+        if (withArt?.add(k) == true) runCatching { synchronized(this) { withArtFile.appendText(k + "\n") } }
+    }
+
+    // Looks up and saves the cover of one song that has none yet. Returns
+    // whether the network was asked (the caller paces itself on that).
+    suspend fun fillMissing(song: Song): Boolean {
+        if (hasManual(song.id) || knownWithArt(song)) return false
+        val album = song.album.takeIf { !LibraryGrouping.isUnknown(it) }.orEmpty()
+        val seconds = (song.durationMs / 1000).toInt()
+        if (withContext(io) { onlineCover(song.artist, song.title, false, seconds, album, songId = song.id) } != null) return false
+        val hasOwn = withContext(io) {
+            if (knownWithoutArt(song) || embeddedBlocked(song)) false
+            else (embedded(song, 200) != null).also { if (!it) markWithoutArt(song) }
+        }
+        if (hasOwn) { markWithArt(song); return false }
+        onlineCover(song.artist, song.title, true, seconds, album, songId = song.id)
+        return true
+    }
 
     // ---- decoding ----
 

@@ -195,6 +195,12 @@ fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     var clearAsk by remember { mutableStateOf(false) }
+    var clearCoversAsk by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Space the saved covers take, read again after a change.
+    var coverTick by remember { mutableStateOf(0) }
+    var coverBytes by remember { mutableStateOf(-1L) }
+    androidx.compose.runtime.LaunchedEffect(coverTick) { coverBytes = com.navamusic.app.art.Artwork.savedCoverBytes() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 180.dp)) {
         TopBar(stringResource(R.string.settings_title), { vm.nav.back() }, Modifier.statusBarsPadding())
 
@@ -273,6 +279,18 @@ fun SettingsScreen(vm: MainViewModel) {
             Divider()
             OnOffRow(Ic.globe, Blue, stringResource(R.string.settings_online_covers), stringResource(R.string.settings_online_covers_sub), s.onlineCovers) { v -> Settings.update { it.copy(onlineCovers = v) } }
             Divider()
+            PickRow(
+                Ic.image, Blue, stringResource(R.string.settings_cover_limit),
+                if (coverBytes >= 0) stringResource(R.string.settings_cover_limit_sub, megabytes(coverBytes)) else null,
+                listOf(50, 100, 200, 500, 1000).map { mb -> Option(mb, stringResource(R.string.settings_cover_mb, num(mb))) },
+                s.coverCacheMb,
+            ) { mb ->
+                Settings.update { it.copy(coverCacheMb = mb) }
+                scope.launch { com.navamusic.app.art.Artwork.applyCoverLimit(); coverTick++ }
+            }
+            Divider()
+            ActionRow(Ic.delete, Pink, stringResource(R.string.settings_cover_clear), stringResource(R.string.settings_cover_clear_sub)) { clearCoversAsk = true }
+            Divider()
             ActionRow(Ic.history, Pink, stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_sub)) { clearAsk = true }
         }
 
@@ -289,11 +307,23 @@ fun SettingsScreen(vm: MainViewModel) {
             InfoBlock(Ic.info, stringResource(R.string.about_licenses), stringResource(R.string.about_licenses_body))
         }
     }
+    if (clearCoversAsk) ConfirmDialog(stringResource(R.string.settings_cover_clear) + "?", stringResource(R.string.action_clear), { clearCoversAsk = false }) {
+        clearCoversAsk = false
+        scope.launch {
+            com.navamusic.app.art.Artwork.clearSavedCovers()
+            coverTick++
+            vm.toast(res.getString(R.string.settings_covers_cleared))
+        }
+    }
     if (clearAsk) ConfirmDialog(stringResource(R.string.settings_clear_history) + "?", stringResource(R.string.action_clear), { clearAsk = false }) {
         vm.clearHistory()
         vm.toast(res.getString(R.string.settings_history_cleared))
     }
 }
+
+// Megabytes with one decimal, in the app's digits.
+private fun megabytes(bytes: Long): String =
+    localDigits(String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0)))
 
 @Composable
 private fun InfoBlock(icon: Int, title: String, body: String) {
