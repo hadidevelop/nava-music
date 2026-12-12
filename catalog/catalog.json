@@ -246,6 +246,21 @@
       "releaseDate": "2016-03-14",
       "lyricsSynced": true,
       "rev": "72c02a47c34592cbee780b6098eede77a382dced"
+    },
+    {
+      "id": "davood-behboodi-doostet-daram",
+      "title": "Doostet Daram",
+      "artist": "Davood Behboodi",
+      "album": "Faryade Eshgh",
+      "audioUrl": "media/davood-behboodi-doostet-daram.mp3",
+      "durationSec": 365,
+      "coverUrl": "media/davood-behboodi-doostet-daram.jpg",
+      "lyricsUrl": "media/davood-behboodi-doostet-daram.lrc",
+      "year": 1994,
+      "spotifyUrl": "https://open.spotify.com/track/70l73oVjbQoLe0Ex69RBIE",
+      "trackNumber": 4,
+      "releaseDate": "1994-08-19",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -260,7 +275,7 @@
       ]
     }
   ],
-  "serial": 115,
+  "serial": 119,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
