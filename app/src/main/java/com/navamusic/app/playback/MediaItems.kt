@@ -27,7 +27,27 @@ object MediaItems {
     fun catalogId(item: MediaItem?): String? =
         item?.mediaId?.takeIf { it.startsWith(CAT) }?.removePrefix(CAT)
 
-    fun catalogItem(item: MediaItem?): CatalogItem? = catalogId(item)?.let { catalogItems[it] }
+    // Finds a catalog song that is not in this run's map: the catalog, then
+    // the downloads (set by Nava; null in plain unit tests).
+    @Volatile var catalogLookup: ((String) -> CatalogItem?)? = null
+
+    // Never null for a catalog item: a queue the session kept (or one built
+    // before the catalog loaded) used to fall back to a name lookup with no
+    // artist, which never finds a cover, so the player showed the placeholder
+    // while Home showed the song's cover. The item's own metadata (its cover
+    // url included) gives the same cover key as Home (id + repo path).
+    fun catalogItem(item: MediaItem?): CatalogItem? {
+        val id = catalogId(item) ?: return null
+        catalogItems[id]?.let { return it }
+        val m = item!!.mediaMetadata
+        val found = runCatching { catalogLookup?.invoke(id) }.getOrNull()
+            ?: CatalogFallback.item(
+                id, m.title?.toString(), m.artist?.toString(), m.albumTitle?.toString(),
+                m.artworkUri?.toString(), (item.localConfiguration?.uri ?: item.requestMetadata.mediaUri)?.toString(),
+            )
+        catalogItems[id] = found
+        return found
+    }
 
 
     fun of(song: Song): MediaItem {
@@ -79,4 +99,18 @@ object MediaItems {
             )
             .build()
     }
+}
+
+// A catalog song rebuilt from what a queued item still carries.
+object CatalogFallback {
+    fun item(id: String, title: String?, artist: String?, album: String?, artworkUri: String?, audioUri: String?): CatalogItem =
+        CatalogItem(
+            id = id,
+            title = title.orEmpty(),
+            artist = artist.orEmpty(),
+            album = album.orEmpty(),
+            // Only a picture on the web; a local file is not a catalog cover.
+            coverUrl = artworkUri?.takeIf { it.startsWith("https://") }.orEmpty(),
+            audioUrl = audioUri.orEmpty(),
+        )
 }

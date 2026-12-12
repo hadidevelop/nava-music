@@ -38,6 +38,12 @@ object Nava {
         com.navamusic.app.art.Artwork.init(app)
         com.navamusic.app.power.PowerSaver.init(app)
         com.navamusic.app.mood.Moods.init(app)
+        // The player, the mini bar and the notification find a catalog song
+        // the same way Home does, even for a queue this run did not build.
+        com.navamusic.app.playback.MediaItems.catalogLookup = { id ->
+            catalog.current()?.byId?.get(id)
+                ?: downloads.list.value.firstOrNull { it.item.id == id }?.item
+        }
         // Missing covers are filled in the background while charging on Wi-Fi.
         if (android.os.Build.FINGERPRINT != "robolectric") scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.navamusic.app.art.CoverFillJob.schedule(app) }

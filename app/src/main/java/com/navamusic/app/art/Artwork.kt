@@ -276,6 +276,23 @@ object Artwork {
         colors.evictAll()
     }
 
+    // A new picture was saved (a catalog cover downloaded, a lookup found
+    // one). Covers still on the placeholder elsewhere (the player, the mini
+    // bar, the notification) ask again; several arrivals close together are
+    // one bump, so a list filling in does not recompose everything each time.
+    private val arrivedFlow = MutableStateFlow(0)
+    val arrived: StateFlow<Int> = arrivedFlow.asStateFlow()
+    private var arrivedJob: Job? = null
+
+    private fun coverArrived() {
+        if (arrivedJob?.isActive == true) return
+        arrivedJob = scope.launch {
+            delay(600)
+            arrivedFlow.value++
+            tick.value++
+        }
+    }
+
     private fun scheduleRetry(afterMs: Long) {
         if (retryJob?.isActive == true) return
         retryJob = scope.launch {
@@ -335,7 +352,7 @@ object Artwork {
             encode = ::shrinkForDisk,
             routeChangedMs = routeChangedAt,
         )
-        if (r.file != null) trimSoon()
+        if (r.file != null) { trimSoon(); coverArrived() }
         val miss = r.miss
         if (r.file == null && miss != null && !miss.allAnswered) {
             // List rows wait a little after a network failure; the player does not.
@@ -454,7 +471,7 @@ object Artwork {
         } ?: return null
         val bmp = withContext(disk) { decodeFile(file, bucket) } ?: return null
         memory.put("${k.id}:$bucket", bmp)
-        if (onDisk == null) trimSoon()
+        if (onDisk == null) { trimSoon(); coverArrived() }
         return bmp
     }
 
