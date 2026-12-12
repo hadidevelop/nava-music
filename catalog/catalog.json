@@ -229,6 +229,22 @@
       "releaseDate": "1993-09-03",
       "lyricsSynced": true,
       "rev": "0f07d1a61ab580c2c0370484ed30df50635e2d58"
+    },
+    {
+      "id": "amir-tataloo-donya",
+      "title": "Donya",
+      "artist": "Amir Tataloo",
+      "album": "Donya",
+      "audioUrl": "media/amir-tataloo-donya.mp3",
+      "durationSec": 246,
+      "coverUrl": "media/amir-tataloo-donya.jpg",
+      "lyricsUrl": "media/amir-tataloo-donya.lrc",
+      "genre": "Rap/Hip Hop",
+      "year": 2016,
+      "spotifyUrl": "https://open.spotify.com/track/1wYWPZQaUZ9OS59Ou1PCYa",
+      "trackNumber": 1,
+      "releaseDate": "2016-03-14",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -243,7 +259,7 @@
       ]
     }
   ],
-  "serial": 110,
+  "serial": 114,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
