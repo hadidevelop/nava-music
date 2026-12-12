@@ -223,7 +223,7 @@ class ShowcaseTest {
             rule.waitForIdle()
             click("شبانه"); shot("13-nava-playlist")
             rule.onAllNodesWithContentDescription("بازگشت")[0].performClick(); rule.waitForIdle()
-            // The end of Settings: the dedication card with the map.
+            // The end of Settings: the small footer (Iran outline, dedication, version).
             rule.onAllNodes(hasScrollToKeyAction())[0].performScrollToIndex(0); rule.waitForIdle()
             rule.onAllNodesWithContentDescription("تنظیمات", useUnmergedTree = true)[0].performClick(); rule.waitForIdle()
             repeat(8) { rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = bottom * 0.15f) }; rule.waitForIdle() }

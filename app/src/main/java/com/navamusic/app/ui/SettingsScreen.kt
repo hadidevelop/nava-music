@@ -356,35 +356,49 @@ private fun AboutSheet(onDismiss: () -> Unit) {
 }
 
 // The last thing in Settings: a small, quiet footer, centered and muted
-// like an app's version line. A tiny outline of Iran, the dedication on
-// one line (the heart a little smaller than the words) and the version.
+// like an app's version line, with no card behind it. A tiny outline of
+// Iran (a thin line), the dedication on one line (the heart a little smaller
+// than the words) and the version.
 @Composable
-private fun IranFooter(modifier: Modifier = Modifier) {
+internal fun IranFooter(modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     val text = stringResource(R.string.footer_made_for_iran)
     val shaped = remember(text) { smallEmoji(text, androidx.compose.ui.unit.TextUnit(0.85f, androidx.compose.ui.unit.TextUnitType.Em)) }
-    androidx.compose.foundation.layout.Column(
-        modifier.fillMaxWidth().padding(horizontal = 24.dp),
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The drawing is 890 x 805, an even-odd ring: at this size a thin line.
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(R.drawable.iran_map), null, Modifier.size(24.dp, 22.dp),
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(muted),
         )
+        // Always one line: 12sp fits a 720px-wide phone with room to spare;
+        // with a large system font it steps down instead of wrapping or
+        // being cut with an ellipsis.
         Text(
             shaped, Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)),
             color = muted, maxLines = 1, softWrap = false,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                minFontSize = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                maxFontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+            ),
         )
         Text(
-            stringResource(R.string.about_version, localDigits(com.navamusic.app.BuildConfig.VERSION_NAME)), Modifier.padding(top = 2.dp),
+            stringResource(R.string.footer_version, footerVersion(BuildConfig.VERSION_NAME)), Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp)),
-            color = muted, maxLines = 1,
+            color = muted, maxLines = 1, softWrap = false,
         )
     }
 }
+
+// The version for the footer: Persian digits when the app speaks Persian,
+// the dots kept as dots («۱.۵.۱»).
+internal fun footerVersion(name: String, persian: Boolean = java.util.Locale.getDefault().language == "fa"): String =
+    if (!persian) name else name.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
 
 // Text with every emoji run set to a smaller size.
 internal fun smallEmoji(text: String, size: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.text.AnnotatedString =

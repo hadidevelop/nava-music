@@ -131,6 +131,7 @@
     <string name="settings_clear_history">پاک کردن سابقهٔ پخش</string>
     <string name="settings_history_cleared">سابقهٔ پخش پاک شد</string>
     <string name="settings_about">دربارهٔ اویکو بیت</string>
+    <string name="footer_version">نسخه %1$s</string>
     <string name="about_version">نسخهٔ %1$s</string>
     <string name="about_privacy">حریم خصوصی</string>
     <string name="about_privacy_body">اویکو بیت رایگان است، حساب کاربری و تبلیغ ندارد و هیچ داده‌ای از تو جمع نمی‌کند. سابقهٔ پخش و فهرست‌ها فقط روی گوشی خودت می‌ماند.</string>
