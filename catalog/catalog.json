@@ -342,6 +342,20 @@
       "trackNumber": 1,
       "releaseDate": "2023-10-09",
       "rev": "8e9c92bb00e1eefcfb68225c2fc0047605b94663"
+    },
+    {
+      "id": "martik-yade-tou-hastam",
+      "title": "Yade Tou Hastam",
+      "artist": "Martik",
+      "album": "Mehmoon",
+      "audioUrl": "media/martik-yade-tou-hastam.mp3",
+      "durationSec": 216,
+      "coverUrl": "media/martik-yade-tou-hastam.jpg",
+      "genre": "Pop",
+      "year": 1993,
+      "spotifyUrl": "https://open.spotify.com/track/1u2Pc3aHE3H4Iqny7tTcsM",
+      "trackNumber": 2,
+      "releaseDate": "1993-06-14"
     }
   ],
   "playlists": [],
@@ -356,7 +370,7 @@
       ]
     }
   ],
-  "serial": 148,
+  "serial": 151,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
