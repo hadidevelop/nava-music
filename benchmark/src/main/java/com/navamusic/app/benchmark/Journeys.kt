@@ -2,7 +2,6 @@ package com.navamusic.app.benchmark
 
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 
 const val PACKAGE = "com.navamusic.app"
@@ -26,15 +25,18 @@ fun MacrobenchmarkScope.startAndWait() {
     device.wait(Until.hasObject(By.text(HOME)), 5_000)
 }
 
+// Swipes on the screen itself rather than on a found list node: Compose
+// rebuilds the node while it scrolls, which makes a held node stale.
 fun MacrobenchmarkScope.flingDownAndUp(times: Int = 3) {
-    val list = device.findObject(By.scrollable(true)) ?: return
-    list.setGestureMargin(device.displayWidth / 5)
+    val x = device.displayWidth / 2
+    val low = device.displayHeight * 4 / 5
+    val high = device.displayHeight / 4
     repeat(times) {
-        list.fling(Direction.DOWN)
+        device.swipe(x, low, x, high, 8)
         device.waitForIdle()
     }
     repeat(times) {
-        list.fling(Direction.UP)
+        device.swipe(x, high, x, low, 8)
         device.waitForIdle()
     }
 }
