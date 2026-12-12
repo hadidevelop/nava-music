@@ -14,16 +14,6 @@
       "lyricsUrl": "media/amir-tataloo-reza-pishro-marg-261212065803.lrc"
     },
     {
-      "id": "mehrad-hidden-nakhla",
-      "title": "Nakhla",
-      "artist": "Mehrad Hidden",
-      "album": "",
-      "audioUrl": "media/mehrad-hidden-nakhla.m4a",
-      "durationSec": 283,
-      "coverUrl": "media/mehrad-hidden-nakhla.jpg",
-      "rev": "6263d44d53ceeaa8e780d9c7056b0b99bc9a734f"
-    },
-    {
       "id": "amir-tataloo-hassan-baba-jang-setiz",
       "title": "Jang Setiz",
       "artist": "Amir Tataloo & Hassan Baba",
@@ -100,7 +90,7 @@
       ]
     }
   ],
-  "serial": 30,
+  "serial": 31,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
