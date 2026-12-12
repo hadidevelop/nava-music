@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "serial": 3,
-  "updated": "2026-12-12T07:07:09Z",
+  "serial": 4,
+  "updated": "2026-12-12T07:50:54Z",
   "update": {
     "latestVersionCode": 0,
     "latestVersionName": "",
@@ -36,12 +36,6 @@
   "coverSources": {
     "disabled": []
   },
-  "messages": [
-    {
-      "id": "m9cde85ff",
-      "kind": "announcement",
-      "body": "تست"
-    }
-  ],
+  "messages": [],
   "changelog": []
 }
