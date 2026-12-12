@@ -108,6 +108,21 @@
       "releaseDate": "2021-11-20",
       "lyricsSynced": true,
       "rev": "15fc11bd9141581c95131a3c4a25e5348ac28cf7"
+    },
+    {
+      "id": "shayea-asabani",
+      "title": "Asabani",
+      "artist": "Shayea",
+      "album": "Asabani",
+      "audioUrl": "media/shayea-asabani.m4a",
+      "durationSec": 290,
+      "coverUrl": "media/shayea-asabani.jpg",
+      "lyricsUrl": "media/shayea-asabani.lrc",
+      "year": 2021,
+      "spotifyUrl": "https://open.spotify.com/track/3y3deZ8aAHDEk2mhsu39w1",
+      "trackNumber": 4,
+      "releaseDate": "2021-03-12",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -122,7 +137,7 @@
       ]
     }
   ],
-  "serial": 47,
+  "serial": 51,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
