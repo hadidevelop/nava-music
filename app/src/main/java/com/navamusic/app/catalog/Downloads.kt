@@ -134,39 +134,56 @@ class Downloads(context: Context, private val scope: CoroutineScope) {
             val tmp = File(dir, safe(item.id) + ".part")
             var ok = false
             val alts = Mirrors.alternatives(item.audioUrl)
-            for (url in (listOfNotNull(Mirrors.fastest(alts)) + alts).distinct()) {
-                try {
-                    val c = Http.open(url, 6000, 15000)
+            // Slow or unstable internet: a broken download goes on from where
+            // it stopped (HTTP Range, the .part file is kept), every mirror is
+            // tried, and whole rounds are repeated with growing pauses.
+            round@ for (round in 0 until ResumableDownload.ROUNDS) {
+                if (round > 0) kotlinx.coroutines.delay(ResumableDownload.pauseMs(round))
+                for (url in (listOfNotNull(Mirrors.fastest(alts)) + alts).distinct()) {
                     try {
-                        if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
-                        val total = c.contentLengthLong
-                        var read = 0L
-                        var lastShown = 0L
-                        c.inputStream.use { input ->
-                            tmp.outputStream().use { out ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    read += n
-                                    if (total > 0 && read - lastShown > 256 * 1024) {
-                                        lastShown = read
-                                        running.value = running.value + (item.id to (read.toFloat() / total).coerceIn(0f, 1f))
+                        val have = if (tmp.exists()) tmp.length() else 0L
+                        val c = Http.open(url, 5000, 15000)
+                        if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
+                        try {
+                            val code = c.responseCode
+                            if (code == 416 && have > 0) {
+                                // Already complete (or the mirror has another size): start over.
+                                tmp.delete()
+                                throw IOException("range not satisfiable")
+                            }
+                            if (code !in 200..299) throw IOException("HTTP $code")
+                            val plan = ResumableDownload.plan(have, code, c.getHeaderField("Content-Range"), c.contentLengthLong)
+                            var read = plan.startAt
+                            var lastShown = 0L
+                            c.inputStream.use { input ->
+                                java.io.FileOutputStream(tmp, plan.append).use { out ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                        read += n
+                                        if (plan.total > 0 && read - lastShown > 256 * 1024) {
+                                            lastShown = read
+                                            running.value = running.value + (item.id to (read.toFloat() / plan.total).coerceIn(0f, 1f))
+                                        }
                                     }
                                 }
                             }
+                            if (plan.total > 0 && read < plan.total) throw IOException("short read")
+                        } finally {
+                            c.disconnect()
                         }
-                        if (total > 0 && read < total) throw IOException("short read")
-                    } finally {
-                        c.disconnect()
+                        ok = tmp.renameTo(target)
+                        if (ok) break@round
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The part already read is kept for the next try.
                     }
-                    ok = tmp.renameTo(target)
-                    if (ok) break
-                } catch (_: Exception) {
-                    tmp.delete()
                 }
             }
+            if (!ok) tmp.delete()
             if (ok) {
                 runCatching { File(dir, safe(item.id) + ".json").writeText(DownloadIndex.toJson(item, System.currentTimeMillis())) }
                 saveCover(item)
@@ -197,5 +214,30 @@ class Downloads(context: Context, private val scope: CoroutineScope) {
         for (ext in listOf(".json", ".cover", ".part")) File(dir, safe(id) + ext).delete()
         done.value = done.value - id
         songs.value = songs.value.filterNot { it.item.id == id }
+    }
+}
+
+// Going on with a download that stopped part way (HTTP Range).
+object ResumableDownload {
+    const val ROUNDS = 4
+
+    // Pause before round n (from 1): 2 s, 4 s, 8 s.
+    fun pauseMs(round: Int): Long = 1_000L shl round.coerceIn(1, 3)
+
+    data class Plan(val append: Boolean, val startAt: Long, val total: Long)
+
+    // have: bytes already in the .part file. A 206 answer for our range goes
+    // on from there; anything else (200, or a 206 for another range) starts
+    // over. total is the whole file's size when known, else -1.
+    fun plan(have: Long, code: Int, contentRange: String?, contentLength: Long): Plan {
+        if (code == 206 && have > 0) {
+            val m = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""").find(contentRange.orEmpty())
+            val from = m?.groupValues?.get(1)?.toLongOrNull()
+            if (from == have) {
+                val total = m!!.groupValues[3].toLongOrNull() ?: if (contentLength > 0) have + contentLength else -1L
+                return Plan(true, have, total)
+            }
+        }
+        return Plan(false, 0L, if (contentLength > 0) contentLength else -1L)
     }
 }

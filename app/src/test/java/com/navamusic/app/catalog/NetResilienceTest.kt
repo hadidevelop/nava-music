@@ -5,7 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// Our own mirrors in the order that works on this network.
+// Our own mirrors in the order that works on this network, and downloads
+// that go on where they stopped.
 class NetResilienceTest {
     @After fun reset() = MirrorHealth.reset()
 
@@ -35,5 +36,16 @@ class NetResilienceTest {
         assertEquals("github", MirrorHealth.nameOf("https://github.com/o/r/raw/main/x"))
         assertEquals("local", MirrorHealth.nameOf("https://m.example/x", "https://m.example/"))
         assertNull(MirrorHealth.nameOf("https://api.deezer.com/search"))
+    }
+
+    @Test fun resumeOnlyWhenTheServerContinuesOurRange() {
+        val go = ResumableDownload.plan(1000, 206, "bytes 1000-4999/5000", 4000)
+        assertEquals(ResumableDownload.Plan(true, 1000, 5000), go)
+        // The server ignored Range: start over.
+        assertEquals(ResumableDownload.Plan(false, 0, 5000), ResumableDownload.plan(1000, 200, null, 5000))
+        // Another range than asked: start over.
+        assertEquals(false, ResumableDownload.plan(1000, 206, "bytes 0-4999/5000", 5000).append)
+        assertEquals(ResumableDownload.Plan(false, 0, -1), ResumableDownload.plan(0, 200, null, -1))
+        assertEquals(listOf(2000L, 4000L, 8000L), (1..3).map { ResumableDownload.pauseMs(it) })
     }
 }
