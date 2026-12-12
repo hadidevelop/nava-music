@@ -1,32 +1,4 @@
 {
- "drafts": {
-  "a287cc75": {
-   "created": 1797069357,
-   "info": {
-    "album": "Jang Setiz",
-    "album_url": "https://open.spotify.com/album/4xo3jVnMMz3PM3MbQDlytT",
-    "artists": [
-     "Amir Tataloo",
-     "Hassan Baba"
-    ],
-    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1805166856ced3b52d0beef4e",
-    "cover_url": "https://i.scdn.co/image/ab67616d0000b273805166856ced3b52d0beef4e",
-    "duration_ms": 270053,
-    "explicit": false,
-    "id": "4tubAIejzugXNrsRiVUMcW",
-    "missing": [
-     "isrc"
-    ],
-    "release_date": "2021-11-20",
-    "spotify_url": "https://open.spotify.com/track/4tubAIejzugXNrsRiVUMcW",
-    "title": "Jang Setiz",
-    "track_number": 1,
-    "year": 2021
-   },
-   "kind": "track",
-   "used": [],
-   "user": "88d8577b12219764c6fe"
-  }
- },
+ "drafts": {},
  "version": 1
 }
