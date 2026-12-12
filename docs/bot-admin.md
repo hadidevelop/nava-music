@@ -48,6 +48,13 @@ Spotify or any other site.
 | پشتیبان و بازگردانی | Backup zip in the chat; undo the last change (owners) |
 | پیشرفته | Feature on/off, maintenance mode, roles, status, mirrors, cover sources, default settings, build and release, emergency stop (owners) |
 
+A song's card has a «حال‌وهوا» button: the five moods of the app's mood mixes
+(غمگین، شاد، عاشقانه، آرام، پرانرژی) and «خودکار». A mood chosen here is the
+catalog's `mood` field and wins over what the app works out from the song's
+names (only a correction the listener makes in the app wins over it);
+«خودکار» takes the field off. Editors may use it too. The caption line
+`mood:` / `حال:` when sending a song does the same.
+
 Rules every screen follows:
 
 - One question at a time, with "بازگشت" (back one step) and "لغو" (back to

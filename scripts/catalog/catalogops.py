@@ -57,6 +57,16 @@ def set_mood(cat, key, mood):
     return c
 
 
+def clear_mood(cat, key):
+    """Takes the song's mood off; the app then decides it from words and sound."""
+    c = copy.deepcopy(cat)
+    s, _ = find(c, key)
+    if s is None:
+        raise ValueError("آهنگ پیدا نشد")
+    s.pop("mood", None)
+    return c
+
+
 def find(cat, key):
     """(song, where) by id or short key; where is items, hiddenItems or scheduled."""
     for where in ("items", "hiddenItems", "scheduled"):

@@ -32,6 +32,14 @@ class MoodTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             co.set_mood(cat, "a-b", "jazz")
 
+    def test_clear_mood(self):
+        cat = {"items": [{"id": "a-b", "title": "B", "artist": "A", "audioUrl": "media/a.mp3", "mood": "sad"}]}
+        out = co.clear_mood(cat, "a-b")
+        self.assertNotIn("mood", out["items"][0])
+        self.assertEqual("sad", cat["items"][0]["mood"])
+        with self.assertRaises(ValueError):
+            co.clear_mood(cat, "nope")
+
 
 if __name__ == "__main__":
     unittest.main()

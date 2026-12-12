@@ -373,13 +373,14 @@ def song_card(ctx, key, note=""):
         f"سبک: {s.get('genre') or '-'}", f"سال: {s.get('year') or '-'}", f"وضعیت: {song_state(s, where)}",
         f"کاور: {'دارد' if s.get('coverUrl') else 'ندارد'}", f"متن آهنگ: {lyr}",
         f"بزرگسال: {'بله' if s.get('explicit') else 'نه'}",
+        f"حال‌وهوا: {co.MOOD_FA.get(s.get('mood'), 'خودکار')}",
         f"در صفحهٔ اول سنجاق شده: {'بله' if pinned else 'نه'}" + ("، پیشنهاد امروز" if featured else ""),
         "", "برای عوض کردن هر مورد، دکمه‌اش را بزن.",
     ]
     rows = [
         [("اسم آهنگ", f"se:{k}:title"), ("خواننده", f"se:{k}:artist"), ("آلبوم", f"se:{k}:album")],
         [("سبک", f"se:{k}:genre"), ("سال", f"sy:{k}")],
-        [("کاور", f"scm:{k}"), ("متن آهنگ", f"sly:{k}")],
+        [("کاور", f"scm:{k}"), ("متن آهنگ", f"sly:{k}"), ("حال‌وهوا", f"smd:{k}")],
         [("از اسپاتیفای", f"spq:{k}"), ("زمان انتشار", f"ss:{k}")],
         [("آشکار کردن" if where != "items" else "پنهان کردن", f"sh:{k}"),
          ("برداشتن علامت بزرگسال" if s.get("explicit") else "علامت بزرگسال", f"sx:{k}")],
@@ -525,6 +526,39 @@ def cover_menu(ctx, k):
     if s.get("coverUrl"):
         rows.append([("پاک کردن کاور", f"scx:{k}")])
     ctx.show(f"کاور «{s.get('title')}»: {'دارد' if s.get('coverUrl') else 'ندارد'}\nچه کنیم؟", tg.kb(rows), back=f"s:{k}")
+
+
+def mood_menu(ctx, k):
+    """The song's mood for the app's mood mixes: one of five, or automatic."""
+    s, _ = co.find(load_cat(), k)
+    if s is None:
+        return song_card(ctx, k)
+    now = s.get("mood")
+    keys = list(co.MOOD_FA)
+    rows = [[(("✓ " if now == m else "") + co.MOOD_FA[m], f"smv:{k}:{m}") for m in keys[i:i + 3]] for i in (0, 3)]
+    rows.append([(("✓ " if not now else "") + "خودکار", f"smv:{k}:-")])
+    ctx.show(f"حال‌وهوای «{s.get('title')}» در میکس‌های برنامه:\n"
+             "«خودکار» یعنی برنامه خودش از اسم و سبک آهنگ تشخیص می‌دهد.", tg.kb(rows), back=f"s:{k}")
+
+
+def mood_set(ctx, k, m):
+    s, _ = co.find(load_cat(), k)
+    if s is None:
+        return song_card(ctx, k)
+    if m != "-" and m not in co.MOOD_FA:
+        return mood_menu(ctx, k)
+    if (s.get("mood") or "-") == m:
+        return song_card(ctx, k, "تغییری نبود.")
+    sid, t = s["id"], s.get("title")
+    if m == "-":
+        fn, desc, summary = (lambda c: co.clear_mood(c, sid)), "mood of " + sid + ": auto", f"حال‌وهوای «{t}» خودکار شود."
+    else:
+        fn, desc, summary = (lambda c: co.set_mood(c, sid, m)), f"mood of {sid}: {m}", f"حال‌وهوای «{t}»: {co.MOOD_FA[m]}"
+
+    def run(c2):
+        if safe(c2, apply_cat, c2, desc, fn) is not None:
+            song_card(c2, k, "ذخیره شد.")
+    confirm(ctx, summary, run, back=f"s:{k}")
 
 
 def lyrics_menu(ctx, k):
@@ -1605,6 +1639,10 @@ def handle_callback(ctx, data):
         return online_cover(ctx, p[1])
     if h == "sly":
         return lyrics_menu(ctx, p[1])
+    if h == "smd":
+        return mood_menu(ctx, p[1])
+    if h == "smv":
+        return mood_set(ctx, p[1], p[2])
     if h == "slx":
         return remove_media(ctx, p[1], "lyricsUrl", "remove lyrics")
     if h == "spq":

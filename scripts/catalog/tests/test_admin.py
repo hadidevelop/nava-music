@@ -164,6 +164,39 @@ class AdminTest(unittest.TestCase):
         self.assertEqual(8, c["serial"])
         self.assertTrue(self.audit)
 
+    def test_mood_button(self):
+        k = co.short("a-one")
+        self.press(f"s:{k}")
+        self.assertIn(f"smd:{k}", self.tg.buttons())
+        self.assertIn("حال‌وهوا: خودکار", self.tg.last()[2])
+        self.press(f"smd:{k}")
+        self.assertEqual([f"smv:{k}:{m}" for m in ("sad", "happy", "romantic", "calm", "energetic")] + [f"smv:{k}:-"],
+                         [b for b in self.tg.buttons() if b.startswith("smv:")])
+        self.press(f"smv:{k}:romantic")
+        self.assertIn("عاشقانه", self.tg.last()[2])
+        self.ok()
+        c = self.origin_json("catalog/catalog.json")
+        self.assertEqual("romantic", co.find(c, "a-one")[0]["mood"])
+        self.assertIn("حال‌وهوا: عاشقانه", self.tg.last()[2])
+        # The chosen one is marked; "automatic" takes it off.
+        self.press(f"smd:{k}")
+        self.assertIn("✓ عاشقانه", [b["text"] for row in self.tg.last()[3]["inline_keyboard"] for b in row])
+        self.press(f"smv:{k}:-")
+        self.ok()
+        self.assertNotIn("mood", co.find(self.origin_json("catalog/catalog.json"), "a-one")[0])
+
+    def test_mood_button_for_editors_and_bad_values(self):
+        k = co.short("b-two")
+        self.press(f"smv:{k}:energetic", role="editor", user=EDITOR)
+        self.ok(user=EDITOR, role="editor")
+        self.assertEqual("energetic", co.find(self.origin_json("catalog/catalog.json"), "b-two")[0]["mood"])
+        n = len(self.tg.out)
+        self.press(f"smv:{k}:jazz")
+        self.assertTrue(any(b.startswith("smv:") for b in self.tg.buttons()))
+        self.assertGreater(len(self.tg.out), n)
+        self.press(f"smv:{k}:energetic")
+        self.assertIn("تغییری نبود", self.tg.last()[2])
+
     def test_hide_then_undo(self):
         k = co.short("b-two")
         self.press(f"sh:{k}")
