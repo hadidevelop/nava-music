@@ -89,9 +89,15 @@ object CoverFinder {
         else -> name
     }
 
+    // The Spotify search only with credentials and while Spotify has not
+    // refused it (403 Premium, 429; see Spotify.Backoff). Left out, it
+    // neither holds the answer back nor counts as a failed lookup.
+    fun available(name: String, now: Long = System.currentTimeMillis()): Boolean =
+        name != "spotify" || Spotify.searchAvailable(now)
+
     suspend fun find(artist: String, title: String, durationSec: Int, album: String): Result {
         val cfg = Nava.config
-        val active = sources.filter { it.name == "catalog" || cfg.coverSourceOn(group(it.name)) }
+        val active = sources.filter { it.name == "catalog" || (cfg.coverSourceOn(group(it.name)) && available(it.name)) }
         val n = active.size
         val done = arrayOfNulls<List<CoverMatch.Candidate>>(n)
         val finished = BooleanArray(n)

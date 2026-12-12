@@ -21,6 +21,60 @@ import java.util.concurrent.ConcurrentHashMap
 object Spotify {
     val hasCredentials: Boolean get() = BuildConfig.SPOTIFY_CLIENT_ID.isNotBlank() && BuildConfig.SPOTIFY_CLIENT_SECRET.isNotBlank()
 
+    // Spotify said no (403: the app owner's account needs Premium for the
+    // Web API, or 401 on the token: the credentials were refused; 429: too
+    // many requests). The search is then left out for hours, quietly: no
+    // retry storm, nothing shown to the user, the other cover sources go on
+    // (CoverFinder skips Spotify while it is backed off). Kept across
+    // restarts; the secrets are never written or logged.
+    object Backoff {
+        const val FORBIDDEN_MS = 12 * 3600_000L
+        const val AUTH_MS = 12 * 3600_000L
+        const val RATE_DEFAULT_MS = 3600_000L
+        const val SERVER_MS = 10 * 60_000L
+        const val MAX_MS = 24 * 3600_000L
+
+        // How long to leave the search alone after this answer; 0 = not at all.
+        fun pause(code: Int, retryAfterSec: Long?, forToken: Boolean = false): Long = when {
+            code == 403 -> FORBIDDEN_MS
+            code == 401 && forToken -> AUTH_MS
+            code == 400 && forToken -> AUTH_MS
+            code == 429 -> (retryAfterSec?.takeIf { it > 0 }?.times(1000) ?: RATE_DEFAULT_MS).coerceIn(60_000L, MAX_MS)
+            code in 500..599 -> SERVER_MS
+            else -> 0L
+        }
+    }
+
+    @Volatile private var pausedUntil = -1L
+
+    private fun prefs() = runCatching {
+        com.navamusic.app.Nava.app.getSharedPreferences("spotify", android.content.Context.MODE_PRIVATE)
+    }.getOrNull()
+
+    fun blockedUntil(): Long {
+        if (pausedUntil < 0) pausedUntil = prefs()?.getLong("blockedUntil", 0L) ?: 0L
+        return pausedUntil
+    }
+
+    fun backOff(ms: Long, now: Long = System.currentTimeMillis()) {
+        if (ms <= 0) return
+        pausedUntil = now + ms
+        prefs()?.edit()?.putLong("blockedUntil", pausedUntil)?.apply()
+    }
+
+    @androidx.annotation.VisibleForTesting
+    fun resetBackoff() { pausedUntil = 0L; prefs()?.edit()?.remove("blockedUntil")?.apply() }
+
+    fun backedOff(now: Long = System.currentTimeMillis()): Boolean = now < blockedUntil()
+
+    // Whether the Web API search is worth asking now.
+    fun searchAvailable(now: Long = System.currentTimeMillis()): Boolean = hasCredentials && !backedOff(now)
+
+    // Thrown for an answer that is backed off: the caller gets nothing, quietly.
+    private class Refused : IOException("refused")
+
+    private fun retryAfter(c: java.net.HttpURLConnection): Long? = c.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+
     @Volatile private var token: String? = null
     @Volatile private var tokenUntil = 0L
     private val oembedCache = ConcurrentHashMap<String, Pair<String, String>>()
@@ -37,7 +91,11 @@ object Spotify {
             c.setRequestProperty("Authorization", "Basic $basic")
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             c.outputStream.use { it.write("grant_type=client_credentials".toByteArray()) }
-            if (c.responseCode !in 200..299) throw IOException("token HTTP ${c.responseCode}")
+            val code = c.responseCode
+            if (code !in 200..299) {
+                backOff(Backoff.pause(code, retryAfter(c), forToken = true))
+                throw Refused()
+            }
             val o = JSONObject(c.inputStream.bufferedReader().readText())
             val t = o.getString("access_token")
             token = t
@@ -49,13 +107,21 @@ object Spotify {
     }
 
     fun search(artist: String, title: String): List<CoverMatch.Candidate> {
-        if (!hasCredentials) return emptyList()
+        if (!searchAvailable()) return emptyList()
         val q = URLEncoder.encode("track:${title.replace("\"", "")} artist:${artist.replace("\"", "")}", "UTF-8")
+        val bearer = try { token() } catch (_: Refused) { return emptyList() }
         val c = Http.open("https://api.spotify.com/v1/search?type=track&limit=10&q=$q", 4000, 6000)
         try {
-            c.setRequestProperty("Authorization", "Bearer ${token()}")
-            if (c.responseCode == 401) token = null
-            if (c.responseCode !in 200..299) throw IOException("search HTTP ${c.responseCode}")
+            c.setRequestProperty("Authorization", "Bearer $bearer")
+            val code = c.responseCode
+            if (code == 401) token = null
+            if (code !in 200..299) {
+                val pause = Backoff.pause(code, retryAfter(c))
+                // A refusal (403 Premium, 429) is not a network failure:
+                // nothing, quietly, and no asking again for hours.
+                if (pause > 0) { backOff(pause); return emptyList() }
+                throw IOException("search HTTP $code")
+            }
             return parseSearch(c.inputStream.bufferedReader().readText())
         } finally {
             c.disconnect()
