@@ -100,14 +100,63 @@
       "album": "Jang Setiz",
       "audioUrl": "media/amir-tataloo-hassan-baba-jang-setiz.m4a",
       "durationSec": 270,
-      "coverUrl": "media/amir-tataloo-hassan-baba-jang-setiz.jpg",
+      "coverUrl": "media/amir-tataloo-hassan-baba-jang-setiz-261212111051.jpg",
       "lyricsUrl": "media/amir-tataloo-hassan-baba-jang-setiz.lrc",
       "year": 2021,
       "spotifyUrl": "https://open.spotify.com/track/4tubAIejzugXNrsRiVUMcW",
       "trackNumber": 1,
       "releaseDate": "2021-11-20",
       "lyricsSynced": true,
-      "rev": "887d698e33c62d905a5c6cb50d03772113a2d733"
+      "rev": "15fc11bd9141581c95131a3c4a25e5348ac28cf7"
+    },
+    {
+      "id": "shayea-asabani",
+      "title": "Asabani",
+      "artist": "Shayea",
+      "album": "Asabani",
+      "audioUrl": "media/shayea-asabani.m4a",
+      "durationSec": 290,
+      "coverUrl": "media/shayea-asabani.jpg",
+      "lyricsUrl": "media/shayea-asabani.lrc",
+      "year": 2021,
+      "spotifyUrl": "https://open.spotify.com/track/3y3deZ8aAHDEk2mhsu39w1",
+      "trackNumber": 4,
+      "releaseDate": "2021-03-12",
+      "lyricsSynced": true,
+      "rev": "a54fa7ee5435f41bcc71252b77163e6abff98479"
+    },
+    {
+      "id": "amir-tataloo-too-koocheye-ma-ham-aroosi-mishe",
+      "title": "Too Koocheye Ma Ham Aroosi Mishe",
+      "artist": "Amir Tataloo",
+      "album": "Too Koocheye Ma Ham Aroosi Mishe",
+      "audioUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.m4a",
+      "durationSec": 220,
+      "coverUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.jpg",
+      "lyricsUrl": "media/amir-tataloo-too-koocheye-ma-ham-aroosi-mishe.lrc",
+      "year": 2015,
+      "spotifyUrl": "https://open.spotify.com/track/6I0tr69Mw2jQO65uvURuVx",
+      "trackNumber": 1,
+      "releaseDate": "2015-01-17",
+      "lyricsSynced": true,
+      "rev": "f0be5964622a7957d58d5ab72e26a3c7fdff3410"
+    },
+    {
+      "id": "reza-pishro-ghabrestoone-hiphop-2",
+      "title": "Ghabrestoone Hiphop 2",
+      "artist": "Reza Pishro",
+      "album": "Nirvana",
+      "audioUrl": "media/reza-pishro-ghabrestoone-hiphop-2.m4a",
+      "durationSec": 182,
+      "coverUrl": "media/reza-pishro-ghabrestoone-hiphop-2.jpg",
+      "lyricsUrl": "media/reza-pishro-ghabrestoone-hiphop-2.lrc",
+      "year": 2023,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/2S527NynUSv7wVhGphfPpg",
+      "trackNumber": 2,
+      "releaseDate": "2023-07-31",
+      "lyricsSynced": true,
+      "rev": "10265f510d5efd2d1b39e4bf7c97d9254e283a71"
     }
   ],
   "playlists": [],
@@ -122,7 +171,7 @@
       ]
     }
   ],
-  "serial": 45,
+  "serial": 62,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
