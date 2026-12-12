@@ -1,4 +1,33 @@
 {
- "drafts": {},
+ "drafts": {
+  "677fb6f7": {
+   "created": 1797071259,
+   "info": {
+    "album": "‌Nakhla",
+    "album_url": "https://open.spotify.com/album/64gXEjGe0iv97cUv85Uolg",
+    "artists": [
+     "Sijal",
+     "Mehrad Hidden",
+     "Sepehr Khalse"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1d849591d6018a2b690bb6aa1",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273d849591d6018a2b690bb6aa1",
+    "duration_ms": 282822,
+    "explicit": true,
+    "id": "6yNVVGfGQWwJA2xPeUYJUx",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2023-02-10",
+    "spotify_url": "https://open.spotify.com/track/6yNVVGfGQWwJA2xPeUYJUx",
+    "title": "‌Nakhla",
+    "track_number": 1,
+    "year": 2023
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
