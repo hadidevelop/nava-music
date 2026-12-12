@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "4b68f468": {
+   "created": 1797103278,
+   "info": {
+    "album": "Mehmoon",
+    "album_url": "https://open.spotify.com/album/6apwgbY6psVbTvZSLEwIgJ",
+    "artists": [
+     "Martik"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1eca25959dd7b17a9a00bf990",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273eca25959dd7b17a9a00bf990",
+    "duration_ms": 216266,
+    "explicit": false,
+    "id": "1u2Pc3aHE3H4Iqny7tTcsM",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "1993-06-14",
+    "spotify_url": "https://open.spotify.com/track/1u2Pc3aHE3H4Iqny7tTcsM",
+    "title": "Yade Tou Hastam",
+    "track_number": 2,
+    "year": 1993
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
