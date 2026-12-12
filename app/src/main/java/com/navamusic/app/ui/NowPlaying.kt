@@ -55,6 +55,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.navamusic.app.playback.SeekMath
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -488,11 +490,13 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
     var pending by remember { mutableStateOf<Float?>(null) }
     val motion = LocalMotion.current
     val grow by animateFloatAsState(if (dragFraction != null) 1f else 0f, motion.spring(0.62f, 380f), label = "grow")
-    val target by remember(durationMs) {
-        derivedStateOf {
-            val live = if (durationMs > 0) (position.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-            dragFraction ?: pending ?: live
-        }
+    // The length as a state that is read, not captured: the glide below is
+    // started once, so a value captured then (0 before the stream reported
+    // its length, or the previous song's length) froze the line, empty or
+    // full, until the player was closed (1.5.1 bug, GlassSeekBarTest).
+    val duration = rememberUpdatedState(durationMs)
+    val target by remember {
+        derivedStateOf { dragFraction ?: pending ?: SeekMath.fraction(position.value, duration.value) }
     }
     LaunchedEffect(durationMs) { pending = null }
     LaunchedEffect(pending, durationMs) {
@@ -500,7 +504,7 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
         // Give the player a moment; drop the hold once it has caught up or after 1.5 s.
         val start = System.currentTimeMillis()
         while (System.currentTimeMillis() - start < 1500) {
-            if (durationMs > 0 && kotlin.math.abs(position.value.toFloat() / durationMs - p) * durationMs < 1200) break
+            if (durationMs > 0 && kotlin.math.abs(SeekMath.fraction(position.value, durationMs) - p) * durationMs < 1200) break
             kotlinx.coroutines.delay(60)
         }
         pending = null
@@ -513,7 +517,9 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
             else launch { shown.animateTo(t, motion.spring(0.9f, 260f)) }
         }
     }
-    val seconds by remember(durationMs) { derivedStateOf { ((dragFraction?.let { it * durationMs }?.toLong() ?: position.value) / 1000) } }
+    val seconds by remember {
+        derivedStateOf { SeekMath.elapsed(dragFraction?.let { it * duration.value }?.toLong() ?: position.value, duration.value) / 1000 }
+    }
     val desc = stringResource(R.string.cd_seek)
     val tint = remember(tone) { tone?.let { androidx.compose.ui.graphics.lerp(Color(it.light), Color.White, 0.45f) } ?: Color.White }
     val glow = remember(tone) { tone?.let { Color(it.vibrant) } ?: Color.White }
@@ -529,7 +535,10 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
                 Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .semantics { contentDescription = desc }
+                    .semantics {
+                        contentDescription = desc
+                        progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(shown.value, 0f..1f)
+                    }
                     .pointerInput(durationMs) {
                         detectTapGestures { o ->
                             if (durationMs > 0) {
@@ -602,8 +611,9 @@ fun GlassSeekBar(durationMs: Long, position: State<Long>, playing: Boolean, tone
                     style = MaterialTheme.typography.labelMedium, color = c,
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    "-" + formatDuration((durationMs - seconds * 1000).coerceAtLeast(0)),
+                val left = SeekMath.remaining(seconds * 1000, durationMs)
+                if (left != null) Text(
+                    "-" + formatDuration(left),
                     Modifier.graphicsLayer { val s = 1f + 0.12f * grow; scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f) },
                     style = MaterialTheme.typography.labelMedium, color = c,
                 )

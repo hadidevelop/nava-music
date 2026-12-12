@@ -130,7 +130,9 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             isPlaying = p.isPlaying,
             playWhenReady = p.playWhenReady,
             buffering = p.playbackState == Player.STATE_BUFFERING,
-            durationMs = p.duration.takeIf { it > 0 } ?: 0,
+            // A stream may not know its length yet (C.TIME_UNSET); the
+            // song's own details stand in until it does.
+            durationMs = SeekMath.duration(p.duration, p.currentMediaItem?.mediaMetadata?.durationMs),
             repeat = p.repeatMode,
             speed = p.playbackParameters.speed,
             shuffle = unshuffled != null,
@@ -193,11 +195,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }
     }
 
-    fun togglePlay() = run { c ->
-        if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0)
-        if (c.playbackState == Player.STATE_IDLE) c.prepare()
-        if (c.playWhenReady) c.pause() else c.play()
-    }
+    fun togglePlay() = run { c -> PlayToggle.apply(c) }
 
     fun next() = run { it.seekToNext() }
     fun previous() = run { it.seekToPrevious() }
