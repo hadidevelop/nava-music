@@ -1,4 +1,51 @@
-# 1.5.0 handoff
+# 1.5.1 handoff
+
+Repo hadidevelop/nava-music. App Aviko Beat (اویکو بیت). applicationId com.navamusic.app and the release
+key (cert SHA-256 53018395...ef36) are unchanged on purpose. Signing happens only in release.yml from
+the NAVA_KEYSTORE_* secrets. Work branch: `wip-1.5.1` (15 commits on v1.5.0 = 4bb96b4, then origin/main
+merged in 66af149: bot-only commits a2ac521..fcb5062, catalog.json and one media file, no conflicts).
+The bot commits to main all the time, so merge main into the branch again before fast-forwarding main.
+
+## Done in 1.5.1 (branch wip-1.5.1)
+- ef77d97 Playback fix: hand-written listener wrapper in SessionPlayer passes every Player.Listener
+  event to the media session (SessionListenerTest).
+- 26a2bf0 Network back to 1.4.0 behaviour, nothing VPN-specific (MirrorFallbackTest).
+- 31095c1 Covers: a saved picture bumps only the player, mini bar and notification; list covers keep the
+  1.4.0 retry rule.
+- c661391 Version 1.5.1 (code 7).
+- 8e11c63 Glass: one flat dark translucent tint, no rims, gloss or grain (kept cheap for 60 fps on A04).
+- a848eb6 Search: catalog songs only (CatalogSearchTest).
+- e4099ef Home most played capped at 5 (NavaHome.MOST_PLAYED_MAX).
+- c4605dc Bot: caption hashtags become catalog `tags`; song card «میکس‌ها» button (112 bot tests).
+- bf2fce3 Mixes: catalog songs only, one mix per hashtag, mood hashtags fill mood mixes (CatalogMixesTest).
+- 649fff1 CI release-size job removed (owner's decision).
+- efb6f6a Catalog/app-config freshness: the copy with the highest serial wins, 4 s race
+  (CatalogFreshnessTest).
+- 886226f Phone-song «حال‌وهوا» menu entry removed.
+- 2621a20, 8b71e99, 969d9c7 Settings dedication iterations (card, then WIP footer).
+- e5c3a3b Settings footer final: at the very end of Settings, no card, centered and muted. iran_map.xml
+  is now a stroked outline of the border (viewport 938x853, stroke 38 units = about 1 dp at 24 dp),
+  drawn at 24x22 dp; «ساخته شده با ❤️ برای مردم ایران زمین» 12 sp, maxLines 1, no wrap, no ellipsis,
+  autoSize steps down to 8 sp only when a large system font would not fit; «نسخه ۱.۵.۱» from
+  BuildConfig.VERSION_NAME (footer_version + footerVersion: Persian digits, dots kept) at 11 sp.
+  The heart stays the only emoji (EmojiTest). SettingsFooterTest (720 px = 360 dp xhdpi, font scale
+  1 and 1.3, records build/shots/settings-footer.png with -Proborazzi.test.record=true),
+  FooterVersionTest.
+- Release notes: docs/release-notes/v1.5.1.md (Persian first, then English).
+
+## Checked locally for 1.5.1 (sandbox, ARM, aapt2 override)
+- JVM + Robolectric unit tests (:app:testGithubDebugUnitTest): 204 tests in 45 classes, 0 failures.
+- Bot: pyflakes clean, 112 unittest tests OK, scripts/catalog/check.py valid.
+- Lint and R8 release builds: see the round report / CI (release.yml builds both stores signed).
+
+## Remaining
+- Real-device checks on a Galaxy A04 were not possible here: 60 fps with the flat glass, playback
+  notification and controls, covers on Iran networks with and without VPN, footer look at 720 px
+  (checked only in Robolectric).
+- The generated baseline profile is still not copied into app/src/main/baseline-prof.txt.
+- Mood thresholds are untested on real music; branch `mood-tuning` is still unpushed work from 1.5.0.
+
+# 1.5.0 handoff (history)
 
 Repo hadidevelop/nava-music (the repo keeps its name). App name: Aviko Beat (اویکو بیت); earlier
 Nava, then Beato Music. applicationId com.navamusic.app and the release key (cert SHA-256
