@@ -148,6 +148,20 @@
       "releaseDate": "2015-11-18",
       "lyricsSynced": true,
       "rev": "05a63572be520ccf3af1295091e7bc4ff1e79f2e"
+    },
+    {
+      "id": "armin-nosratii-baba-karam",
+      "title": "Baba Karam",
+      "artist": "Armin Nosratii",
+      "album": "Baba Karam",
+      "audioUrl": "media/armin-nosratii-baba-karam.mp3",
+      "durationSec": 347,
+      "coverUrl": "media/armin-nosratii-baba-karam.jpg",
+      "genre": "Electro & Dance",
+      "year": 2026,
+      "spotifyUrl": "https://open.spotify.com/track/6iz6oLWYloD6DzaH2lfi25",
+      "trackNumber": 1,
+      "releaseDate": "2026-06-29"
     }
   ],
   "playlists": [],
@@ -162,7 +176,7 @@
       ]
     }
   ],
-  "serial": 88,
+  "serial": 91,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
