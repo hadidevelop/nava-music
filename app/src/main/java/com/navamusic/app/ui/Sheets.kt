@@ -115,17 +115,12 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         }
         onDismiss()
     }
-    var pickMood by remember { mutableStateOf(false) }
     // Read on IO: whether this song's cover came from an online lookup.
     val coverOrigin by androidx.compose.runtime.produceState<com.navamusic.app.art.CoverReport.Origin?>(null, song.id) {
         value = com.navamusic.app.art.Artwork.songCoverOrigin(song)
     }
     if (toPlaylist) {
         AddToPlaylistSheet(vm, listOf(song), onDismiss)
-        return
-    }
-    if (pickMood) {
-        MoodPickSheet(com.navamusic.app.mood.Moods.ref(song), com.navamusic.app.mood.Moods.of(song), onDismiss)
         return
     }
     NavaSheet(onDismiss) {
@@ -152,7 +147,6 @@ fun SongMenuSheet(vm: MainViewModel, song: Song, onDismiss: () -> Unit, playlist
         if (!LibraryGrouping.isUnknown(song.artist)) MenuRow(Ic.person, stringResource(R.string.action_go_artist)) {
             vm.nav.push(Screen.ArtistDetail(LibraryGrouping.primaryArtist(song.artist))); onDismiss()
         }
-        MenuRow(Ic.wave, stringResource(R.string.mood_pick_title)) { pickMood = true }
         MenuRow(Ic.image, stringResource(R.string.cover_change)) {
             pickCover.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
