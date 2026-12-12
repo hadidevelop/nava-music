@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "7df6897a": {
+   "created": 1797085826,
+   "info": {
+    "album": "Nirvana",
+    "album_url": "https://open.spotify.com/album/3qjVDg0hjqQnTg3lGzEvgK",
+    "artists": [
+     "Reza Pishro"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c182f420b7598a58f86c545e38",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b27382f420b7598a58f86c545e38",
+    "duration_ms": 238800,
+    "explicit": true,
+    "id": "2S527NynUSv7wVhGphfPpg",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2023-07-31",
+    "spotify_url": "https://open.spotify.com/track/2S527NynUSv7wVhGphfPpg",
+    "title": "Ghabrestoone Hiphop 2",
+    "track_number": 2,
+    "year": 2023
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
