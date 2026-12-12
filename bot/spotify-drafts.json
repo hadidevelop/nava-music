@@ -1,4 +1,31 @@
 {
- "drafts": {},
+ "drafts": {
+  "bc7cff79": {
+   "created": 1797103355,
+   "info": {
+    "album": "Oon Roza",
+    "album_url": "https://open.spotify.com/album/71lltxWg98QME7FjPXZhz9",
+    "artists": [
+     "Tab Bazi"
+    ],
+    "cover_full_url": "https://i.scdn.co/image/ab67616d000082c1329b5c779663f602693a9a6a",
+    "cover_url": "https://i.scdn.co/image/ab67616d0000b273329b5c779663f602693a9a6a",
+    "duration_ms": 160000,
+    "explicit": false,
+    "id": "6jENmtEmJpyntwm8JoV1o0",
+    "missing": [
+     "isrc"
+    ],
+    "release_date": "2025-12-11",
+    "spotify_url": "https://open.spotify.com/track/6jENmtEmJpyntwm8JoV1o0",
+    "title": "Oon Roza",
+    "track_number": 1,
+    "year": 2025
+   },
+   "kind": "track",
+   "used": [],
+   "user": "88d8577b12219764c6fe"
+  }
+ },
  "version": 1
 }
