@@ -63,7 +63,8 @@ class SettingsFooterTest {
     @Test fun oneLineAtTwelveSp() {
         show(1f)
         rule.onNode(hasText(dedication)).assertExists()
-        rule.onNode(hasText("نسخه ۱.۵.۱")).assertExists()
+        // The version comes from the build, so this test does not change each release.
+        rule.onNode(hasText("نسخه " + footerVersion(com.navamusic.app.BuildConfig.VERSION_NAME, persian = true))).assertExists()
         val l = layout()
         assertEquals(1, l.lineCount)
         assertFalse(l.hasVisualOverflow)
