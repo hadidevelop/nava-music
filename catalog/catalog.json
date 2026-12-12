@@ -69,6 +69,22 @@
       "trackNumber": 1,
       "releaseDate": "2026-12-10",
       "rev": "589042621b01ea8fc1d8a1f8c669eeb58e46f9d1"
+    },
+    {
+      "id": "sijal-mehrad-hidden-sepehr-khalse-nakhla",
+      "title": "‌Nakhla",
+      "artist": "Sijal, Mehrad Hidden & Sepehr Khalse",
+      "album": "‌Nakhla",
+      "audioUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.m4a",
+      "durationSec": 283,
+      "coverUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.jpg",
+      "lyricsUrl": "media/sijal-mehrad-hidden-sepehr-khalse-nakhla.lrc",
+      "year": 2023,
+      "explicit": true,
+      "spotifyUrl": "https://open.spotify.com/track/6yNVVGfGQWwJA2xPeUYJUx",
+      "trackNumber": 1,
+      "releaseDate": "2023-02-10",
+      "lyricsSynced": true
     }
   ],
   "playlists": [],
@@ -83,7 +99,7 @@
       ]
     }
   ],
-  "serial": 25,
+  "serial": 29,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
