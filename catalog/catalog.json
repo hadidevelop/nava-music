@@ -260,7 +260,8 @@
       "spotifyUrl": "https://open.spotify.com/track/70l73oVjbQoLe0Ex69RBIE",
       "trackNumber": 4,
       "releaseDate": "1994-08-19",
-      "lyricsSynced": true
+      "lyricsSynced": true,
+      "rev": "07e0e5d17b7fa3d15a1238035fc3b1ea7cae5a9b"
     }
   ],
   "playlists": [],
@@ -275,7 +276,7 @@
       ]
     }
   ],
-  "serial": 119,
+  "serial": 120,
   "featured": {
     "songId": "amir-tataloo-reza-pishro-marg",
     "date": "2026-12-12"
